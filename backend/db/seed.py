@@ -1,9 +1,10 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-import models
-
+from core.security import hash_password
+from db import models
 
 SCHEMA_UPGRADE_STATEMENTS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR UNIQUE",
@@ -32,7 +33,6 @@ SCHEMA_UPGRADE_STATEMENTS = [
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
 ]
 
-
 INITIAL_CATALOG_ITEMS = [
     {"id": 201, "name": "Serwis elektryki / drobne naprawy", "kind": "service", "type": "SKILL", "default_unit": "godz.", "base_market_points": 60},
     {"id": 202, "name": "Transport busem", "kind": "service", "type": "SKILL", "default_unit": "kurs", "base_market_points": 80},
@@ -53,9 +53,11 @@ INITIAL_CATALOG_ITEMS = [
 ]
 
 
-def ensure_schema_columns(engine) -> None:
+def ensure_schema_columns(db_engine: Engine) -> None:
     """Idempotently add new columns to existing PostgreSQL tables."""
-    with engine.begin() as conn:
+    if db_engine.dialect.name != "postgresql":
+        return
+    with db_engine.begin() as conn:
         for stmt in SCHEMA_UPGRADE_STATEMENTS:
             conn.execute(text(stmt))
 
@@ -66,22 +68,24 @@ def seed_initial_data(db: Session) -> None:
         for item in INITIAL_CATALOG_ITEMS:
             db.add(models.CatalogItem(**item))
         db.commit()
-        db.execute(
-            text(
-                "SELECT setval(pg_get_serial_sequence('catalog_items', 'id'), "
-                "COALESCE((SELECT MAX(id) FROM catalog_items), 1), true)"
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(
+                text(
+                    "SELECT setval(pg_get_serial_sequence('catalog_items', 'id'), "
+                    "COALESCE((SELECT MAX(id) FROM catalog_items), 1), true)"
+                )
             )
-        )
-        db.commit()
+            db.commit()
 
     if db.query(models.User).count() > 0 or db.query(models.Listing).count() > 0:
         return
 
     now = datetime.now(timezone.utc)
+    demo_hash = hash_password("demo1234")
 
     marek_demo = models.User(
         email="marek@barter.local",
-        password_hash="demo1234",
+        password_hash=demo_hash,
         name="Marek Nowak",
         username="marek_k",
         bio="Pomagam w drobnych naprawach domowych, elektryce i pracach w ogrodzie.",
@@ -93,7 +97,7 @@ def seed_initial_data(db: Session) -> None:
     )
     marek_rolnik = models.User(
         email="kowalski@barter.local",
-        password_hash="demo1234",
+        password_hash=demo_hash,
         name="Marek Kowalski",
         username="marek_maliny",
         bio="Lokalny plantator malin i owoców sezonowych spod Gliwic.",
@@ -105,7 +109,7 @@ def seed_initial_data(db: Session) -> None:
     )
     anna = models.User(
         email="anna@barter.local",
-        password_hash="demo1234",
+        password_hash=demo_hash,
         name="Anna Nowak",
         username="anna_n",
         bio="Po remoncie zostały mi narzędzia, chętnie wymienię na pomoc lub sprzęt.",
@@ -117,7 +121,7 @@ def seed_initial_data(db: Session) -> None:
     )
     kacper = models.User(
         email="kacper@barter.local",
-        password_hash="demo1234",
+        password_hash=demo_hash,
         name="Kacper Zieliński",
         username="kacper_dev",
         bio="Tworzę strony WWW dla lokalnych gospodarstw i sąsiadów.",
@@ -129,7 +133,7 @@ def seed_initial_data(db: Session) -> None:
     )
     sasiedzi = models.User(
         email="sasiedzi@barter.local",
-        password_hash="demo1234",
+        password_hash=demo_hash,
         name="Stowarzyszenie Sąsiedzi",
         username="sasiedzi_gliwice",
         bio="Organizujemy akcje sąsiedzkie, porządkowanie parków i wspólne spotkania.",
