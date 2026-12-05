@@ -6,7 +6,6 @@ export const mockListings = [
     pillar: "przedmioty",
     author: {
       name: "Marek Kowalski",
-      is_verified_farmer: true,
       reputation_score: 4.9,
       distance_km: 4.2,
     },
@@ -43,7 +42,6 @@ export const mockListings = [
     pillar: "przedmioty",
     author: {
       name: "Anna Nowak",
-      is_verified_farmer: false,
       reputation_score: 4.7,
       distance_km: 2.1,
     },
@@ -80,7 +78,6 @@ export const mockListings = [
     pillar: "uslugi",
     author: {
       name: "Kacper Zieliński",
-      is_verified_farmer: false,
       reputation_score: 4.8,
       distance_km: 6.5,
     },
@@ -112,7 +109,6 @@ export const mockListings = [
     pillar: "spolecznosc",
     author: {
       name: "Stowarzyszenie Sąsiedzi",
-      is_verified_farmer: false,
       reputation_score: 5.0,
       distance_km: 1.4,
     },

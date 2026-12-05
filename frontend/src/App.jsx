@@ -37,7 +37,6 @@ export default function App() {
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [timeFilter, setTimeFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [onlyFarmers, setOnlyFarmers] = useState(false);
 
   const [proposalTarget, setProposalTarget] = useState(null);
   const [feedNotice, setFeedNotice] = useState("");
@@ -151,7 +150,6 @@ export default function App() {
     setSelectedPillar("wszystkie");
     setTimeFilter("ALL");
     setSearchQuery("");
-    setOnlyFarmers(false);
   }
 
   const activeSkills = useMemo(
@@ -162,8 +160,7 @@ export default function App() {
   const hasActiveFilters =
     selectedPillar !== "wszystkie" ||
     timeFilter !== "ALL" ||
-    searchQuery.trim() !== "" ||
-    onlyFarmers;
+    searchQuery.trim() !== "";
 
   const filteredListings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -171,7 +168,6 @@ export default function App() {
       .filter((item) => {
         const matchesPillar =
           selectedPillar === "wszystkie" || item.pillar === selectedPillar;
-        const matchesFarmer = !onlyFarmers || item.author?.is_verified_farmer;
         const matchesTime = timeFilter === "ALL" || item.availability_mode === timeFilter;
         const matchesQuery =
           !q ||
@@ -179,10 +175,10 @@ export default function App() {
           item.description?.toLowerCase().includes(q) ||
           (item.offering || []).some((entry) => entry.name?.toLowerCase().includes(q)) ||
           (item.wanting || []).some((entry) => entry.name?.toLowerCase().includes(q));
-        return matchesPillar && matchesFarmer && matchesTime && matchesQuery;
+        return matchesPillar && matchesTime && matchesQuery;
       })
       .sort((a, b) => b.match_score - a.match_score);
-  }, [listings, selectedPillar, onlyFarmers, timeFilter, searchQuery]);
+  }, [listings, selectedPillar, timeFilter, searchQuery]);
 
   return (
     <div className="app-shell">
@@ -335,20 +331,6 @@ export default function App() {
                         flexWrap: "wrap",
                       }}
                     >
-                      <div className="toggle-switch-wrap">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={onlyFarmers}
-                          aria-label="Filtruj tylko lokalnych rolników"
-                          className={`toggle-switch ${onlyFarmers ? "on" : ""}`}
-                          onClick={() => setOnlyFarmers((prev) => !prev)}
-                        >
-                          <span className="toggle-switch-knob" />
-                        </button>
-                        <span>🌾 Tylko lokalni rolnicy</span>
-                      </div>
-
                       <span className="pill-badge pill-gray">
                         Ogłoszenia: {filteredListings.length} z {listings.length}
                       </span>

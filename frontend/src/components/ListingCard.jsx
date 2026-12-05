@@ -32,10 +32,6 @@ export default function ListingCard({
             {PILLAR_LABELS[listing.pillar] || listing.pillar}
           </span>
 
-          {listing.author?.is_verified_farmer && (
-            <span className="pill-badge pill-green">🌾 Lokalny rolnik</span>
-          )}
-
           <span className={`pill-badge ${isStrict ? "pill-red" : "pill-blue"}`}>
             {isStrict
               ? `⏰ Okno: ${listing.available_from} – ${listing.available_until}`

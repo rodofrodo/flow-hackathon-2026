@@ -16,8 +16,6 @@ const DEFAULT_USER = {
     lng: 18.6714,
     label: "Gliwice",
   },
-  is_verified_farmer: false,
-  farmer_profile: null,
   reputation_score: 4.8,
 };
 
@@ -276,8 +274,6 @@ export async function handleMockRequest(path, options = {}) {
       bio: "",
       avatar_url: "",
       location: body.location?.label ? body.location : DEFAULT_USER.location,
-      is_verified_farmer: false,
-      farmer_profile: null,
       reputation_score: 5.0,
     };
     state.currentUser = nextUser;
@@ -310,25 +306,6 @@ export async function handleMockRequest(path, options = {}) {
       throw createError(401, "Zaloguj się, aby zaktualizować profil.");
     }
     const body = parseBody(options);
-    let nextFarmerProfile = state.currentUser.farmer_profile ?? null;
-    if ("farmer_profile" in body) {
-      if (body.farmer_profile === null) {
-        nextFarmerProfile = null;
-      } else if (body.farmer_profile && typeof body.farmer_profile === "object") {
-        nextFarmerProfile = {
-          farm_name: String(body.farmer_profile.farm_name || "").trim().slice(0, 80),
-          categories: Array.isArray(body.farmer_profile.categories)
-            ? body.farmer_profile.categories.slice(0, 8)
-            : [],
-          delivery_modes: Array.isArray(body.farmer_profile.delivery_modes)
-            ? body.farmer_profile.delivery_modes.slice(0, 4)
-            : [],
-          radius_km: Number(body.farmer_profile.radius_km) || 15,
-          description: String(body.farmer_profile.description || "").trim().slice(0, 280),
-        };
-      }
-    }
-
     const updatedUser = {
       ...state.currentUser,
       name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : state.currentUser.name,
@@ -340,11 +317,6 @@ export async function handleMockRequest(path, options = {}) {
       avatar_url:
         typeof body.avatar_url === "string" ? body.avatar_url : state.currentUser.avatar_url || "",
       location: body.location?.label ? body.location : state.currentUser.location,
-      is_verified_farmer:
-        typeof body.is_verified_farmer === "boolean"
-          ? body.is_verified_farmer
-          : Boolean(state.currentUser.is_verified_farmer),
-      farmer_profile: nextFarmerProfile,
     };
     state.currentUser = updatedUser;
     saveState(state);
@@ -473,7 +445,6 @@ export async function handleMockRequest(path, options = {}) {
       author: {
         id: state.currentUser.id,
         name: state.currentUser.name || state.currentUser.email,
-        is_verified_farmer: Boolean(state.currentUser.is_verified_farmer),
         reputation_score: state.currentUser.reputation_score || 5.0,
         distance_km: 0.2,
       },
