@@ -1,11 +1,9 @@
 import { useMemo, useState } from "react";
-import { CATALOG_TYPE_LABELS } from "../data/catalogItems";
-
-const WEIGHT_OPTIONS = [
-  { value: 1.0, label: "Standardowy" },
-  { value: 1.25, label: "Ważny" },
-  { value: 1.5, label: "Kluczowy" },
-];
+import {
+  CATALOG_TYPE_FILTERS,
+  CATALOG_TYPE_LABELS,
+  WEIGHT_OPTIONS,
+} from "../../../config/constants.js";
 
 export default function CatalogItemSelector({
   title,
@@ -43,7 +41,7 @@ export default function CatalogItemSelector({
     ]);
   }
 
-  function handleItemFieldChange(catalogItemId, field, value) {
+  function handleFieldChange(catalogItemId, field, value) {
     onChange(
       selectedItems.map((item) =>
         item.catalog_item_id === catalogItemId ? { ...item, [field]: value } : item,
@@ -55,25 +53,17 @@ export default function CatalogItemSelector({
     onChange(selectedItems.filter((item) => item.catalog_item_id !== catalogItemId));
   }
 
-  const isOffering = variant === "offering";
-
   return (
-    <div className={`resource-picker ${isOffering ? "offering" : "wanting"}`}>
+    <div className={`resource-picker ${variant === "offering" ? "offering" : "wanting"}`}>
       <div className="resource-picker-header">
         <span className="resource-picker-title">{title}</span>
-        <span className={`pill-badge ${isOffering ? "pill-green" : "pill-blue"}`}>
+        <span className={`pill-badge ${variant === "offering" ? "pill-green" : "pill-blue"}`}>
           Wybrano: {selectedItems.length}
         </span>
       </div>
 
-      {/* Filtry typu + wyszukiwarka */}
       <div className="resource-filter-row">
-        {[
-          { id: "ALL", label: "Wszystkie" },
-          { id: "SKILL", label: "Umiejętności" },
-          { id: "PRODUCE", label: "Plony" },
-          { id: "PRODUCT", label: "Produkty" },
-        ].map((tab) => (
+        {CATALOG_TYPE_FILTERS.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -94,7 +84,6 @@ export default function CatalogItemSelector({
         />
       </div>
 
-      {/* Klikalne chipy zasobów */}
       {filteredCatalog.length === 0 ? (
         <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "#64748b" }}>
           Brak pasujących pozycji w tym filtrze.
@@ -114,7 +103,6 @@ export default function CatalogItemSelector({
         </div>
       )}
 
-      {/* Wybrane pozycje */}
       {selectedItems.length === 0 ? (
         <div
           style={{
@@ -150,7 +138,7 @@ export default function CatalogItemSelector({
                       className="qty-stepper-btn"
                       aria-label={`Zmniejsz ilość dla ${item.name}`}
                       onClick={() =>
-                        handleItemFieldChange(
+                        handleFieldChange(
                           item.catalog_item_id,
                           "quantity",
                           Math.max(1, Number(item.quantity) - 1),
@@ -166,7 +154,7 @@ export default function CatalogItemSelector({
                       aria-label={`Ilość dla ${item.name}`}
                       value={item.quantity}
                       onChange={(e) =>
-                        handleItemFieldChange(
+                        handleFieldChange(
                           item.catalog_item_id,
                           "quantity",
                           Math.max(1, Number(e.target.value) || 1),
@@ -178,7 +166,7 @@ export default function CatalogItemSelector({
                       className="qty-stepper-btn"
                       aria-label={`Zwiększ ilość dla ${item.name}`}
                       onClick={() =>
-                        handleItemFieldChange(
+                        handleFieldChange(
                           item.catalog_item_id,
                           "quantity",
                           (Number(item.quantity) || 1) + 1,
@@ -198,7 +186,7 @@ export default function CatalogItemSelector({
                         key={opt.value}
                         type="button"
                         className={`weight-pill ${item.weight === opt.value ? "active" : ""}`}
-                        onClick={() => handleItemFieldChange(item.catalog_item_id, "weight", opt.value)}
+                        onClick={() => handleFieldChange(item.catalog_item_id, "weight", opt.value)}
                       >
                         {opt.label}
                       </button>

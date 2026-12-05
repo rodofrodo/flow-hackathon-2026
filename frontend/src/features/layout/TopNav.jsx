@@ -1,11 +1,4 @@
-function getInitials(name, username) {
-  const source = (name || username || "U").trim();
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
+import { Avatar } from "../../shared/ui/index.js";
 
 export default function TopNav({
   activeTab,
@@ -67,13 +60,7 @@ export default function TopNav({
         {user ? (
           <>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
-              {user.avatar_url ? (
-                <img src={user.avatar_url} alt={user.name} className="avatar-circle-xs" />
-              ) : (
-                <span className="avatar-circle-xs avatar-initials">
-                  {getInitials(user.name, user.username)}
-                </span>
-              )}
+              <Avatar src={user.avatar_url} name={user.name} username={user.username} size="xs" />
               <strong>{user.name || user.email}</strong>
             </span>
             <button type="button" className="btn btn-sm" onClick={onLogout}>

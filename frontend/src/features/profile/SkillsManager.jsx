@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
-import { catalogApi, skillsApi } from "../services/api";
-
-const LEVEL_DESCRIPTIONS = {
-  1: "1 — Podstawowa pomoc",
-  2: "2 — Podstawowe zlecenia",
-  3: "3 — Samodzielna realizacja",
-  4: "4 — Zaawansowane zadania",
-  5: "5 — Poziom ekspercki",
-};
-
-const SKILL_WEIGHT_ALPHA = 0.22;
+import { LEVEL_DESCRIPTIONS } from "../../config/constants.js";
+import { skillsApi } from "../../services/api/index.js";
+import { CollapseReveal } from "../../shared/ui/index.js";
+import { calculateSkillPoints, estimateSkillsBonus } from "../../shared/utils/index.js";
+import { useCatalogItems } from "../../state/catalogContext.js";
+import SkillChipPicker from "./components/SkillChipPicker.jsx";
+import SkillImpactBanner from "./components/SkillImpactBanner.jsx";
+import SkillLevelButtons from "./components/SkillLevelButtons.jsx";
 
 function cloneSkills(list) {
   return (Array.isArray(list) ? list : []).map((item) => ({ ...item }));
 }
 
 export default function SkillsManager({ onSkillsSaved }) {
+  const { items: catalogSkills, loading: loadingCatalog, error: catalogError } =
+    useCatalogItems("SKILL");
+
   const [skills, setSkills] = useState([]);
   const [savedSnapshot, setSavedSnapshot] = useState([]);
-  const [catalogSkills, setCatalogSkills] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingSkills, setLoadingSkills] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
@@ -31,21 +30,20 @@ export default function SkillsManager({ onSkillsSaved }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([skillsApi.getMySkills(), catalogApi.listItems({ type: "SKILL" })])
-      .then(([mySkillsData, catalogData]) => {
+    skillsApi
+      .getMySkills()
+      .then((mySkillsData) => {
         if (!active) return;
         const mySkills = cloneSkills(mySkillsData);
-        const catalog = Array.isArray(catalogData) ? catalogData : [];
         setSkills(mySkills);
         setSavedSnapshot(cloneSkills(mySkills));
-        setCatalogSkills(catalog);
         setHasUnsavedChanges(false);
       })
       .catch((err) => {
         if (active) setError(err.message || "Nie udało się pobrać umiejętności.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadingSkills(false);
       });
     return () => {
       active = false;
@@ -67,47 +65,37 @@ export default function SkillsManager({ onSkillsSaved }) {
     [skills],
   );
 
-  const estimatedBonus = useMemo(() => {
-    const catalogMap = new Map(catalogSkills.map((item) => [item.id, item]));
-    return skills.reduce((sum, skill) => {
-      if (skill.is_active === false) return sum;
-      const cat = catalogMap.get(Number(skill.catalog_item_id));
-      const base = cat?.base_market_points || skill.base_market_points || 50;
-      const lvl = Number(skill.proficiency_level) || 1;
-      return sum + Math.round(base * lvl * SKILL_WEIGHT_ALPHA);
-    }, 0);
-  }, [skills, catalogSkills]);
+  const estimatedBonus = useMemo(
+    () => estimateSkillsBonus(skills, catalogSkills),
+    [skills, catalogSkills],
+  );
 
-  const impactPercent = Math.min(100, Math.round((estimatedBonus / 160) * 100));
+  function markDirty() {
+    setHasUnsavedChanges(true);
+    setSuccessMsg("");
+  }
 
   function handleLevelChange(catalogItemId, level) {
     setSkills((prev) =>
       prev.map((skill) =>
-        skill.catalog_item_id === catalogItemId
-          ? { ...skill, proficiency_level: level }
-          : skill,
+        skill.catalog_item_id === catalogItemId ? { ...skill, proficiency_level: level } : skill,
       ),
     );
-    setHasUnsavedChanges(true);
-    setSuccessMsg("");
+    markDirty();
   }
 
   function handleToggleActive(catalogItemId) {
     setSkills((prev) =>
       prev.map((skill) =>
-        skill.catalog_item_id === catalogItemId
-          ? { ...skill, is_active: !skill.is_active }
-          : skill,
+        skill.catalog_item_id === catalogItemId ? { ...skill, is_active: !skill.is_active } : skill,
       ),
     );
-    setHasUnsavedChanges(true);
-    setSuccessMsg("");
+    markDirty();
   }
 
   function handleRemoveSkill(catalogItemId) {
     setSkills((prev) => prev.filter((skill) => skill.catalog_item_id !== catalogItemId));
-    setHasUnsavedChanges(true);
-    setSuccessMsg("");
+    markDirty();
   }
 
   function handleAddChip(item) {
@@ -126,8 +114,7 @@ export default function SkillsManager({ onSkillsSaved }) {
         },
       ];
     });
-    setHasUnsavedChanges(true);
-    setSuccessMsg("");
+    markDirty();
   }
 
   function handleDiscardChanges() {
@@ -165,9 +152,11 @@ export default function SkillsManager({ onSkillsSaved }) {
     }
   }
 
-  if (loading) {
+  if (loadingSkills || loadingCatalog) {
     return <section className="profile-card">Ładowanie Twoich umiejętności...</section>;
   }
+
+  const displayError = error || catalogError;
 
   return (
     <section className="profile-card">
@@ -190,64 +179,45 @@ export default function SkillsManager({ onSkillsSaved }) {
         </button>
       </div>
 
-      {/* Żywy baner potencjału dopasowania */}
-      <div className="impact-banner">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "8px",
-          }}
-        >
-          <span style={{ fontSize: "13px", fontWeight: 700, color: "#166534" }}>
-            ⚡ Aktywne w tle: {activeSkillsCount} z {skills.length} umiejętności
-          </span>
-          <span className="pill-badge pill-green">
-            {activeSkillsCount === 0
-              ? "Brak aktywnych bonusów"
-              : `+${estimatedBonus} pkt potencjału dopasowania`}
-          </span>
-        </div>
-        <div className="impact-meter-track" aria-hidden="true">
-          <div className="impact-meter-fill" style={{ width: `${impactPercent}%` }} />
-        </div>
-      </div>
+      <SkillImpactBanner
+        title={`⚡ Aktywne w tle: ${activeSkillsCount} z ${skills.length} umiejętności`}
+        badgeText={
+          activeSkillsCount === 0
+            ? "Brak aktywnych bonusów"
+            : `+${estimatedBonus} pkt potencjału dopasowania`
+        }
+        points={estimatedBonus}
+      />
 
-      {/* Płynnie rozwijany pasek niezapisanych zmian */}
-      <div className={`collapse-reveal ${hasUnsavedChanges ? "open" : ""}`}>
-        <div className="collapse-reveal-inner">
-          <div className="skills-unsaved-bar">
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "#92400e" }}>
-              Masz niezapisane zmiany w umiejętnościach.
-            </span>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={saving}
-                onClick={handleDiscardChanges}
-              >
-                Cofnij zmiany
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={saving}
-                onClick={handleSave}
-              >
-                {saving ? "Zapisywanie..." : "Zapisz teraz"}
-              </button>
-            </div>
+      <CollapseReveal open={hasUnsavedChanges}>
+        <div className="skills-unsaved-bar">
+          <span style={{ fontSize: "13px", fontWeight: 600, color: "#92400e" }}>
+            Masz niezapisane zmiany w umiejętnościach.
+          </span>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={saving}
+              onClick={handleDiscardChanges}
+            >
+              Cofnij zmiany
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={saving}
+              onClick={handleSave}
+            >
+              {saving ? "Zapisywanie..." : "Zapisz teraz"}
+            </button>
           </div>
         </div>
-      </div>
+      </CollapseReveal>
 
-      {error && <div className="alert-box alert-error">{error}</div>}
+      {displayError && <div className="alert-box alert-error">{displayError}</div>}
       {successMsg && <div className="alert-box alert-success">{successMsg}</div>}
 
-      {/* Karty umiejętności */}
       {skills.length === 0 ? (
         <div className="alert-box alert-info" style={{ textAlign: "center", padding: "20px" }}>
           Nie masz jeszcze żadnych wbudowanych umiejętności. Kliknij wybraną pozycję poniżej, aby ją
@@ -257,10 +227,9 @@ export default function SkillsManager({ onSkillsSaved }) {
         <div className="skills-list">
           {skills.map((skill) => {
             const isActive = skill.is_active !== false;
-            const skillPoints = Math.round(
-              (skill.base_market_points || 50) *
-                (Number(skill.proficiency_level) || 1) *
-                SKILL_WEIGHT_ALPHA,
+            const skillPoints = calculateSkillPoints(
+              skill.base_market_points,
+              skill.proficiency_level,
             );
 
             return (
@@ -293,23 +262,11 @@ export default function SkillsManager({ onSkillsSaved }) {
                     <div style={{ fontSize: "11px", color: "#64748b", marginBottom: "3px" }}>
                       Poziom (1–5)
                     </div>
-                    <div
-                      className="level-buttons"
-                      role="group"
-                      aria-label={`Poziom dla ${skill.name}`}
-                    >
-                      {[1, 2, 3, 4, 5].map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          title={LEVEL_DESCRIPTIONS[lvl]}
-                          className={`level-btn ${skill.proficiency_level === lvl ? "active" : ""}`}
-                          onClick={() => handleLevelChange(skill.catalog_item_id, lvl)}
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
+                    <SkillLevelButtons
+                      skillName={skill.name}
+                      value={skill.proficiency_level}
+                      onChange={(lvl) => handleLevelChange(skill.catalog_item_id, lvl)}
+                    />
                   </div>
 
                   <div className="toggle-switch-wrap">
@@ -340,7 +297,6 @@ export default function SkillsManager({ onSkillsSaved }) {
         </div>
       )}
 
-      {/* Nowoczesny panel szybkiego dodawania umiejętności */}
       <div className="skill-add-panel">
         <div
           style={{
@@ -379,26 +335,15 @@ export default function SkillsManager({ onSkillsSaved }) {
           </select>
         </div>
 
-        {availableChips.length === 0 ? (
-          <span style={{ fontSize: "13px", color: "#64748b" }}>
-            {searchQuery.trim()
+        <SkillChipPicker
+          chips={availableChips}
+          onSelect={handleAddChip}
+          emptyMessage={
+            searchQuery.trim()
               ? "Brak pasujących umiejętności do dodania."
-              : "Wszystkie umiejętności ze słownika zostały już dodane do Twojego profilu."}
-          </span>
-        ) : (
-          <div className="skill-chip-grid">
-            {availableChips.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="skill-chip"
-                onClick={() => handleAddChip(item)}
-              >
-                + {item.name}
-              </button>
-            ))}
-          </div>
-        )}
+              : "Wszystkie umiejętności ze słownika zostały już dodane do Twojego profilu."
+          }
+        />
       </div>
     </section>
   );

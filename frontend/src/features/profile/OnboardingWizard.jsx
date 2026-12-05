@@ -1,5 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { authApi, catalogApi, skillsApi } from "../services/api";
+import { useEffect, useMemo, useState } from "react";
+import { BIO_TEMPLATES, LEVEL_DESCRIPTIONS } from "../../config/constants.js";
+import { authApi, skillsApi } from "../../services/api/index.js";
+import { Avatar, AvatarDropzone, BioField } from "../../shared/ui/index.js";
+import { estimateSkillsBonus } from "../../shared/utils/index.js";
+import { useCatalogItems } from "../../state/catalogContext.js";
+import SkillChipPicker from "./components/SkillChipPicker.jsx";
+import SkillImpactBanner from "./components/SkillImpactBanner.jsx";
+import SkillLevelButtons from "./components/SkillLevelButtons.jsx";
 
 const STEPS = [
   { id: "welcome", label: "Start" },
@@ -8,56 +15,34 @@ const STEPS = [
   { id: "summary", label: "Gotowe" },
 ];
 
-const LEVEL_DESCRIPTIONS = {
-  1: "1 — Podstawowa pomoc",
-  2: "2 — Podstawowe zlecenia",
-  3: "3 — Samodzielna realizacja",
-  4: "4 — Zaawansowane zadania",
-  5: "5 — Poziom ekspercki",
-};
-
-const BIO_TEMPLATES = [
+const FEATURE_TILES = [
   {
-    label: "🔧 Majsterkowanie i naprawy",
-    text: "Pomagam w drobnych naprawach domowych, elektryce i montażu. Chętnie wymienię się za świeże produkty lokalne lub pomoc w ogrodzie.",
+    icon: "⚡",
+    title: "Wbudowane umiejętności",
+    desc: "Twoje stałe kompetencje (poziom 1–5) działają w tle przy każdym ogłoszeniu i automatycznie podbijają wynik dopasowania.",
   },
   {
-    label: "🚐 Transport i pomoc",
-    text: "Dysponuję autem z większym bagażnikiem i mogę pomóc w transporcie lub przeprowadzce na terenie okolicy.",
+    icon: "🕒",
+    title: "Elastyczne terminy i okna czasowe",
+    desc: "Ogłoszenia mogą mieć konkretne okno odbioru albo elastyczny termin wymiany w ciągu tygodnia.",
   },
   {
-    label: "🌱 Ogród i lokalne produkty",
-    text: "Uwielbiam prace w ogrodzie oraz lokalne przetwory. Szukam narzędzi lub wsparcia technicznego w zamian za pomoc.",
-  },
-  {
-    label: "💻 IT i korepetycje",
-    text: "Tworzę proste strony WWW i udzielam korepetycji z matematyki. W zamian chętnie przyjmę lokalne wyroby lub sprzęt.",
+    icon: "📊",
+    title: "Przejrzyste punkty dopasowania",
+    desc: "Zawsze widzisz dokładnie, ile punktów dają oferowane przedmioty, Twoje umiejętności oraz bliskość lokalna.",
   },
 ];
 
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
-const SKILL_WEIGHT_ALPHA = 0.22;
-
-function getInitials(name, username) {
-  const source = (name || username || "U").trim();
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
-
 export default function OnboardingWizard({ user, onSkip, onComplete }) {
+  const { items: catalogSkills, loading: loadingCatalog } = useCatalogItems("SKILL");
+
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState("forward");
 
   const [bio, setBio] = useState(user?.bio || "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
   const [avatarError, setAvatarError] = useState("");
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef(null);
 
-  const [catalogSkills, setCatalogSkills] = useState([]);
   const [skills, setSkills] = useState([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
   const [skillSearch, setSkillSearch] = useState("");
@@ -67,17 +52,12 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([catalogApi.listItems({ type: "SKILL" }), skillsApi.getMySkills()])
-      .then(([catalogData, mySkillsData]) => {
-        if (!active) return;
-        setCatalogSkills(Array.isArray(catalogData) ? catalogData : []);
-        setSkills(Array.isArray(mySkillsData) ? mySkillsData : []);
+    skillsApi
+      .getMySkills()
+      .then((mySkillsData) => {
+        if (active) setSkills(Array.isArray(mySkillsData) ? mySkillsData : []);
       })
-      .catch(() => {
-        if (active) {
-          setCatalogSkills([]);
-        }
-      })
+      .catch(() => {})
       .finally(() => {
         if (active) setLoadingSkills(false);
       });
@@ -96,55 +76,15 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
     });
   }, [catalogSkills, skills, skillSearch]);
 
-  const estimatedSkillBonus = useMemo(() => {
-    const catalogMap = new Map(catalogSkills.map((item) => [item.id, item]));
-    return skills.reduce((sum, skill) => {
-      const cat = catalogMap.get(Number(skill.catalog_item_id));
-      const base = cat?.base_market_points || skill.base_market_points || 50;
-      const lvl = Number(skill.proficiency_level) || 3;
-      return sum + Math.round(base * lvl * SKILL_WEIGHT_ALPHA);
-    }, 0);
-  }, [skills, catalogSkills]);
+  const estimatedSkillBonus = useMemo(
+    () => estimateSkillsBonus(skills, catalogSkills),
+    [skills, catalogSkills],
+  );
 
   function goToStep(nextIndex) {
     if (nextIndex === stepIndex) return;
     setDirection(nextIndex > stepIndex ? "forward" : "backward");
     setStepIndex(nextIndex);
-  }
-
-  function processAvatarFile(file) {
-    setAvatarError("");
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setAvatarError("Wybierz plik graficzny (PNG, JPG, WebP).");
-      return;
-    }
-    if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError("Zdjęcie nie może przekraczać 2 MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAvatarUrl(reader.result);
-      }
-    };
-    reader.onerror = () => {
-      setAvatarError("Nie udało się odczytać wybranego zdjęcia.");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleAvatarFileChange(e) {
-    processAvatarFile(e.target.files?.[0]);
-  }
-
-  function handleDrop(e) {
-    e.preventDefault();
-    setIsDragging(false);
-    processAvatarFile(e.dataTransfer.files?.[0]);
   }
 
   function handleAddSkillChip(item) {
@@ -166,9 +106,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
   function handleSkillLevel(catalogItemId, level) {
     setSkills((prev) =>
       prev.map((skill) =>
-        skill.catalog_item_id === catalogItemId
-          ? { ...skill, proficiency_level: level }
-          : skill,
+        skill.catalog_item_id === catalogItemId ? { ...skill, proficiency_level: level } : skill,
       ),
     );
   }
@@ -203,18 +141,13 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
 
   const currentStep = STEPS[stepIndex];
   const progressPercent = Math.round(((stepIndex + 1) / STEPS.length) * 100);
-  const initials = getInitials(user?.name, user?.username);
-
   const trimmedBioLen = bio.trim().length;
-  const bioPercent = Math.min(100, Math.round((trimmedBioLen / 120) * 100));
   const bioStatus =
     trimmedBioLen === 0
       ? { type: "neutral", text: "Wybierz gotowy szablon poniżej lub napisz własny opis" }
       : trimmedBioLen < 30
         ? { type: "warn", text: "Dobry początek — dopisz jeszcze w czym możesz pomóc" }
         : { type: "ok", text: "✓ Świetny, czytelny opis budujący zaufanie" };
-
-  const impactPercent = Math.min(100, Math.round((estimatedSkillBonus / 150) * 100));
 
   const checklist = [
     { id: "account", label: "Dane konta", done: true, targetStep: 0 },
@@ -229,7 +162,6 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
   return (
     <div className="wizard-wrapper">
       <section className="wizard-card" aria-label="Samouczek konfiguracji profilu">
-        {/* Klikalny pasek kroków i postępu */}
         <div className="wizard-steps-meta">
           <div className="wizard-step-pills" role="tablist" aria-label="Kroki konfiguracji">
             {STEPS.map((step, idx) => (
@@ -260,7 +192,6 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
           key={currentStep.id}
           className={`wizard-step-body ${direction === "backward" ? "dir-backward" : "dir-forward"}`}
         >
-          {/* Karta 1: Powitanie */}
           {currentStep.id === "welcome" && (
             <div>
               <h2 className="auth-heading">Cześć, {user?.name || "nowy użytkowniku"}!</h2>
@@ -270,62 +201,28 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
               </p>
 
               <div className="wizard-feature-grid">
-                <div className="wizard-feature-tile">
-                  <div className="wizard-feature-icon">⚡</div>
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: "3px" }}>
-                      Wbudowane umiejętności
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#475569" }}>
-                      Twoje stałe kompetencje (poziom 1–5) działają w tle przy każdym ogłoszeniu i
-                      automatycznie podbijają wynik dopasowania.
+                {FEATURE_TILES.map((tile) => (
+                  <div key={tile.title} className="wizard-feature-tile">
+                    <div className="wizard-feature-icon">{tile.icon}</div>
+                    <div>
+                      <div style={{ fontWeight: 700, marginBottom: "3px" }}>{tile.title}</div>
+                      <div style={{ fontSize: "13px", color: "#475569" }}>{tile.desc}</div>
                     </div>
                   </div>
-                </div>
-
-                <div className="wizard-feature-tile">
-                  <div className="wizard-feature-icon">🕒</div>
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: "3px" }}>
-                      Elastyczne terminy i okna czasowe
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#475569" }}>
-                      Ogłoszenia mogą mieć konkretne okno odbioru albo elastyczny termin wymiany w
-                      ciągu tygodnia.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="wizard-feature-tile">
-                  <div className="wizard-feature-icon">📊</div>
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: "3px" }}>
-                      Przejrzyste punkty dopasowania
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#475569" }}>
-                      Zawsze widzisz dokładnie, ile punktów dają oferowane przedmioty, Twoje
-                      umiejętności oraz bliskość lokalna.
-                    </div>
-                  </div>
-                </div>
+                ))}
               </div>
 
               <div className="wizard-actions">
                 <button type="button" className="btn" onClick={onSkip}>
                   Przejdź od razu do ogłoszeń
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => goToStep(1)}
-                >
+                <button type="button" className="btn btn-primary" onClick={() => goToStep(1)}>
                   Konfiguruj profil →
                 </button>
               </div>
             </div>
           )}
 
-          {/* Karta 2: Opis i zdjęcie (Drag & Drop + szablony bio) */}
           {currentStep.id === "profile" && (
             <div>
               <h2 className="auth-heading">Przedstaw się społeczności</h2>
@@ -334,119 +231,24 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 szybciej.
               </p>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                style={{ display: "none" }}
-                onChange={handleAvatarFileChange}
+              <AvatarDropzone
+                avatarUrl={avatarUrl}
+                name={user?.name}
+                username={user?.username}
+                onChange={setAvatarUrl}
+                onError={setAvatarError}
+                inlineError={avatarError}
               />
 
-              <div
-                className={`avatar-dropzone ${isDragging ? "dragging" : ""}`}
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Podgląd zdjęcia profilowego" className="avatar-circle" />
-                ) : (
-                  <div className="avatar-circle avatar-initials">{initials}</div>
-                )}
-
-                <div style={{ flex: "1 1 200px" }}>
-                  <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
-                    {isDragging
-                      ? "Upuść zdjęcie tutaj..."
-                      : avatarUrl
-                        ? "✓ Zdjęcie profilowe gotowe"
-                        : "Przeciągnij zdjęcie tutaj lub kliknij"}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
-                    PNG, JPG lub WebP do 2 MB
-                  </div>
-                  <div
-                    style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      📷 {avatarUrl ? "Zmień plik" : "Wybierz z dysku"}
-                    </button>
-                    {avatarUrl && (
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => setAvatarUrl("")}
-                      >
-                        Usuń zdjęcie
-                      </button>
-                    )}
-                  </div>
-                  {avatarError && (
-                    <div className="hint-pill hint-error" style={{ marginTop: "6px" }}>
-                      {avatarError}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="field-group">
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <label className="field-label" htmlFor="wizard-bio">
-                    Kilka słów o Tobie
-                  </label>
-                  <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
-                    {bio.length} / 280
-                  </span>
-                </div>
-
-                <textarea
-                  id="wizard-bio"
-                  className="field-textarea"
-                  maxLength={280}
-                  placeholder="Czym się zajmujesz, w czym chętnie pomagasz i czego szukasz lokalnie..."
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                />
-
-                <div className="bio-meter-track" aria-hidden="true">
-                  <div
-                    className={`bio-meter-fill ${trimmedBioLen >= 30 ? "good" : ""}`}
-                    style={{ width: `${bioPercent}%` }}
-                  />
-                </div>
-
-                <div className="field-hint-row">
-                  <span className={`hint-pill hint-${bioStatus.type}`}>{bioStatus.text}</span>
-                </div>
-
-                <div className="prompt-chip-row">
-                  {BIO_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.label}
-                      type="button"
-                      className="prompt-chip"
-                      onClick={() => setBio(tpl.text)}
-                    >
-                      {tpl.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <BioField
+                id="wizard-bio"
+                label="Kilka słów o Tobie"
+                value={bio}
+                onChange={setBio}
+                placeholder="Czym się zajmujesz, w czym chętnie pomagasz i czego szukasz lokalnie..."
+                templates={BIO_TEMPLATES}
+                statusHint={bioStatus}
+              />
 
               <div className="wizard-actions">
                 <button type="button" className="btn" onClick={() => goToStep(0)}>
@@ -456,11 +258,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                   <button type="button" className="btn" onClick={() => goToStep(2)}>
                     Pomiń krok
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => goToStep(2)}
-                  >
+                  <button type="button" className="btn btn-primary" onClick={() => goToStep(2)}>
                     Dalej →
                   </button>
                 </div>
@@ -468,7 +266,6 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
             </div>
           )}
 
-          {/* Karta 3: Umiejętności + żywy baner potencjału */}
           {currentStep.id === "skills" && (
             <div>
               <h2 className="auth-heading">Dodaj swoje umiejętności</h2>
@@ -477,31 +274,18 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 wnoszą do Twoich dopasowań.
               </p>
 
-              <div className="impact-banner">
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "8px",
-                  }}
-                >
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#166534" }}>
-                    ⚡ Aktywny potencjał profilu
-                  </span>
-                  <span className="pill-badge pill-green">
-                    {skills.length === 0
-                      ? "Wybierz min. 1 umiejętność"
-                      : `+${estimatedSkillBonus} pkt potencjału dopasowania`}
-                  </span>
-                </div>
-                <div className="impact-meter-track" aria-hidden="true">
-                  <div className="impact-meter-fill" style={{ width: `${impactPercent}%` }} />
-                </div>
-              </div>
+              <SkillImpactBanner
+                title="⚡ Aktywny potencjał profilu"
+                badgeText={
+                  skills.length === 0
+                    ? "Wybierz min. 1 umiejętność"
+                    : `+${estimatedSkillBonus} pkt potencjału dopasowania`
+                }
+                points={estimatedSkillBonus}
+                maxPoints={150}
+              />
 
-              {loadingSkills ? (
+              {loadingSkills || loadingCatalog ? (
                 <div className="alert-box alert-info">Ładowanie katalogu umiejętności...</div>
               ) : (
                 <>
@@ -515,20 +299,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                     />
                   </div>
 
-                  {availableChips.length > 0 && (
-                    <div className="skill-chip-grid">
-                      {availableChips.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="skill-chip"
-                          onClick={() => handleAddSkillChip(item)}
-                        >
-                          + {item.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <SkillChipPicker chips={availableChips} onSelect={handleAddSkillChip} />
 
                   {skills.length === 0 ? (
                     <div className="alert-box alert-info" style={{ marginTop: "12px" }}>
@@ -553,22 +324,11 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                           </div>
 
                           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                            <div className="level-buttons">
-                              {[1, 2, 3, 4, 5].map((lvl) => (
-                                <button
-                                  key={lvl}
-                                  type="button"
-                                  title={LEVEL_DESCRIPTIONS[lvl]}
-                                  className={`level-btn ${
-                                    skill.proficiency_level === lvl ? "active" : ""
-                                  }`}
-                                  onClick={() => handleSkillLevel(skill.catalog_item_id, lvl)}
-                                >
-                                  {lvl}
-                                </button>
-                              ))}
-                            </div>
-
+                            <SkillLevelButtons
+                              skillName={skill.name}
+                              value={skill.proficiency_level}
+                              onChange={(lvl) => handleSkillLevel(skill.catalog_item_id, lvl)}
+                            />
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
@@ -588,18 +348,13 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 <button type="button" className="btn" onClick={() => goToStep(1)}>
                   ← Wstecz
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => goToStep(3)}
-                >
+                <button type="button" className="btn btn-primary" onClick={() => goToStep(3)}>
                   Podsumowanie →
                 </button>
               </div>
             </div>
           )}
 
-          {/* Karta 4: Podsumowanie + klikalna kompletność profilu */}
           {currentStep.id === "summary" && (
             <div>
               <div
@@ -628,11 +383,12 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
 
               <div className="wizard-summary-card">
                 <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt={user?.name} className="avatar-circle-sm" />
-                  ) : (
-                    <div className="avatar-circle-sm avatar-initials">{initials}</div>
-                  )}
+                  <Avatar
+                    src={avatarUrl}
+                    name={user?.name}
+                    username={user?.username}
+                    size="sm"
+                  />
 
                   <div>
                     <div style={{ fontWeight: 700, fontSize: "16px" }}>
