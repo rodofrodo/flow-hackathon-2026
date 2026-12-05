@@ -6,7 +6,12 @@ const PILLAR_LABELS = {
   spolecznosc: "Społeczność",
 };
 
-export default function ListingCard({ listing }) {
+export default function ListingCard({
+  listing,
+  onPropose,
+  existingProposal,
+  isOwnListing = false,
+}) {
   const [showBreakdown, setShowBreakdown] = useState(false);
 
   const isStrict = listing.availability_mode === "STRICT";
@@ -208,22 +213,49 @@ export default function ListingCard({ listing }) {
           {listing.author.distance_km} km
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowBreakdown((prev) => !prev)}
-          style={{
-            backgroundColor: "transparent",
-            border: "1px solid #cbd5e1",
-            borderRadius: "6px",
-            padding: "6px 12px",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontWeight: 600,
-            color: "#0f172a",
-          }}
-        >
-          {showBreakdown ? "Ukryj rozbicie punktów ▲" : "Dlaczego tyle punktów? ▼"}
-        </button>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={() => setShowBreakdown((prev) => !prev)}
+            style={{
+              backgroundColor: "transparent",
+              border: "1px solid #cbd5e1",
+              borderRadius: "6px",
+              padding: "6px 12px",
+              cursor: "pointer",
+              fontSize: "13px",
+              fontWeight: 600,
+              color: "#0f172a",
+            }}
+          >
+            {showBreakdown ? "Ukryj rozbicie punktów ▲" : "Dlaczego tyle punktów? ▼"}
+          </button>
+
+          {isOwnListing ? (
+            <span className="pill-badge pill-gray">Twoje ogłoszenie</span>
+          ) : existingProposal ? (
+            <span className="pill-badge pill-green">
+              ✓ Propozycja wysłana ({existingProposal.status})
+            </span>
+          ) : onPropose ? (
+            <button
+              type="button"
+              onClick={() => onPropose(listing)}
+              style={{
+                backgroundColor: "#0f172a",
+                border: "1px solid #0f172a",
+                borderRadius: "6px",
+                padding: "6px 12px",
+                cursor: "pointer",
+                fontSize: "13px",
+                fontWeight: 600,
+                color: "#ffffff",
+              }}
+            >
+              Zaproponuj wymianę
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Rozwijane rozbicie punktów (score_breakdown) */}

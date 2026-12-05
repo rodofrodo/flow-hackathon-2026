@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./styles/app.css";
-import ListingCard from "./components/ListingCard";
 import CreateListingForm from "./components/CreateListingForm";
+import ListingCard from "./components/ListingCard";
+import MatchesList from "./components/MatchesList";
 import ProfileView from "./components/ProfileView";
+import ProposeExchangeModal from "./components/ProposeExchangeModal";
 import TopNav from "./components/TopNav";
 import { authApi, listingsApi, matchesApi } from "./services/api";
 
@@ -23,6 +25,8 @@ export default function App() {
 
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [onlyFarmers, setOnlyFarmers] = useState(false);
+  const [proposalTarget, setProposalTarget] = useState(null);
+  const [feedNotice, setFeedNotice] = useState("");
 
   const loadWorkspaceData = useCallback(async () => {
     try {
@@ -166,6 +170,7 @@ export default function App() {
               </label>
             </section>
 
+            {feedNotice && <div className="alert-box alert-success">{feedNotice}</div>}
             {feedError && <div className="alert-box alert-error">{feedError}</div>}
 
             <main style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -179,9 +184,22 @@ export default function App() {
                   Brak ogłoszeń spełniających wybrane filtry.
                 </div>
               ) : (
-                filteredListings.map((listing) => (
-                  <ListingCard key={listing.id} listing={listing} />
-                ))
+                filteredListings.map((listing) => {
+                  const existingProposal = matches.find((m) => m.listing_id === listing.id);
+                  const isOwnListing = Boolean(user && listing.author?.id === user.id);
+                  return (
+                    <ListingCard
+                      key={listing.id}
+                      listing={listing}
+                      isOwnListing={isOwnListing}
+                      existingProposal={existingProposal}
+                      onPropose={(target) => {
+                        setFeedNotice("");
+                        setProposalTarget(target);
+                      }}
+                    />
+                  );
+                })
               )}
             </main>
           </>
@@ -208,10 +226,35 @@ export default function App() {
         )}
 
         {activeTab === "matches" && (
-          <section className="panel-card">
-            <h2>Moje propozycje wymiany</h2>
-            <p className="app-subtitle">W trakcie wdrażania (kolejny commit).</p>
-          </section>
+          <MatchesList
+            user={user}
+            matches={matches}
+            onGoToFeed={() => setActiveTab("feed")}
+            onRequireAuth={() => setActiveTab("profile")}
+          />
+        )}
+
+        {proposalTarget && (
+          <ProposeExchangeModal
+            listing={proposalTarget}
+            user={user}
+            onClose={() => setProposalTarget(null)}
+            onRequireAuth={() => {
+              setProposalTarget(null);
+              setActiveTab("profile");
+            }}
+            onGoToSkills={() => {
+              setProposalTarget(null);
+              setActiveTab("profile");
+            }}
+            onProposalSent={async (created) => {
+              setProposalTarget(null);
+              setFeedNotice(
+                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt).`,
+              );
+              await loadWorkspaceData();
+            }}
+          />
         )}
       </div>
     </div>
