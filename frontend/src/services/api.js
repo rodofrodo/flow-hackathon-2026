@@ -1,0 +1,88 @@
+import { apiRequest } from "./apiClient";
+
+function unwrapList(data, key) {
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data[key])) return data[key];
+  if (data && Array.isArray(data.items)) return data.items;
+  return [];
+}
+
+export const authApi = {
+  login(payload) {
+    return apiRequest("/api/v1/auth/login", {
+      method: "POST",
+      body: payload,
+    });
+  },
+  register(payload) {
+    return apiRequest("/api/v1/auth/register", {
+      method: "POST",
+      body: payload,
+    });
+  },
+  logout() {
+    return apiRequest("/api/v1/auth/logout", {
+      method: "POST",
+    });
+  },
+  getMe() {
+    return apiRequest("/api/v1/users/me");
+  },
+  updateProfile(payload) {
+    return apiRequest("/api/v1/users/me", {
+      method: "PUT",
+      body: payload,
+    });
+  },
+};
+
+export const skillsApi = {
+  async getMySkills() {
+    const data = await apiRequest("/api/v1/users/me/skills");
+    return unwrapList(data, "skills");
+  },
+  async updateMySkills(skills) {
+    const data = await apiRequest("/api/v1/users/me/skills", {
+      method: "PUT",
+      body: { skills },
+    });
+    return unwrapList(data, "skills");
+  },
+};
+
+export const catalogApi = {
+  async listItems({ type, q } = {}) {
+    const params = new URLSearchParams();
+    if (type) params.set("type", type);
+    if (q) params.set("q", q);
+    const qs = params.toString();
+    const data = await apiRequest(qs ? `/api/v1/catalog-items?${qs}` : "/api/v1/catalog-items");
+    return unwrapList(data, "items");
+  },
+};
+
+export const listingsApi = {
+  async getFeed() {
+    const data = await apiRequest("/api/v1/listings/feed");
+    return unwrapList(data, "items");
+  },
+  createListing(payload) {
+    return apiRequest("/api/v1/listings", {
+      method: "POST",
+      body: payload,
+    });
+  },
+};
+
+export const matchesApi = {
+  async listMatches() {
+    const data = await apiRequest("/api/v1/matches");
+    return unwrapList(data, "matches");
+  },
+  proposeMatch(listingId, payload) {
+    return apiRequest(`/api/v1/matches/${listingId}/propose`, {
+      method: "POST",
+      body: payload,
+    });
+  },
+};

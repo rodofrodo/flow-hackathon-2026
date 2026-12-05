@@ -1,0 +1,551 @@
+import { CATALOG_ITEMS } from "../data/catalogItems";
+import { mockListings } from "../mockListings";
+
+const STORAGE_KEY = "barter_frontend_state_v1";
+const SKILL_WEIGHT_ALPHA = 0.22;
+
+const DEFAULT_USER = {
+  id: 1,
+  email: "marek@barter.local",
+  name: "Marek Nowak",
+  username: "marek_k",
+  bio: "",
+  avatar_url: "",
+  location: {
+    lat: 50.2945,
+    lng: 18.6714,
+    label: "Gliwice",
+  },
+  reputation_score: 4.8,
+};
+
+const DEFAULT_SKILLS = [
+  { catalog_item_id: 201, proficiency_level: 4, is_active: true },
+  { catalog_item_id: 203, proficiency_level: 5, is_active: true },
+  { catalog_item_id: 205, proficiency_level: 3, is_active: true },
+];
+
+const catalogMap = new Map(CATALOG_ITEMS.map((item) => [item.id, item]));
+
+let memoryState = null;
+
+function buildDefaultState() {
+  return {
+    currentUser: { ...DEFAULT_USER },
+    userSkills: DEFAULT_SKILLS.map((skill) => ({ ...skill })),
+    listings: mockListings.map((listing, idx) => ({
+      ...listing,
+      author: {
+        ...listing.author,
+        id: listing.author?.id ?? 100 + idx,
+      },
+      offering: listing.offering.map((item) => ({ ...item })),
+      wanting: listing.wanting.map((item) => ({ ...item })),
+      partner_boost: listing.partner_boost ? { ...listing.partner_boost } : null,
+      score_breakdown: listing.score_breakdown ? { ...listing.score_breakdown } : null,
+    })),
+    matches: [
+      {
+        id: 501,
+        listing_id: 3,
+        listing_title: "Postawienie prostej strony WWW / wizytówki",
+        author_name: "Kacper Zieliński",
+        candidate_user_id: 1,
+        offered_items: [
+          {
+            catalog_item_id: 206,
+            name: "Ziemniaki lub warzywa sezonowe",
+            quantity: 10,
+            unit: "kg",
+          },
+        ],
+        auto_included_skills: [
+          {
+            catalog_item_id: 205,
+            name: "Prace ogrodowe",
+            proficiency_level: 3,
+            points: 30,
+          },
+        ],
+        note: "Mogę pomóc z pracami w ogrodzie w ten weekend i dorzucić warzywa.",
+        match_score: 75,
+        score_breakdown: {
+          items_points: 50,
+          passive_skills_points: 30,
+          sponsor_bonus: 0,
+          time_factor: 1.0,
+          geo_factor: 0.92,
+          matched_skills: ["Prace ogrodowe (poziom 3/5)"],
+        },
+        status: "PENDING",
+        created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+  };
+}
+
+function loadState() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const initial = buildDefaultState();
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      memoryState = initial;
+      return initial;
+    }
+    const parsed = JSON.parse(raw);
+    memoryState = parsed;
+    return parsed;
+  } catch {
+    if (!memoryState) {
+      memoryState = buildDefaultState();
+    }
+    return memoryState;
+  }
+}
+
+function saveState(nextState) {
+  memoryState = nextState;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+  } catch {
+    // Fallback to in-memory state when localStorage is unavailable
+  }
+}
+
+export function resetMockState() {
+  const fresh = buildDefaultState();
+  saveState(fresh);
+  return fresh;
+}
+
+function wait(ms = 140) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function createError(status, message, details = null) {
+  const err = new Error(message);
+  err.status = status;
+  err.details = details;
+  return err;
+}
+
+function parseBody(options) {
+  if (!options?.body) return {};
+  if (typeof options.body === "string") {
+    return JSON.parse(options.body);
+  }
+  return options.body;
+}
+
+function enrichSkills(userSkills) {
+  return userSkills.map((entry) => {
+    const catalogItem = catalogMap.get(Number(entry.catalog_item_id));
+    return {
+      catalog_item_id: Number(entry.catalog_item_id),
+      proficiency_level: Number(entry.proficiency_level),
+      is_active: entry.is_active !== false,
+      name: catalogItem?.name || `Umiejętność #${entry.catalog_item_id}`,
+      type: catalogItem?.type || "SKILL",
+      defaultUnit: catalogItem?.defaultUnit || "godz.",
+      base_market_points: catalogItem?.base_market_points || 50,
+    };
+  });
+}
+
+function formatStrictWindowLabel(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return date.toLocaleString("pl-PL", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function recalculateListingScore(listing, userSkills, offeredItems = []) {
+  const wantingIds = new Set((listing.wanting || []).map((item) => Number(item.id)));
+  const activeSkills = (userSkills || []).filter((skill) => skill.is_active !== false);
+
+  let itemsPoints = 0;
+  if (offeredItems.length > 0) {
+    for (const offered of offeredItems) {
+      const cat = catalogMap.get(Number(offered.catalog_item_id));
+      const qty = Math.max(1, Number(offered.quantity) || 1);
+      const base = (cat?.base_market_points || 20) * qty;
+      itemsPoints += wantingIds.has(Number(offered.catalog_item_id)) ? Math.min(base, 80) : Math.min(base * 0.25, 30);
+    }
+    itemsPoints = Math.round(itemsPoints);
+  } else {
+    itemsPoints = listing.score_breakdown?.items_points ?? 25;
+  }
+
+  let passiveSkillsPoints = 0;
+  const matchedSkills = [];
+  const autoIncludedSkills = [];
+
+  for (const skill of activeSkills) {
+    const skillId = Number(skill.catalog_item_id);
+    if (!wantingIds.has(skillId)) continue;
+    const cat = catalogMap.get(skillId);
+    const level = Number(skill.proficiency_level) || 1;
+    const basePoints = cat?.base_market_points || 50;
+    const pts = Math.round(basePoints * level * SKILL_WEIGHT_ALPHA);
+    passiveSkillsPoints += pts;
+    const labelName = cat?.name || `Umiejętność #${skillId}`;
+    matchedSkills.push(`${labelName} (poziom ${level}/5)`);
+    autoIncludedSkills.push({
+      catalog_item_id: skillId,
+      name: labelName,
+      proficiency_level: level,
+      points: pts,
+    });
+  }
+
+  const multiplier = listing.partner_boost?.is_sponsored
+    ? Number(listing.partner_boost.point_multiplier) || 1.0
+    : 1.0;
+  const timeFactor = listing.score_breakdown?.time_factor ?? (listing.availability_mode === "FLEXIBLE" ? 1.0 : 0.95);
+  const geoFactor = listing.score_breakdown?.geo_factor ?? 0.96;
+
+  const subtotal = itemsPoints + passiveSkillsPoints;
+  const sponsorBonus = multiplier > 1 ? Math.round(subtotal * (multiplier - 1)) : 0;
+  const matchScore = Math.max(0, Math.round((subtotal + sponsorBonus) * timeFactor * geoFactor));
+
+  return {
+    match_score: matchScore,
+    auto_included_skills: autoIncludedSkills,
+    score_breakdown: {
+      items_points: itemsPoints,
+      passive_skills_points: passiveSkillsPoints,
+      sponsor_bonus: sponsorBonus,
+      time_factor: timeFactor,
+      geo_factor: geoFactor,
+      matched_skills: matchedSkills,
+    },
+  };
+}
+
+export async function handleMockRequest(path, options = {}) {
+  await wait();
+  const method = (options.method || "GET").toUpperCase();
+  const url = new URL(path, "http://mock.local");
+  const pathname = url.pathname;
+  const state = loadState();
+
+  if (pathname === "/api/v1/auth/login" && method === "POST") {
+    const body = parseBody(options);
+    const identifier = (body.email || body.username || "").trim();
+    if (!identifier || !body.password) {
+      throw createError(422, "Podaj e-mail lub nazwę użytkownika oraz hasło.");
+    }
+    const isEmail = identifier.includes("@");
+    const isDefaultDemo =
+      identifier.toLowerCase() === DEFAULT_USER.email.toLowerCase() ||
+      identifier.toLowerCase() === DEFAULT_USER.username.toLowerCase();
+
+    const nextUser = isDefaultDemo
+      ? { ...DEFAULT_USER }
+      : {
+          ...DEFAULT_USER,
+          email: isEmail ? identifier : `${identifier}@barter.local`,
+          username: isEmail ? identifier.split("@")[0] : identifier,
+          name: isEmail ? identifier.split("@")[0] : identifier,
+        };
+    state.currentUser = nextUser;
+    saveState(state);
+    return nextUser;
+  }
+
+  if (pathname === "/api/v1/auth/register" && method === "POST") {
+    const body = parseBody(options);
+    if (!body.email?.trim() || !body.password) {
+      throw createError(422, "Adres e-mail i hasło są wymagane.");
+    }
+    const fullName = body.full_name?.trim() || body.name?.trim();
+    const username = body.username?.trim() || body.email.trim().split("@")[0];
+    const nextUser = {
+      ...DEFAULT_USER,
+      id: Date.now(),
+      email: body.email.trim(),
+      name: fullName || username || "Nowy użytkownik",
+      username,
+      bio: "",
+      avatar_url: "",
+      location: body.location?.label ? body.location : DEFAULT_USER.location,
+      reputation_score: 5.0,
+    };
+    state.currentUser = nextUser;
+    state.userSkills = Array.isArray(body.skills)
+      ? body.skills.map((skill) => ({
+          catalog_item_id: Number(skill.catalog_item_id),
+          proficiency_level: Math.min(5, Math.max(1, Number(skill.proficiency_level) || 3)),
+          is_active: skill.is_active !== false,
+        }))
+      : [];
+    saveState(state);
+    return nextUser;
+  }
+
+  if (pathname === "/api/v1/auth/logout" && method === "POST") {
+    state.currentUser = null;
+    saveState(state);
+    return { status: "ok" };
+  }
+
+  if (pathname === "/api/v1/users/me" && method === "GET") {
+    if (!state.currentUser) {
+      throw createError(401, "Użytkownik nie jest zalogowany.");
+    }
+    return state.currentUser;
+  }
+
+  if (pathname === "/api/v1/users/me" && method === "PUT") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zaktualizować profil.");
+    }
+    const body = parseBody(options);
+    const updatedUser = {
+      ...state.currentUser,
+      name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : state.currentUser.name,
+      username:
+        typeof body.username === "string" && body.username.trim()
+          ? body.username.trim()
+          : state.currentUser.username,
+      bio: typeof body.bio === "string" ? body.bio.trim().slice(0, 280) : state.currentUser.bio || "",
+      avatar_url:
+        typeof body.avatar_url === "string" ? body.avatar_url : state.currentUser.avatar_url || "",
+      location: body.location?.label ? body.location : state.currentUser.location,
+    };
+    state.currentUser = updatedUser;
+    saveState(state);
+    return updatedUser;
+  }
+
+  if (pathname === "/api/v1/catalog-items" && method === "GET") {
+    const typeFilter = url.searchParams.get("type");
+    const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+    return CATALOG_ITEMS.filter((item) => {
+      if (typeFilter && item.type !== typeFilter) return false;
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  if (pathname === "/api/v1/users/me/skills" && method === "GET") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zobaczyć swoje umiejętności.");
+    }
+    return enrichSkills(state.userSkills);
+  }
+
+  if (pathname === "/api/v1/users/me/skills" && method === "PUT") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zapisać umiejętności.");
+    }
+    const body = parseBody(options);
+    const incoming = Array.isArray(body) ? body : body.skills;
+    if (!Array.isArray(incoming)) {
+      throw createError(422, "Oczekiwano listy umiejętności.");
+    }
+
+    const seen = new Set();
+    const sanitized = [];
+    for (const entry of incoming) {
+      const id = Number(entry.catalog_item_id);
+      const level = Number(entry.proficiency_level);
+      if (!Number.isInteger(level) || level < 1 || level > 5) {
+        throw createError(422, "Poziom biegłości musi mieścić się w zakresie 1–5.");
+      }
+      if (seen.has(id)) continue;
+      seen.add(id);
+      sanitized.push({
+        catalog_item_id: id,
+        proficiency_level: level,
+        is_active: entry.is_active !== false,
+      });
+    }
+
+    state.userSkills = sanitized;
+    saveState(state);
+    return enrichSkills(state.userSkills);
+  }
+
+  if (pathname === "/api/v1/listings/feed" && method === "GET") {
+    const skills = state.currentUser ? state.userSkills : [];
+    return state.listings
+      .map((listing) => {
+        const computed = recalculateListingScore(listing, skills);
+        return {
+          ...listing,
+          match_score: computed.match_score,
+          score_breakdown: computed.score_breakdown,
+        };
+      })
+      .sort((a, b) => b.match_score - a.match_score);
+  }
+
+  if (pathname === "/api/v1/listings" && method === "POST") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby dodać ogłoszenie.");
+    }
+    const body = parseBody(options);
+    if (!body.title?.trim()) {
+      throw createError(422, "Tytuł ogłoszenia jest wymagany.");
+    }
+
+    const items = Array.isArray(body.items) ? body.items : [];
+    const offeringItems = items.filter((item) => item.direction === "OFFERING");
+    const wantingItems = items.filter((item) => item.direction === "WANTING");
+    if (offeringItems.length === 0 || wantingItems.length === 0) {
+      throw createError(
+        422,
+        "Dodaj co najmniej jedną pozycję w sekcji „Co oferujesz” oraz „Czego oczekujesz”.",
+      );
+    }
+
+    const mode = body.availability_mode === "STRICT" ? "STRICT" : "FLEXIBLE";
+    let availableFromLabel = null;
+    let availableUntilLabel = null;
+
+    if (mode === "STRICT") {
+      const fromDate = body.available_from ? new Date(body.available_from) : null;
+      const untilDate = body.available_until ? new Date(body.available_until) : null;
+      if (!fromDate || !untilDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
+        throw createError(422, "W trybie STRICT podaj poprawne daty początku i końca okna.");
+      }
+      if (fromDate.getTime() < Date.now() - 60_000) {
+        throw createError(422, "Okno czasowe w trybie STRICT nie może zaczynać się w przeszłości.");
+      }
+      if (untilDate.getTime() <= fromDate.getTime()) {
+        throw createError(422, "Data końca okna musi być późniejsza niż data rozpoczęcia.");
+      }
+      availableFromLabel = formatStrictWindowLabel(body.available_from);
+      availableUntilLabel = formatStrictWindowLabel(body.available_until);
+    }
+
+    const mapToCardItem = (entry) => {
+      const cat = catalogMap.get(Number(entry.catalog_item_id));
+      const unit = entry.unit || cat?.defaultUnit || "szt.";
+      return {
+        id: Number(entry.catalog_item_id),
+        name: cat?.name || `Zasób #${entry.catalog_item_id}`,
+        quantity: `${Number(entry.quantity) || 1} ${unit}`,
+        type: cat?.type || "PRODUCT",
+        weight: Number(entry.weight) || 1.0,
+      };
+    };
+
+    const newListing = {
+      id: Date.now(),
+      title: body.title.trim(),
+      description: body.description?.trim() || "Ogłoszenie dodane przez użytkownika.",
+      pillar: body.pillar || "przedmioty",
+      author: {
+        id: state.currentUser.id,
+        name: state.currentUser.name || state.currentUser.email,
+        reputation_score: state.currentUser.reputation_score || 5.0,
+        distance_km: 0.2,
+      },
+      availability_mode: mode,
+      available_from: availableFromLabel,
+      available_until: availableUntilLabel,
+      available_from_iso: mode === "STRICT" ? body.available_from : null,
+      available_until_iso: mode === "STRICT" ? body.available_until : null,
+      offering: offeringItems.map(mapToCardItem),
+      wanting: wantingItems.map(mapToCardItem),
+      partner_boost: null,
+      match_score: 0,
+      score_breakdown: {
+        items_points: 20,
+        passive_skills_points: 0,
+        sponsor_bonus: 0,
+        time_factor: mode === "FLEXIBLE" ? 1.0 : 0.95,
+        geo_factor: 1.0,
+        matched_skills: [],
+      },
+    };
+
+    const computed = recalculateListingScore(newListing, state.userSkills);
+    newListing.match_score = computed.match_score;
+    newListing.score_breakdown = computed.score_breakdown;
+
+    state.listings.unshift(newListing);
+    saveState(state);
+    return newListing;
+  }
+
+  if (pathname === "/api/v1/matches" && method === "GET") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby wyświetlić swoje propozycje.");
+    }
+    return state.matches.filter((match) => match.candidate_user_id === state.currentUser.id);
+  }
+
+  const proposeRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)\/propose$/);
+  if (proposeRegex && method === "POST") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby wysłać propozycję wymiany.");
+    }
+    const listingId = Number(proposeRegex[1]);
+    const listing = state.listings.find((item) => item.id === listingId);
+    if (!listing) {
+      throw createError(404, "Nie znaleziono ogłoszenia.");
+    }
+    if (listing.author?.id === state.currentUser.id) {
+      throw createError(422, "Nie możesz wysłać propozycji wymiany do własnego ogłoszenia.");
+    }
+
+    const existing = state.matches.find(
+      (match) =>
+        match.listing_id === listingId &&
+        match.candidate_user_id === state.currentUser.id &&
+        match.status === "PENDING",
+    );
+    if (existing) {
+      throw createError(422, "Wysłałeś już aktywną propozycję wymiany dla tego ogłoszenia.");
+    }
+
+    const body = parseBody(options);
+    const offeredItemsInput = Array.isArray(body.offered_items) ? body.offered_items : [];
+    const offeredItems = offeredItemsInput.map((entry) => {
+      const cat = catalogMap.get(Number(entry.catalog_item_id));
+      return {
+        catalog_item_id: Number(entry.catalog_item_id),
+        name: cat?.name || `Zasób #${entry.catalog_item_id}`,
+        quantity: Math.max(1, Number(entry.quantity) || 1),
+        unit: cat?.defaultUnit || "szt.",
+      };
+    });
+
+    const computed = recalculateListingScore(listing, state.userSkills, offeredItems);
+    if (offeredItems.length === 0 && computed.auto_included_skills.length === 0) {
+      throw createError(
+        422,
+        "Wybierz co najmniej jeden zasób do wymiany lub aktywuj pasującą umiejętność w profilu.",
+      );
+    }
+
+    const proposal = {
+      id: Date.now(),
+      listing_id: listing.id,
+      listing_title: listing.title,
+      author_name: listing.author?.name || "Autor ogłoszenia",
+      candidate_user_id: state.currentUser.id,
+      offered_items: offeredItems,
+      auto_included_skills: computed.auto_included_skills,
+      note: body.note?.trim() || "",
+      match_score: computed.match_score,
+      score_breakdown: computed.score_breakdown,
+      status: "PENDING",
+      created_at: new Date().toISOString(),
+    };
+
+    state.matches.unshift(proposal);
+    saveState(state);
+    return proposal;
+  }
+
+  throw createError(404, `Nieobsługiwany endpoint mock API: ${method} ${pathname}`);
+}

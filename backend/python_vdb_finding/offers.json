@@ -1,0 +1,356 @@
+{
+ "zgloszenia": [
+  {
+   "id": "ogl_001",
+   "typ": "potrzebuję",
+   "tytul": "Pomoc w naprawie kranu w łazience",
+   "opis": "Cieknie bateria umywalkowa, potrzebuję kogoś, kto wymieni uszczelki lub baterię.",
+   "autor": {
+    "id": "usr_101",
+    "imie": "Marta",
+    "miasto": "Gliwice",
+    "wbudowane_umiejetnosci": [
+     "korepetycje z angielskiego",
+     "gotowanie",
+     "fotografia"
+    ]
+   },
+   "oferuje_w_zamian": [
+    {
+     "rzecz": "korepetycje z angielskiego",
+     "ilosc": "3 godziny",
+     "kat": "uslugi"
+    },
+    {
+     "rzecz": "obiad domowy",
+     "ilosc": "2 porcje",
+     "kat": "przedmioty"
+    }
+   ],
+   "czas": {
+    "tryb": "konkretny",
+    "od": "2026-12-12T10:00",
+    "do": "2026-12-12T14:00"
+   },
+   "kategoria": "usługi/majsterkowanie",
+   "wartosc_punktowa": 120,
+   "status": "aktywne",
+   "kat_glowna": "uslugi",
+   "nie_moge_dac": [],
+   "lokalizacja": {
+    "tryb": "stacjonarnie",
+    "miasto": "Gliwice",
+    "promien_km": 10
+   }
+  },
+  {
+   "id": "ogl_002",
+   "typ": "oferuję",
+   "tytul": "Nauka gry na gitarze dla początkujących",
+   "opis": "Pokażę podstawowe akordy i proste utwory.",
+   "autor": {
+    "id": "usr_102",
+    "imie": "Tomek",
+    "miasto": "Zabrze",
+    "wbudowane_umiejetnosci": [
+     "gitara",
+     "montaż wideo",
+     "majsterkowanie"
+    ]
+   },
+   "szuka": [
+    {
+     "rzecz": "pomoc przy przeprowadzce",
+     "ilosc": "2 godziny",
+     "kat": "uslugi"
+    },
+    {
+     "rzecz": "montaż wideo",
+     "ilosc": "dowolne",
+     "kat": "uslugi"
+    }
+   ],
+   "czas": {
+    "tryb": "elastyczny",
+    "opis": "wieczory w tygodniu"
+   },
+   "kategoria": "nauka/muzyka",
+   "wartosc_punktowa": 80,
+   "status": "aktywne",
+   "kat_glowna": "uslugi",
+   "nie_moge_dac": [
+    "przedmioty"
+   ],
+   "lokalizacja": {
+    "tryb": "obojetnie",
+    "miasto": "Zabrze",
+    "promien_km": 20
+   },
+   "preferowany_czas": {
+    "dni": [
+     "pn",
+     "wt",
+     "sr",
+     "cz"
+    ],
+    "od": "17:00",
+    "do": "21:00"
+   }
+  },
+  {
+   "id": "ogl_003",
+   "typ": "potrzebuję",
+   "tytul": "Opieka nad kotem podczas wyjazdu świątecznego",
+   "opis": "Wyjeżdżam na 5 dni, potrzebuję kogoś, kto raz dziennie nakarmi kota i posprząta kuwetę.",
+   "autor": {
+    "id": "usr_103",
+    "imie": "Kasia",
+    "miasto": "Gliwice",
+    "wbudowane_umiejetnosci": [
+     "grafika",
+     "projektowanie logo",
+     "księgowość"
+    ]
+   },
+   "oferuje_w_zamian": [
+    {
+     "rzecz": "projekt logo",
+     "ilosc": "1 projekt",
+     "kat": "uslugi"
+    },
+    {
+     "rzecz": "rozliczenie PIT",
+     "ilosc": "1 rozliczenie",
+     "kat": "uslugi"
+    }
+   ],
+   "czas": {
+    "tryb": "konkretny",
+    "od": "2026-12-23",
+    "do": "2026-12-28"
+   },
+   "kategoria": "opieka/zwierzęta",
+   "wartosc_punktowa": 150,
+   "status": "aktywne",
+   "kat_glowna": "uslugi",
+   "nie_moge_dac": [
+    "spoleczna"
+   ],
+   "lokalizacja": {
+    "tryb": "stacjonarnie",
+    "miasto": "Gliwice",
+    "promien_km": 5
+   }
+  },
+  {
+   "id": "ogl_004",
+   "typ": "oferuję",
+   "tytul": "Świeże jajka i miód od rolnika, bezpośrednio z gospodarstwa",
+   "opis": "Jajka z wolnego wybiegu i miód wielokwiatowy z własnej pasieki. Bez pośredników.",
+   "autor": {
+    "id": "usr_104",
+    "imie": "Gospodarstwo Nowaków",
+    "miasto": "Pyskowice",
+    "wbudowane_umiejetnosci": [
+     "pszczelarstwo",
+     "uprawa warzyw",
+     "przetwory"
+    ]
+   },
+   "szuka": [
+    {
+     "rzecz": "pomoc w stworzeniu strony internetowej",
+     "ilosc": "1 projekt",
+     "kat": "uslugi"
+    },
+    {
+     "rzecz": "transport towaru do miasta",
+     "ilosc": "co tydzień",
+     "kat": "uslugi"
+    },
+    {
+     "rzecz": "polecenie gospodarstwa znajomym",
+     "ilosc": "kilka osób",
+     "kat": "spoleczna"
+    }
+   ],
+   "produkty": [
+    {
+     "nazwa": "jajka (10 szt.)",
+     "ilosc_dostepna": 40
+    },
+    {
+     "nazwa": "miód (0,9 l)",
+     "ilosc_dostepna": 25
+    }
+   ],
+   "czas": {
+    "tryb": "elastyczny",
+    "opis": "odbiór w soboty"
+   },
+   "kategoria": "produkty/rolnictwo",
+   "wartosc_punktowa": 200,
+   "status": "aktywne",
+   "kat_glowna": "przedmioty",
+   "nie_moge_dac": [],
+   "lokalizacja": {
+    "tryb": "stacjonarnie",
+    "miasto": "Pyskowice",
+    "promien_km": 25
+   },
+   "preferowany_czas": {
+    "dni": [
+     "sb"
+    ],
+    "od": "09:00",
+    "do": "14:00"
+   }
+  },
+  {
+   "id": "ogl_005",
+   "typ": "oferuję",
+   "tytul": "Zestaw ekologicznych środków czystości: testy produktów",
+   "opis": "Firma szuka osób, które przetestują produkty i wystawią uczciwą opinię.",
+   "autor": {
+    "id": "usr_105",
+    "imie": "EkoCzysto Sp. z o.o.",
+    "miasto": "Katowice",
+    "typ_konta": "firma",
+    "wbudowane_umiejetnosci": [
+     "produkcja",
+     "logistyka"
+    ]
+   },
+   "oferuje_w_zamian": [
+    {
+     "rzecz": "zestaw produktów",
+     "ilosc": "1 zestaw",
+     "kat": "przedmioty"
+    }
+   ],
+   "szuka": [
+    {
+     "rzecz": "recenzja produktu",
+     "ilosc": "1 opinia ze zdjęciami",
+     "kat": "uslugi"
+    },
+    {
+     "rzecz": "fotografia produktowa",
+     "ilosc": "5 zdjęć",
+     "kat": "uslugi"
+    }
+   ],
+   "czas": {
+    "tryb": "konkretny",
+    "od": "2026-12-10",
+    "do": "2026-12-31"
+   },
+   "kategoria": "produkty/testy",
+   "wartosc_punktowa": 100,
+   "promocja": {
+    "aktywna": true,
+    "mnoznik_wartosci": 1.5
+   },
+   "status": "aktywne",
+   "kat_glowna": "przedmioty",
+   "nie_moge_dac": [],
+   "lokalizacja": {
+    "tryb": "obojetnie",
+    "miasto": "Katowice",
+    "promien_km": 40
+   }
+  },
+  {
+   "id": "ogl_006",
+   "typ": "oferuję",
+   "tytul": "Korepetycje z matematyki online",
+   "opis": "Matematyka dla liceum i na start studiów, zajęcia przez wideorozmowę.",
+   "autor": {
+    "id": "usr_106",
+    "imie": "Piotr",
+    "miasto": "Gliwice",
+    "wbudowane_umiejetnosci": [
+     "matematyka",
+     "programowanie"
+    ]
+   },
+   "szuka": [
+    {
+     "rzecz": "domowe ciasto lub przetwory",
+     "ilosc": "2 sztuki",
+     "kat": "przedmioty"
+    },
+    {
+     "rzecz": "pomoc z wyborem laptopa",
+     "ilosc": "1 spotkanie",
+     "kat": "uslugi"
+    }
+   ],
+   "czas": {
+    "tryb": "elastyczny",
+    "opis": "popołudnia"
+   },
+   "preferowany_czas": {
+    "dni": [
+     "pn",
+     "wt",
+     "sr",
+     "cz"
+    ],
+    "od": "16:00",
+    "do": "20:00"
+   },
+   "lokalizacja": {
+    "tryb": "online",
+    "miasto": "Gliwice"
+   },
+   "kategoria": "nauka/matematyka",
+   "wartosc_punktowa": 90,
+   "status": "aktywne",
+   "kat_glowna": "uslugi",
+   "nie_moge_dac": []
+  },
+  {
+   "id": "ogl_007",
+   "typ": "potrzebuję",
+   "tytul": "Pomoc przy przeprowadzce: noszenie mebli",
+   "opis": "Przeprowadzka w obrębie Gliwic, potrzebuję 2 osób do noszenia mebli na 4 godziny.",
+   "autor": {
+    "id": "usr_107",
+    "imie": "Ola",
+    "miasto": "Gliwice",
+    "wbudowane_umiejetnosci": [
+     "ogrodnictwo",
+     "gotowanie"
+    ]
+   },
+   "oferuje_w_zamian": [
+    {
+     "rzecz": "używany regał i krzesła",
+     "ilosc": "komplet",
+     "kat": "przedmioty"
+    },
+    {
+     "rzecz": "pomoc w ogrodzie wiosną",
+     "ilosc": "4 godziny",
+     "kat": "uslugi"
+    }
+   ],
+   "czas": {
+    "tryb": "konkretny",
+    "od": "2026-12-12T09:00",
+    "do": "2026-12-12T13:00"
+   },
+   "lokalizacja": {
+    "tryb": "stacjonarnie",
+    "miasto": "Gliwice",
+    "promien_km": 8
+   },
+   "kategoria": "usługi/przeprowadzki",
+   "wartosc_punktowa": 110,
+   "status": "aktywne",
+   "kat_glowna": "uslugi",
+   "nie_moge_dac": []
+  }
+ ]
+}
