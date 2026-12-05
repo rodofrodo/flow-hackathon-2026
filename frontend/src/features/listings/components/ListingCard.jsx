@@ -21,7 +21,7 @@ export default function ListingCard({
   return (
     <article className={`listing-card ${hasBoost ? "sponsored" : ""}`}>
       <div className="listing-card-top">
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div className="flex-row">
           <span className="pill-badge pill-gray">
             {PILLAR_LABELS[listing.pillar] || listing.pillar}
           </span>
@@ -49,12 +49,8 @@ export default function ListingCard({
       )}
 
       <div>
-        <h2 style={{ margin: "0 0 6px 0", fontSize: "20px", color: "#0f172a" }}>
-          {listing.title}
-        </h2>
-        <p style={{ margin: 0, color: "#475569", fontSize: "14px", lineHeight: 1.55 }}>
-          {listing.description}
-        </p>
+        <h2 className="card-title-lg">{listing.title}</h2>
+        <p className="card-desc">{listing.description}</p>
       </div>
 
       <ListingItemsColumns offering={listing.offering} wanting={listing.wanting} />
@@ -65,7 +61,7 @@ export default function ListingCard({
           {listing.author?.distance_km} km
         </div>
 
-        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+        <div className="flex-row flex-center">
           <button
             type="button"
             className="btn btn-sm"

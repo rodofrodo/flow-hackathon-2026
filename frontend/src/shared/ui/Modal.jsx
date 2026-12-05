@@ -22,8 +22,8 @@ export default function Modal({
     >
       <div className={`modal-content ${wide ? "modal-wide" : ""}`}>
         <div className="panel-card-header">
-          <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-            <h3 style={{ fontSize: "20px", marginBottom: "4px" }}>{title}</h3>
+          <div className="min-w-0">
+            <h3 className="card-title-lg">{title}</h3>
             {subtitle && <p className="app-subtitle">{subtitle}</p>}
           </div>
           <button

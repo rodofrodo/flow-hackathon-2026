@@ -1,0 +1,121 @@
+:root {
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fafc;
+  --color-surface-hover: #f1f5f9;
+
+  --color-ink: #0f172a;
+  --color-ink-hover: #1e293b;
+  --color-ink-secondary: #334155;
+  --color-muted: #475569;
+  --color-subtle: #64748b;
+
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-border-light: #f1f5f9;
+  --color-border-hover: #94a3b8;
+
+  --color-success: #166534;
+  --color-success-hover: #14532d;
+  --color-success-solid: #16a34a;
+  --color-success-bg: #dcfce7;
+  --color-success-bg-soft: #f0fdf4;
+  --color-success-bg-tint: #f4fbf7;
+  --color-success-border: #bbf7d0;
+  --color-success-border-strong: #86efac;
+
+  --color-info: #1e40af;
+  --color-info-sky: #075985;
+  --color-info-bg: #e0f2fe;
+  --color-info-bg-soft: #eff6ff;
+  --color-info-bg-tint: #f5f9ff;
+  --color-info-border: #bfdbfe;
+
+  --color-warn: #92400e;
+  --color-warn-strong: #b45309;
+  --color-warn-bg: #fffbeb;
+  --color-warn-border: #fde68a;
+  --color-accent-amber: #f59e0b;
+
+  --color-danger: #991b1b;
+  --color-danger-solid: #dc2626;
+  --color-danger-bg: #fee2e2;
+  --color-danger-border: #fecaca;
+  --color-danger-border-strong: #fca5a5;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 4px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 8px 28px rgba(15, 23, 42, 0.06);
+  --shadow-modal: 0 16px 40px rgba(15, 23, 42, 0.22);
+}
+
+@keyframes viewFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wizardSlideForward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes wizardSlideBackward {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes skillCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

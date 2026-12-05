@@ -8,16 +8,8 @@ export default function SkillImpactBanner({
 
   return (
     <div className="impact-banner">
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "8px",
-        }}
-      >
-        <span style={{ fontSize: "13px", fontWeight: 700, color: "#166534" }}>{title}</span>
+      <div className="flex-between">
+        <span className="text-sm text-success-bold">{title}</span>
         <span className="pill-badge pill-green">{badgeText}</span>
       </div>
       <div className="impact-meter-track" aria-hidden="true">

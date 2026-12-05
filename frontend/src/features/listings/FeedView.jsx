@@ -48,7 +48,7 @@ export default function FeedView({
       <section className="feed-skills-strip">
         {!user ? (
           <>
-            <span style={{ fontSize: "13px", color: "#334155" }}>
+            <span className="text-sm text-secondary">
               ⚡ Zaloguj się i dodaj swoje umiejętności, aby automatycznie podbijać wynik
               dopasowania.
             </span>
@@ -63,9 +63,7 @@ export default function FeedView({
         ) : activeSkills.length > 0 ? (
           <>
             <div className="feed-skills-strip-list">
-              <span style={{ fontSize: "13px", fontWeight: 700, color: "#166534" }}>
-                ⚡ Aktywne w tle:
-              </span>
+              <span className="text-sm text-success-bold">⚡ Aktywne w tle:</span>
               {activeSkills.map((skill) => (
                 <span key={skill.catalog_item_id} className="pill-badge pill-green">
                   {skill.name} · {skill.proficiency_level}/5
@@ -82,7 +80,7 @@ export default function FeedView({
           </>
         ) : (
           <>
-            <span style={{ fontSize: "13px", color: "#334155" }}>
+            <span className="text-sm text-secondary">
               ⚡ Nie masz jeszcze aktywnych umiejętności — dodaj je, aby zwiększyć swój wynik w
               ogłoszeniach.
             </span>
@@ -99,7 +97,7 @@ export default function FeedView({
 
       <section className="feed-toolbar">
         <div className="feed-toolbar-row">
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div className="flex-row">
             {PILLARS.map((pillar) => (
               <button
                 key={pillar.id}
@@ -114,8 +112,8 @@ export default function FeedView({
 
           <input
             type="text"
-            className="auth-input"
-            style={{ flex: "1 1 220px", maxWidth: "300px", height: "38px" }}
+            className="auth-input flex-grow-md"
+            style={{ maxWidth: "300px", height: "38px" }}
             placeholder="Szukaj po tytule lub zasobie..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -123,7 +121,7 @@ export default function FeedView({
         </div>
 
         <div className="feed-toolbar-row">
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          <div className="flex-row-sm">
             {TIME_FILTERS.map((tf) => (
               <button
                 key={tf.id}
@@ -145,7 +143,7 @@ export default function FeedView({
       {feedNotice && <div className="alert-box alert-success">{feedNotice}</div>}
       {feedError && <div className="alert-box alert-error">{feedError}</div>}
 
-      <main style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <main className="stack-lg">
         {loadingFeed ? (
           <div className="profile-card">Ładowanie ogłoszeń...</div>
         ) : filteredListings.length === 0 ? (

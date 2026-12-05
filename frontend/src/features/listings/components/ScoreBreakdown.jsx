@@ -27,10 +27,8 @@ export default function ScoreBreakdown({
           <strong>×{breakdown.geo_factor}</strong>
         </div>
         {showMatchedSkills && breakdown.matched_skills?.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "6px" }}>
-            <span style={{ color: "#166534", fontWeight: 600, alignSelf: "center" }}>
-              Dopasowane umiejętności:
-            </span>
+          <div className="flex-row-sm flex-center mt-xs">
+            <span className="text-success-bold">Dopasowane umiejętności:</span>
             {breakdown.matched_skills.map((skillLabel) => (
               <span key={skillLabel} className="pill-badge pill-green">
                 ✓ {skillLabel}

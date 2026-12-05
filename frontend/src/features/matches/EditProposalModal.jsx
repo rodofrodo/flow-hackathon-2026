@@ -47,16 +47,8 @@ export default function EditProposalModal({ match, listing, onClose, onSaved }) 
       onClose={onClose}
     >
       <div className="proposal-summary-card">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "8px",
-          }}
-        >
-          <span style={{ color: "#334155" }}>
+        <div className="flex-between">
+          <span className="text-secondary">
             Autor ogłoszenia: <strong>{match.author_name || "Wystawiający"}</strong>
           </span>
           <span className="match-score-pill">Obecnie: {match.match_score} pkt</span>
@@ -64,7 +56,7 @@ export default function EditProposalModal({ match, listing, onClose, onSaved }) 
 
         {listing?.wanting?.length > 0 && (
           <div className="proposal-mini-tags">
-            <span style={{ fontSize: "12px", color: "#64748b", alignSelf: "center" }}>
+            <span className="text-xs text-subtle" style={{ alignSelf: "center" }}>
               Autor szuka:
             </span>
             {listing.wanting.map((item) => (
@@ -78,10 +70,10 @@ export default function EditProposalModal({ match, listing, onClose, onSaved }) 
 
       {match.auto_included_skills?.length > 0 && (
         <div className="proposal-skills-banner">
-          <strong style={{ fontSize: "13px", color: "#166534", display: "block", marginBottom: "6px" }}>
+          <strong className="text-sm text-success-bold" style={{ display: "block", marginBottom: "6px" }}>
             ⚡ Twoje umiejętności automatycznie wliczone
           </strong>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+          <div className="flex-row-sm">
             {match.auto_included_skills.map((skill) => (
               <span key={skill.catalog_item_id} className="pill-badge pill-green">
                 ✓ {skill.name} · poziom {skill.proficiency_level}/5 (+{skill.points} pkt)
@@ -97,7 +89,7 @@ export default function EditProposalModal({ match, listing, onClose, onSaved }) 
         <div className="alert-box alert-info">Ładowanie słownika zasobów...</div>
       ) : (
         <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: "14px" }}>
+          <div className="mb-md">
             <CatalogItemSelector
               title="Twoje oferowane zasoby"
               variant="wanting"
@@ -121,7 +113,7 @@ export default function EditProposalModal({ match, listing, onClose, onSaved }) 
             <span className="hint-pill hint-neutral">
               Wynik punktowy przeliczy się automatycznie
             </span>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <div className="flex-row">
               <button type="button" className="btn" disabled={saving} onClick={onClose}>
                 Anuluj
               </button>

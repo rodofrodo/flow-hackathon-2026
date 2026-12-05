@@ -8,7 +8,7 @@ export default function ListingItemsColumns({
     <div className="listing-columns">
       <div className="listing-col-box offering">
         <div className="listing-col-title">{offeringTitle}</div>
-        <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "14px", color: "#0f172a" }}>
+        <ul className="item-list">
           {offering.map((item) => (
             <li key={item.id}>
               <strong>{item.name}</strong> — {item.quantity}
@@ -19,7 +19,7 @@ export default function ListingItemsColumns({
 
       <div className="listing-col-box wanting">
         <div className="listing-col-title">{wantingTitle}</div>
-        <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "14px", color: "#0f172a" }}>
+        <ul className="item-list">
           {wanting.map((item) => (
             <li key={item.id}>
               <strong>{item.name}</strong> — {item.quantity}

@@ -8,8 +8,8 @@ export default function FilterToolbar({
   searchPlaceholder = "Szukaj...",
 }) {
   return (
-    <div className="feed-toolbar-row" style={{ marginTop: "14px" }}>
-      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }} role="tablist">
+    <div className="feed-toolbar-row mt-md">
+      <div className="flex-row-sm" role="tablist">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -27,8 +27,8 @@ export default function FilterToolbar({
 
       <input
         type="text"
-        className="auth-input"
-        style={{ flex: "1 1 220px", maxWidth: "280px", height: "36px" }}
+        className="auth-input flex-grow-md"
+        style={{ maxWidth: "280px", height: "36px" }}
         placeholder={searchPlaceholder}
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}

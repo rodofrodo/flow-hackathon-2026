@@ -51,7 +51,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+        <div className="flex-row flex-center">
           <span className={`pill-badge ${form.readinessCount === 4 ? "pill-green" : "pill-gray"}`}>
             Gotowe: {form.readinessCount} / 4
           </span>
@@ -81,7 +81,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
           />
 
           <div className="listing-submit-bar">
-            <span style={{ fontSize: "13px", color: "#475569" }}>
+            <span className="text-sm text-muted">
               Oferujesz: <strong>{form.offeringItems.length}</strong> • Oczekujesz:{" "}
               <strong>{form.wantingItems.length}</strong> • Termin:{" "}
               <strong>
@@ -89,7 +89,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
               </strong>
             </span>
 
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <div className="flex-row">
               <button
                 type="button"
                 className="btn"

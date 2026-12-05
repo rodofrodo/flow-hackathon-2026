@@ -42,7 +42,7 @@ export default function AvatarDropzone({
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        style={{ display: "none" }}
+        className="hidden-input"
         onChange={handleFileChange}
       />
 
@@ -58,21 +58,18 @@ export default function AvatarDropzone({
       >
         <Avatar src={avatarUrl} name={name} username={username} size="lg" alt="Podgląd awatara" />
 
-        <div style={{ flex: "1 1 200px" }}>
-          <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+        <div className="flex-grow-md">
+          <div className="mode-card-title text-sm">
             {isDragging
               ? "Upuść zdjęcie tutaj..."
               : avatarUrl
                 ? "✓ Zdjęcie profilowe gotowe"
                 : "Przeciągnij zdjęcie tutaj lub kliknij"}
           </div>
-          <div style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
+          <div className="text-xs text-muted mb-sm">
             PNG, JPG lub WebP do 2 MB
           </div>
-          <div
-            style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="flex-row" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               className="btn btn-sm"
@@ -91,7 +88,7 @@ export default function AvatarDropzone({
             )}
           </div>
           {inlineError && (
-            <div className="hint-pill hint-error" style={{ marginTop: "6px" }}>
+            <div className="hint-pill hint-error mt-xs">
               {inlineError}
             </div>
           )}

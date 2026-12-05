@@ -17,11 +17,11 @@ export default function BioField({
 
   return (
     <div className="field-group">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="flex-between">
         <label className="field-label" htmlFor={id}>
           {label}
         </label>
-        <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+        <span className="hint-pill hint-neutral text-xs">
           {(value || "").length} / {maxLength}
         </span>
       </div>

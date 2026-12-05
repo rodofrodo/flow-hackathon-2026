@@ -76,8 +76,8 @@ export default function CatalogItemSelector({
 
         <input
           type="text"
-          className="auth-input"
-          style={{ flex: "1 1 180px", height: "34px", fontSize: "13px" }}
+          className="auth-input flex-grow-sm"
+          style={{ height: "34px", fontSize: "13px" }}
           placeholder="Szukaj zasobu lub usługi..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -85,7 +85,7 @@ export default function CatalogItemSelector({
       </div>
 
       {filteredCatalog.length === 0 ? (
-        <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "#64748b" }}>
+        <p className="text-xs text-subtle mb-sm" style={{ marginTop: 0 }}>
           Brak pasujących pozycji w tym filtrze.
         </p>
       ) : (
@@ -104,34 +104,24 @@ export default function CatalogItemSelector({
       )}
 
       {selectedItems.length === 0 ? (
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "8px",
-            border: "1px dashed #cbd5e1",
-            backgroundColor: "#ffffff",
-            fontSize: "13px",
-            color: "#64748b",
-            textAlign: "center",
-          }}
-        >
+        <div className="empty-picker-box">
           Kliknij dowolną pozycję powyżej, aby dodać ją do listy.
         </div>
       ) : (
         <div className="selected-resource-list">
           {selectedItems.map((item) => (
             <div key={item.catalog_item_id} className="selected-resource-card">
-              <div style={{ flex: "1 1 180px" }}>
-                <div style={{ fontWeight: 700, fontSize: "14px", color: "#0f172a" }}>
+              <div className="flex-grow-sm">
+                <div className="mode-card-title text-sm" style={{ marginBottom: 0 }}>
                   {item.name}
                 </div>
-                <span className="pill-badge pill-gray" style={{ marginTop: "4px" }}>
+                <span className="pill-badge pill-gray mt-xs" style={{ marginTop: "4px" }}>
                   {CATALOG_TYPE_LABELS[item.type] || item.type}
                 </span>
               </div>
 
               <div className="selected-resource-controls">
-                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                <div className="inline-flex-row">
                   <div className="qty-stepper">
                     <button
                       type="button"

@@ -8,16 +8,11 @@ export default function EmptyStateCard({
 }) {
   return (
     <section
-      className="profile-card"
-      style={{
-        textAlign: "center",
-        padding: compact ? "32px 20px" : "40px 20px",
-        color: compact ? "#64748b" : "#475569",
-      }}
+      className={`profile-card ${compact ? "empty-state-compact" : "empty-state-card"}`}
     >
-      {title && <h3 style={{ margin: "0 0 8px 0" }}>{title}</h3>}
+      {title && <h3 className="card-title-md">{title}</h3>}
       {description && (
-        <p style={{ margin: actionLabel ? "0 0 16px 0" : 0, fontSize: "14px" }}>{description}</p>
+        <p className={`text-sm ${actionLabel ? "mb-md" : "mb-0"}`}>{description}</p>
       )}
       {actionLabel && onAction && (
         <button

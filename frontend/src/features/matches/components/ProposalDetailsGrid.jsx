@@ -8,19 +8,11 @@ export default function ProposalDetailsGrid({
   return (
     <div className="auth-grid-2">
       <div className="match-detail-box skills">
-        <div
-          style={{
-            fontSize: "11px",
-            fontWeight: 700,
-            color: "#166534",
-            textTransform: "uppercase",
-            marginBottom: "6px",
-          }}
-        >
+        <div className="section-eyebrow" style={{ color: "var(--color-success)" }}>
           {skillsTitle}
         </div>
         {match.auto_included_skills?.length > 0 ? (
-          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px" }}>
+          <ul className="item-list-sm">
             {match.auto_included_skills.map((skill) => (
               <li key={skill.catalog_item_id}>
                 <strong>{skill.name}</strong> (poziom {skill.proficiency_level}/5) → +{skill.points}{" "}
@@ -29,24 +21,16 @@ export default function ProposalDetailsGrid({
             ))}
           </ul>
         ) : (
-          <span style={{ fontSize: "13px", color: "#475569" }}>{emptySkillsText}</span>
+          <span className="text-sm text-muted">{emptySkillsText}</span>
         )}
       </div>
 
       <div className="match-detail-box items">
-        <div
-          style={{
-            fontSize: "11px",
-            fontWeight: 700,
-            color: "#1e40af",
-            textTransform: "uppercase",
-            marginBottom: "6px",
-          }}
-        >
+        <div className="section-eyebrow" style={{ color: "var(--color-info)" }}>
           {itemsTitle}
         </div>
         {match.offered_items?.length > 0 ? (
-          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px" }}>
+          <ul className="item-list-sm">
             {match.offered_items.map((item) => (
               <li key={item.catalog_item_id}>
                 <strong>{item.name}</strong> — {item.quantity} {item.unit}
@@ -54,7 +38,7 @@ export default function ProposalDetailsGrid({
             ))}
           </ul>
         ) : (
-          <span style={{ fontSize: "13px", color: "#475569" }}>{emptyItemsText}</span>
+          <span className="text-sm text-muted">{emptyItemsText}</span>
         )}
       </div>
     </div>

@@ -97,13 +97,13 @@ export default function ProfileView({
           </div>
         </div>
 
-        <div style={{ marginTop: "16px" }}>
+        <div className="mt-md">
           {!editingProfile && (
             <div className="profile-bio-box">
               {user.bio ? (
                 user.bio
               ) : (
-                <span style={{ color: "#64748b" }}>
+                <span className="text-subtle">
                   Nie dodałeś jeszcze opisu profilu. Kliknij „Edytuj opis i zdjęcie”, aby napisać
                   kilka słów o sobie.
                 </span>
@@ -130,7 +130,7 @@ export default function ProfileView({
                 statusHint={bioStatus}
               />
 
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <div className="flex-row">
                 <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
                   {saving ? "Zapisywanie..." : "Zapisz opis i zdjęcie"}
                 </button>

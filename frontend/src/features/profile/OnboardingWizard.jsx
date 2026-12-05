@@ -205,8 +205,10 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                   <div key={tile.title} className="wizard-feature-tile">
                     <div className="wizard-feature-icon">{tile.icon}</div>
                     <div>
-                      <div style={{ fontWeight: 700, marginBottom: "3px" }}>{tile.title}</div>
-                      <div style={{ fontSize: "13px", color: "#475569" }}>{tile.desc}</div>
+                      <div className="mode-card-title" style={{ marginBottom: "3px" }}>
+                        {tile.title}
+                      </div>
+                      <div className="text-sm text-muted">{tile.desc}</div>
                     </div>
                   </div>
                 ))}
@@ -254,7 +256,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 <button type="button" className="btn" onClick={() => goToStep(0)}>
                   ← Wstecz
                 </button>
-                <div style={{ display: "flex", gap: "8px" }}>
+                <div className="flex-row">
                   <button type="button" className="btn" onClick={() => goToStep(2)}>
                     Pomiń krok
                   </button>
@@ -289,7 +291,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 <div className="alert-box alert-info">Ładowanie katalogu umiejętności...</div>
               ) : (
                 <>
-                  <div className="field-group" style={{ marginBottom: "10px" }}>
+                  <div className="field-group mb-sm">
                     <input
                       type="text"
                       className="auth-input"
@@ -302,28 +304,23 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                   <SkillChipPicker chips={availableChips} onSelect={handleAddSkillChip} />
 
                   {skills.length === 0 ? (
-                    <div className="alert-box alert-info" style={{ marginTop: "12px" }}>
+                    <div className="alert-box alert-info mt-sm">
                       Kliknij dowolny kafelek powyżej, aby dodać swoją pierwszą umiejętność.
                     </div>
                   ) : (
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "8px",
-                        marginTop: "14px",
-                      }}
-                    >
+                    <div className="stack-sm mt-md">
                       {skills.map((skill) => (
                         <div key={skill.catalog_item_id} className="skill-row">
-                          <div style={{ flex: "1 1 180px" }}>
-                            <div style={{ fontWeight: 700, fontSize: "14px" }}>{skill.name}</div>
-                            <div className="hint-pill hint-ok" style={{ fontSize: "12px" }}>
+                          <div className="flex-grow-sm">
+                            <div className="mode-card-title text-sm" style={{ marginBottom: 0 }}>
+                              {skill.name}
+                            </div>
+                            <div className="hint-pill hint-ok text-xs">
                               {LEVEL_DESCRIPTIONS[skill.proficiency_level]}
                             </div>
                           </div>
 
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <div className="flex-row flex-center">
                             <SkillLevelButtons
                               skillName={skill.name}
                               value={skill.proficiency_level}
@@ -357,19 +354,8 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
 
           {currentStep.id === "summary" && (
             <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "8px",
-                  marginBottom: "4px",
-                }}
-              >
-                <h2 className="auth-heading" style={{ margin: 0 }}>
-                  Wszystko gotowe!
-                </h2>
+              <div className="flex-between" style={{ marginBottom: "4px" }}>
+                <h2 className="auth-heading mb-0">Wszystko gotowe!</h2>
                 <span className="pill-badge pill-green">
                   Kompletność profilu: {completenessPercent}%
                 </span>
@@ -382,7 +368,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
               {saveError && <div className="alert-box alert-error">{saveError}</div>}
 
               <div className="wizard-summary-card">
-                <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+                <div className="flex-row flex-center" style={{ gap: "14px" }}>
                   <Avatar
                     src={avatarUrl}
                     name={user?.name}
@@ -391,46 +377,40 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                   />
 
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: "16px" }}>
+                    <div className="mode-card-title" style={{ fontSize: "16px", marginBottom: 0 }}>
                       {user?.name}{" "}
                       {user?.username && (
-                        <span style={{ color: "#64748b", fontWeight: 500 }}>@{user.username}</span>
+                        <span className="text-subtle" style={{ fontWeight: 500 }}>
+                          @{user.username}
+                        </span>
                       )}
                     </div>
-                    <div style={{ fontSize: "13px", color: "#475569" }}>
+                    <div className="text-sm text-muted">
                       📍 {user?.location?.label || "Lokalizacja ustawiona"} • {user?.email}
                     </div>
                   </div>
                 </div>
 
-                <div className="profile-bio-box" style={{ marginTop: "12px" }}>
+                <div className="profile-bio-box mt-sm">
                   {bio.trim() ? (
                     bio.trim()
                   ) : (
-                    <span style={{ color: "#64748b" }}>
+                    <span className="text-subtle">
                       Brak opisu — kliknij „Opis profilu” poniżej, aby dodać.
                     </span>
                   )}
                 </div>
 
-                <div style={{ marginTop: "12px" }}>
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#475569",
-                      marginBottom: "6px",
-                      textTransform: "uppercase",
-                    }}
-                  >
+                <div className="mt-sm">
+                  <div className="section-eyebrow text-muted" style={{ fontSize: "12px" }}>
                     Wbudowane umiejętności ({skills.length})
                   </div>
                   {skills.length === 0 ? (
-                    <span style={{ fontSize: "13px", color: "#64748b" }}>
+                    <span className="text-sm text-subtle">
                       Brak dodanych umiejętności na start
                     </span>
                   ) : (
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    <div className="flex-row-sm">
                       {skills.map((skill) => (
                         <span key={skill.catalog_item_id} className="pill-badge pill-green">
                           {skill.name} • {skill.proficiency_level}/5
@@ -456,7 +436,9 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                       {item.label}
                     </span>
                     {!item.done && (
-                      <span style={{ fontSize: "11px", color: "#0f172a" }}>Uzupełnij →</span>
+                      <span className="text-2xs" style={{ color: "var(--color-ink)" }}>
+                        Uzupełnij →
+                      </span>
                     )}
                   </button>
                 ))}

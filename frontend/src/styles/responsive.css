@@ -1,0 +1,59 @@
+@media (max-width: 640px) {
+  .my-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .auth-grid-2,
+  .completeness-list,
+  .pillar-radio-grid,
+  .listing-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-card,
+  .wizard-card,
+  .profile-card,
+  .modal-content {
+    padding: 20px 16px;
+  }
+
+  .auth-location-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .auth-location-btn {
+    width: 100%;
+  }
+
+  .wizard-steps-meta {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-transition,
+  .auth-form-body,
+  .wizard-step-body.dir-forward,
+  .wizard-step-body.dir-backward,
+  .modal-backdrop,
+  .modal-content,
+  .skill-card,
+  .selected-resource-card,
+  .listing-card,
+  .my-listing-card {
+    animation: none !important;
+  }
+
+  .auth-segmented-thumb,
+  .collapse-reveal,
+  .wizard-progress-fill,
+  .bio-meter-fill,
+  .impact-meter-fill,
+  .toggle-switch,
+  .toggle-switch-knob {
+    transition: none !important;
+  }
+}

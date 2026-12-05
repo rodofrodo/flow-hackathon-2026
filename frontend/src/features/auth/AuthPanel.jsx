@@ -383,14 +383,14 @@ export default function AuthPanel({ onAuthSuccess }) {
                 </div>
 
                 {geo.geoHint.text ? (
-                  <div className="field-hint-row" style={{ marginTop: "6px" }}>
+                  <div className="field-hint-row mt-xs">
                     <span className={`hint-pill hint-${geo.geoHint.type || "neutral"}`}>
                       {geo.geoHint.text}
                     </span>
                   </div>
                 ) : !locationLabel.trim() ? (
                   <div className="quick-city-row">
-                    <span style={{ fontSize: "11px", color: "#64748b" }}>Szybki wybór:</span>
+                    <span className="text-2xs text-subtle">Szybki wybór:</span>
                     {AUTH_QUICK_CITIES.map((city) => (
                       <button
                         key={city}
@@ -403,7 +403,7 @@ export default function AuthPanel({ onAuthSuccess }) {
                     ))}
                   </div>
                 ) : (
-                  <div className="field-hint-row" style={{ marginTop: "6px" }}>
+                  <div className="field-hint-row mt-xs">
                     <span className="hint-pill hint-ok">
                       ✓ Używane do obliczania odległości w ogłoszeniach
                     </span>

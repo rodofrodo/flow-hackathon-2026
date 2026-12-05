@@ -5,7 +5,7 @@ export default function SkillChipPicker({
 }) {
   if (chips.length === 0) {
     return emptyMessage ? (
-      <span style={{ fontSize: "13px", color: "#64748b" }}>{emptyMessage}</span>
+      <span className="text-sm text-subtle">{emptyMessage}</span>
     ) : null;
   }
 

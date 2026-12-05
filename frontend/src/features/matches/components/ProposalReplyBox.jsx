@@ -12,7 +12,7 @@ export default function ProposalReplyBox({
 }) {
   return (
     <div className="proposal-reply-box">
-      <div className="prompt-chip-row" style={{ marginBottom: "8px" }}>
+      <div className="prompt-chip-row mb-sm" style={{ marginTop: 0 }}>
         {quickReplies.map((qr) => (
           <button
             key={qr.label}
@@ -28,8 +28,8 @@ export default function ProposalReplyBox({
       <div className="proposal-reply-row">
         <input
           type="text"
-          className="auth-input"
-          style={{ flex: "1 1 220px", height: "38px" }}
+          className="auth-input flex-grow-md"
+          style={{ height: "38px" }}
           maxLength={MAX_MESSAGE_LENGTH}
           placeholder={placeholder}
           value={draft}

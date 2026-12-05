@@ -62,16 +62,8 @@ export default function ProposeExchangeModal({
   return (
     <Modal title="Zaproponuj wymianę" subtitle={listing.title} onClose={onClose}>
       <div className="proposal-summary-card">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "8px",
-          }}
-        >
-          <span style={{ color: "#334155" }}>
+        <div className="flex-between">
+          <span className="text-secondary">
             Autor: <strong>{listing.author?.name}</strong> •{" "}
             {listing.availability_mode === "STRICT"
               ? `⏰ Okno czasowe: ${listing.available_from} – ${listing.available_until}`
@@ -81,7 +73,7 @@ export default function ProposeExchangeModal({
         </div>
 
         {listing.partner_boost?.is_sponsored && (
-          <div style={{ marginTop: "8px", color: "#92400e", fontWeight: 600 }}>
+          <div className="mt-sm" style={{ color: "var(--color-warn)", fontWeight: 600 }}>
             ⭐ {listing.partner_boost.label} ({listing.partner_boost.sponsor_name} • ×
             {listing.partner_boost.point_multiplier})
           </div>
@@ -89,7 +81,7 @@ export default function ProposeExchangeModal({
 
         {wantingCount > 0 && (
           <div className="proposal-mini-tags">
-            <span style={{ fontSize: "12px", color: "#64748b", alignSelf: "center" }}>
+            <span className="text-xs text-subtle" style={{ alignSelf: "center" }}>
               Autor szuka:
             </span>
             {(listing.wanting || []).map((item) => (
@@ -118,17 +110,8 @@ export default function ProposeExchangeModal({
           {displayError && <div className="alert-box alert-error">{displayError}</div>}
 
           <div className="proposal-skills-banner">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "8px",
-                marginBottom: "8px",
-              }}
-            >
-              <strong style={{ fontSize: "14px", color: "#166534" }}>
+            <div className="flex-between mb-sm">
+              <strong className="text-success-bold" style={{ fontSize: "14px" }}>
                 ⚡ Twoje umiejętności wliczane automatycznie
               </strong>
               <button type="button" className="btn btn-sm" onClick={onGoToSkills}>
@@ -138,27 +121,27 @@ export default function ProposeExchangeModal({
 
             {matchingSkills.length > 0 ? (
               <>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
+                <div className="flex-row-sm mb-xs">
                   {matchingSkills.map((skill) => (
                     <span key={skill.catalog_item_id} className="pill-badge pill-green">
                       ✓ {skill.name} · poziom {skill.proficiency_level}/5
                     </span>
                   ))}
                 </div>
-                <div style={{ fontSize: "12px", color: "#166534" }}>
+                <div className="text-xs" style={{ color: "var(--color-success)" }}>
                   Pokrywasz {matchingSkills.length} z {wantingCount || matchingSkills.length}{" "}
                   potrzeb autora samymi umiejętnościami z profilu.
                 </div>
               </>
             ) : (
-              <div style={{ fontSize: "13px", color: "#334155" }}>
+              <div className="text-sm text-secondary">
                 Żadna z Twoich aktywnych umiejętności nie pokrywa bezpośrednio wymagań tego
                 ogłoszenia — możesz dodać pasujące zasoby z listy poniżej.
               </div>
             )}
           </div>
 
-          <div style={{ marginBottom: "14px" }}>
+          <div className="mb-md">
             <CatalogItemSelector
               title="Dodatkowe zasoby do wymiany (opcjonalnie)"
               variant="wanting"
@@ -178,12 +161,12 @@ export default function ProposeExchangeModal({
           />
 
           <div className="modal-footer-bar">
-            <span style={{ fontSize: "13px", color: "#475569" }}>
+            <span className="text-sm text-muted">
               Umiejętności: <strong>{matchingSkills.length}</strong> • Dodane zasoby:{" "}
               <strong>{offeredItems.length}</strong>
             </span>
 
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <div className="flex-row">
               <button type="button" className="btn" onClick={onClose}>
                 Anuluj
               </button>

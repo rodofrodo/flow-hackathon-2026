@@ -26,7 +26,7 @@ export default function ConfirmActionButton({
   }
 
   return (
-    <span style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}>
+    <span className="inline-flex-row">
       <button
         type="button"
         className="btn btn-danger btn-sm"

@@ -43,7 +43,7 @@ export default function EditListingModal({ listing, onClose, onSaved }) {
 
           <div className="modal-footer-bar">
             <span className="hint-pill hint-neutral">Zmiany odświeżą tablicę ogłoszeń</span>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <div className="flex-row">
               <button type="button" className="btn" disabled={form.submitting} onClick={onClose}>
                 Anuluj
               </button>

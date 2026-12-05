@@ -191,10 +191,10 @@ export default function SkillsManager({ onSkillsSaved }) {
 
       <CollapseReveal open={hasUnsavedChanges}>
         <div className="skills-unsaved-bar">
-          <span style={{ fontSize: "13px", fontWeight: 600, color: "#92400e" }}>
+          <span className="text-sm" style={{ fontWeight: 600, color: "var(--color-warn)" }}>
             Masz niezapisane zmiany w umiejętnościach.
           </span>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div className="flex-row">
             <button
               type="button"
               className="btn btn-sm"
@@ -237,29 +237,23 @@ export default function SkillsManager({ onSkillsSaved }) {
                 key={skill.catalog_item_id}
                 className={`skill-card ${isActive ? "" : "muted"}`}
               >
-                <div style={{ flex: "1 1 220px" }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      flexWrap: "wrap",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    <strong style={{ fontSize: "15px", color: "#0f172a" }}>{skill.name}</strong>
+                <div className="flex-grow-md">
+                  <div className="flex-row flex-center" style={{ marginBottom: "4px" }}>
+                    <strong style={{ fontSize: "15px", color: "var(--color-ink)" }}>
+                      {skill.name}
+                    </strong>
                     <span className={`pill-badge ${isActive ? "pill-green" : "pill-gray"}`}>
                       {isActive ? `+${skillPoints} pkt` : "Wyciszona"}
                     </span>
                   </div>
-                  <div className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+                  <div className="hint-pill hint-neutral text-xs">
                     {LEVEL_DESCRIPTIONS[skill.proficiency_level]}
                   </div>
                 </div>
 
                 <div className="skill-card-controls">
                   <div>
-                    <div style={{ fontSize: "11px", color: "#64748b", marginBottom: "3px" }}>
+                    <div className="text-2xs text-subtle" style={{ marginBottom: "3px" }}>
                       Poziom (1–5)
                     </div>
                     <SkillLevelButtons
@@ -298,23 +292,14 @@ export default function SkillsManager({ onSkillsSaved }) {
       )}
 
       <div className="skill-add-panel">
-        <div
-          style={{
-            fontSize: "12px",
-            fontWeight: 700,
-            color: "#334155",
-            textTransform: "uppercase",
-            marginBottom: "10px",
-          }}
-        >
+        <div className="section-eyebrow text-secondary mb-sm" style={{ fontSize: "12px" }}>
           Dodaj umiejętność ze słownika
         </div>
 
         <div className="skill-add-toolbar">
           <input
             type="text"
-            className="auth-input"
-            style={{ flex: "1 1 220px" }}
+            className="auth-input flex-grow-md"
             placeholder="Szukaj umiejętności (np. elektryka, transport)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

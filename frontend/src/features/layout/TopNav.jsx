@@ -59,7 +59,7 @@ export default function TopNav({
         <span className="pill-badge pill-green">Serwer aktywny</span>
         {user ? (
           <>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
+            <span className="inline-flex-row">
               <Avatar src={user.avatar_url} name={user.name} username={user.username} size="xs" />
               <strong>{user.name || user.email}</strong>
             </span>

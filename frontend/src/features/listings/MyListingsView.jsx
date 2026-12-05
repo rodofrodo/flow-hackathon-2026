@@ -244,7 +244,7 @@ export default function MyListingsView({
           }}
         />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div className="stack-lg">
           {filteredListings.map((listing) => {
             const listingStatus = listing.status || "ACTIVE";
             const statusMeta = LISTING_STATUS_META[listingStatus] || LISTING_STATUS_META.ACTIVE;
@@ -269,7 +269,7 @@ export default function MyListingsView({
                 }`}
               >
                 <div className="listing-card-top">
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <div className="flex-row">
                     <span className={`pill-badge ${statusMeta.className}`}>{statusMeta.label}</span>
                     <span className="pill-badge pill-gray">
                       {PILLAR_LABELS[listing.pillar] || listing.pillar}
@@ -284,7 +284,7 @@ export default function MyListingsView({
                     )}
                   </div>
 
-                  <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                  <div className="flex-row-sm flex-center">
                     {pendingCount > 0 && (
                       <span className="pill-badge pill-amber">
                         {pendingCount} {pendingCount === 1 ? "nowa propozycja" : "nowe propozycje"}
@@ -297,12 +297,8 @@ export default function MyListingsView({
                 </div>
 
                 <div>
-                  <h3 style={{ margin: "0 0 6px 0", fontSize: "19px", color: "#0f172a" }}>
-                    {listing.title}
-                  </h3>
-                  <p style={{ margin: 0, color: "#475569", fontSize: "14px", lineHeight: 1.55 }}>
-                    {listing.description}
-                  </p>
+                  <h3 className="card-title-md">{listing.title}</h3>
+                  <p className="card-desc">{listing.description}</p>
                 </div>
 
                 <ListingItemsColumns
@@ -313,7 +309,7 @@ export default function MyListingsView({
                 />
 
                 <div className="my-listing-actions">
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <div className="flex-row">
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -387,7 +383,7 @@ export default function MyListingsView({
                         wymianę, pojawi się w tym miejscu.
                       </div>
                     ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                      <div className="stack-md">
                         {listMatches.map((match) => {
                           const meta = PROPOSAL_STATUS_META[match.status] || {
                             ownerLabel: match.status,
@@ -404,14 +400,14 @@ export default function MyListingsView({
 
                           return (
                             <div key={match.id} className={`incoming-proposal-card ${meta.cardClass}`}>
-                              <div className="panel-card-header" style={{ marginBottom: "10px" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                              <div className="panel-card-header mb-sm">
+                                <div className="flex-row flex-center">
                                   <Avatar name={candidateName} size="xs" />
                                   <div>
-                                    <div style={{ fontWeight: 700, fontSize: "15px", color: "#0f172a" }}>
+                                    <div className="mode-card-title text-sm" style={{ marginBottom: 0 }}>
                                       {candidateName}
                                     </div>
-                                    <div style={{ fontSize: "12px", color: "#475569" }}>
+                                    <div className="text-xs text-muted">
                                       ★ {match.candidate_reputation ?? 4.8}
                                       {match.candidate_distance_km != null
                                         ? ` • 📍 ${match.candidate_distance_km} km`
@@ -421,7 +417,7 @@ export default function MyListingsView({
                                   </div>
                                 </div>
 
-                                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                                <div className="flex-row flex-center">
                                   <span className={`pill-badge ${meta.className}`}>
                                     {meta.ownerLabel || meta.label}
                                   </span>
@@ -445,7 +441,7 @@ export default function MyListingsView({
                               />
 
                               {match.score_breakdown && (
-                                <div style={{ marginTop: "10px" }}>
+                                <div className="mt-sm">
                                   <button
                                     type="button"
                                     className="btn btn-sm"

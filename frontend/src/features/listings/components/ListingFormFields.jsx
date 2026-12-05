@@ -127,7 +127,7 @@ export default function ListingFormFields({
 
       <div className={showSectionHeadings ? "listing-section" : ""}>
         {showSectionHeadings && <h3 className="listing-section-title">2. Zasoby wymiany</h3>}
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px", marginBottom: "16px" }}>
+        <div className="stack-md mb-md">
           <CatalogItemSelector
             title="Co oferujesz *"
             variant="offering"
@@ -158,10 +158,8 @@ export default function ListingFormFields({
             }`}
             onClick={() => form.selectAvailabilityMode("FLEXIBLE")}
           >
-            <div style={{ fontWeight: 700, marginBottom: "4px", color: "#0f172a" }}>
-              🕒 Elastyczny termin
-            </div>
-            <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.45 }}>
+            <div className="mode-card-title">🕒 Elastyczny termin</div>
+            <div className="mode-card-desc">
               Wymiana bez presji godziny — dogadacie się w dogodnym czasie.
             </div>
           </button>
@@ -173,10 +171,8 @@ export default function ListingFormFields({
             }`}
             onClick={() => form.selectAvailabilityMode("STRICT")}
           >
-            <div style={{ fontWeight: 700, marginBottom: "4px", color: "#0f172a" }}>
-              ⏰ Konkretne okno czasowe
-            </div>
-            <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.45 }}>
+            <div className="mode-card-title">⏰ Konkretne okno czasowe</div>
+            <div className="mode-card-desc">
               Dokładny dzień i godziny odbioru lub wykonania — idealne dla świeżych plonów i pilnych
               spraw.
             </div>
@@ -184,9 +180,9 @@ export default function ListingFormFields({
         </div>
 
         <CollapseReveal open={form.availabilityMode === "STRICT"}>
-          <div className="strict-window-box" style={{ marginBottom: "14px" }}>
+          <div className="strict-window-box mb-md">
             <div className="auth-grid-2">
-              <div className="field-group" style={{ marginBottom: 0 }}>
+              <div className="field-group mb-0">
                 <label className="field-label" htmlFor={`${idPrefix}-strict-from`}>
                   Początek okna *
                 </label>
@@ -200,7 +196,7 @@ export default function ListingFormFields({
                 />
               </div>
 
-              <div className="field-group" style={{ marginBottom: 0 }}>
+              <div className="field-group mb-0">
                 <label className="field-label" htmlFor={`${idPrefix}-strict-until`}>
                   Koniec okna *
                 </label>
@@ -215,7 +211,7 @@ export default function ListingFormFields({
               </div>
             </div>
 
-            <div className="field-hint-row" style={{ marginTop: "8px" }}>
+            <div className="field-hint-row mt-xs">
               <span className={`hint-pill hint-${form.strictValidation.message.type}`}>
                 {form.strictValidation.message.text}
               </span>
@@ -242,9 +238,7 @@ function LocationField({ id, label, value, onChange, showQuickLabel = false }) {
         onChange={(e) => onChange(e.target.value)}
       />
       <div className="quick-city-row">
-        {showQuickLabel && (
-          <span style={{ fontSize: "11px", color: "#64748b" }}>Szybki wybór:</span>
-        )}
+        {showQuickLabel && <span className="text-2xs text-subtle">Szybki wybór:</span>}
         {QUICK_CITIES.map((city) => (
           <button
             key={city}

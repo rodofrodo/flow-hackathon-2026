@@ -25,18 +25,11 @@ export default function ProposalNoteField({
 
   return (
     <div className="field-group">
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "8px",
-        }}
-      >
+      <div className="flex-between">
         <label className="field-label" htmlFor={id}>
           {label}
         </label>
-        <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+        <span className="hint-pill hint-neutral text-xs">
           {value.length} / {MAX_PROPOSAL_NOTE_LENGTH}
         </span>
       </div>

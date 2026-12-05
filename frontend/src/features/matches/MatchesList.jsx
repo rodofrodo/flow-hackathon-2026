@@ -208,18 +208,18 @@ export default function MatchesList({
 
             return (
               <article key={match.id} className={`incoming-proposal-card ${badge.cardClass}`}>
-                <div className="panel-card-header" style={{ marginBottom: "12px" }}>
+                <div className="panel-card-header mb-md">
                   <div>
-                    <h3 style={{ fontSize: "18px", marginBottom: "4px", color: "#0f172a" }}>
+                    <h3 className="card-title-md" style={{ fontSize: "18px", marginBottom: "4px" }}>
                       {match.listing_title}
                     </h3>
-                    <div style={{ fontSize: "13px", color: "#475569" }}>
+                    <div className="text-sm text-muted">
                       Autor ogłoszenia: <strong>{match.author_name || "Wystawiający"}</strong>
                       {sentDate ? ` • Wysłano: ${sentDate}` : ""}
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <div className="flex-row flex-center">
                     <span className={`pill-badge ${badge.className}`}>{badge.label}</span>
                     <span className="match-score-pill">{match.match_score} pkt</span>
                   </div>
@@ -248,7 +248,7 @@ export default function MatchesList({
                 )}
 
                 <div className="my-listing-actions">
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                  <div className="flex-row flex-center">
                     {match.status === "PENDING" && (
                       <>
                         <button

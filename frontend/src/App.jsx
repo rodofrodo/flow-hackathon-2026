@@ -1,5 +1,5 @@
 import { useState } from "react";
-import "./styles/app.css";
+import "./styles/index.css";
 import TopNav from "./features/layout/TopNav.jsx";
 import CreateListingForm from "./features/listings/CreateListingForm.jsx";
 import FeedView from "./features/listings/FeedView.jsx";
