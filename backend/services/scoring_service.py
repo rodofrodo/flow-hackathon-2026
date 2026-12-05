@@ -78,6 +78,7 @@ def compute_listing_data(
     active_boosts_by_item: dict[int, models.SponsoredBoost],
     item_rows: list[tuple[models.ListingItem, models.CatalogItem]] | None = None,
     offered_items_override: list[tuple[models.CatalogItem, float]] | None = None,
+    xp_awarded: int = 0,
 ) -> tuple[ListingFeedResponse, list[AutoIncludedSkillOutput]]:
     if item_rows is None:
         item_rows = load_listing_items_map(db, [listing.id]).get(listing.id, [])
@@ -182,6 +183,8 @@ def compute_listing_data(
             name=author.name or author.email,
             reputation_score=author.reputation_score,
             distance_km=distance_km,
+            level=author.level,
+            xp=author.xp,
         ),
         availability_mode=listing.time_mode,
         time_mode=listing.time_mode,
@@ -204,5 +207,6 @@ def compute_listing_data(
             geo_factor=geo_factor,
             matched_skills=matched_skills,
         ),
+        xp_awarded=xp_awarded,
     )
     return listing_out, auto_included_skills

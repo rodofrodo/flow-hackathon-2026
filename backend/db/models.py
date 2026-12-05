@@ -4,6 +4,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from core.config import settings
 from db.database import Base
+from levels import compute_level_info
 
 
 class UTCDateTime(TypeDecorator):
@@ -45,8 +46,17 @@ class User(Base):
     location_lat: Mapped[float] = mapped_column(default=settings.default_location_lat)
     location_lng: Mapped[float] = mapped_column(default=settings.default_location_lng)
     reputation_score: Mapped[float] = mapped_column(default=settings.default_reputation)
+    xp: Mapped[int] = mapped_column(default=0)
     is_producer: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+    @property
+    def points(self) -> int:
+        return self.xp
+
+    @property
+    def level(self) -> int:
+        return compute_level_info(self.xp)["level"]
 
 
 class CatalogItem(Base):
@@ -89,6 +99,7 @@ class Listing(Base):
     location_lat: Mapped[float] = mapped_column(default=settings.default_location_lat)
     location_lng: Mapped[float] = mapped_column(default=settings.default_location_lng)
     active: Mapped[bool] = mapped_column(default=True)
+    completion_xp_awarded: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
 
 

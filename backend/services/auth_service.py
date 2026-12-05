@@ -11,6 +11,7 @@ from core.security import (
     verify_password,
 )
 from db import models
+from levels import compute_level_info
 from schemas.auth import (
     AuthResponse,
     LoginRequest,
@@ -38,6 +39,7 @@ def user_to_response(user: models.User) -> UserResponse:
             lng=user.location_lng,
         ),
         reputation_score=user.reputation_score,
+        **compute_level_info(user.xp),
     )
 
 

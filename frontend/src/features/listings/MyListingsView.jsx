@@ -132,7 +132,10 @@ export default function MyListingsView({
       listing.id,
       () => listingsApi.updateListing(listing.id, { status: nextStatus }),
       {
-        successMessage: `Ogłoszenie „${listing.title}” — ${labels[nextStatus] || "zaktualizowano"}.`,
+        successMessage: (updated) => {
+          const xpNote = updated?.xp_awarded > 0 ? ` (+${updated.xp_awarded} XP!)` : "";
+          return `Ogłoszenie „${listing.title}” — ${labels[nextStatus] || "zaktualizowano"}.${xpNote}`;
+        },
         fallbackError: "Nie udało się zmienić statusu ogłoszenia.",
       },
     );
@@ -404,8 +407,13 @@ export default function MyListingsView({
                                 <div className="flex-row flex-center">
                                   <Avatar name={candidateName} size="xs" />
                                   <div>
-                                    <div className="mode-card-title text-sm" style={{ marginBottom: 0 }}>
-                                      {candidateName}
+                                    <div className="flex-row flex-center">
+                                      <span className="mode-card-title text-sm" style={{ marginBottom: 0 }}>
+                                        {candidateName}
+                                      </span>
+                                      <span className="level-badge level-badge-sm">
+                                        Lvl {match.candidate_level ?? 1}
+                                      </span>
                                     </div>
                                     <div className="text-xs text-muted">
                                       ★ {match.candidate_reputation ?? 4.8}

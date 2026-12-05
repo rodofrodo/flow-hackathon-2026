@@ -1245,3 +1245,63 @@
   align-items: center;
   margin-top: 10px;
 }
+
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+  color: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+}
+
+.level-badge-sm {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.level-progress-card {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid #dbeafe;
+  background: linear-gradient(135deg, var(--color-surface-subtle) 0%, var(--color-info-bg-soft) 100%);
+}
+
+.level-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.level-progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background-color: #dbeafe;
+  overflow: hidden;
+  margin: 10px 0 8px 0;
+}
+
+.level-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #4f46e5 0%, #2563eb 60%, #0ea5e9 100%);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.level-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-muted);
+}

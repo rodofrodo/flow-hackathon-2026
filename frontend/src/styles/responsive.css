@@ -52,6 +52,7 @@
   .wizard-progress-fill,
   .bio-meter-fill,
   .impact-meter-fill,
+  .level-progress-fill,
   .toggle-switch,
   .toggle-switch-knob {
     transition: none !important;

@@ -89,6 +89,8 @@ class ListingAuthorResponse(BaseModel):
     name: str
     reputation_score: float
     distance_km: float
+    level: int = 1
+    xp: int = 0
 
 
 class ListingItemOutput(BaseModel):
@@ -124,3 +126,4 @@ class ListingFeedResponse(BaseModel):
     partner_boost: PartnerBoostResponse | None
     match_score: int
     score_breakdown: ScoreBreakdownResponse
+    xp_awarded: int = 0

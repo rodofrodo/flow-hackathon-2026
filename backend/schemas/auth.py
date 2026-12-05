@@ -49,6 +49,14 @@ class UserResponse(BaseModel):
     is_producer: bool
     location: LocationPayload
     reputation_score: float = settings.default_reputation
+    xp: int = 0
+    points: int = 0
+    level: int = 1
+    level_xp_start: int = 0
+    next_level_xp: int = 100
+    xp_in_level: int = 0
+    xp_needed_for_next: int = 100
+    level_progress_percent: int = 0
 
 
 class AuthResponse(UserResponse):

@@ -61,6 +61,7 @@ class MatchResponse(BaseModel):
     candidate_name: str
     candidate_reputation: float
     candidate_distance_km: float
+    candidate_level: int = 1
     offered_items: list[MatchOfferedItemOutput]
     auto_included_skills: list[AutoIncludedSkillOutput]
     note: str
@@ -70,3 +71,4 @@ class MatchResponse(BaseModel):
     status: str
     created_at: datetime
     updated_at: datetime | None = None
+    xp_awarded: int = 0

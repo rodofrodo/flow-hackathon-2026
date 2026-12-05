@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from core.exceptions import bad_request, forbidden, not_found, unprocessable
 from db import models
+from levels import XP_REWARD_COMPLETE_LISTING, XP_REWARD_CREATE_LISTING
 from schemas.listings import (
     ListingCreateRequest,
     ListingFeedResponse,
@@ -155,12 +156,14 @@ def create_listing(
     _replace_listing_items(db, listing.id, data.items, catalog_by_id)
 
     try:
+        current_user.xp = (current_user.xp or 0) + XP_REWARD_CREATE_LISTING
         db.commit()
     except IntegrityError:
         db.rollback()
         raise bad_request("Duplikat pozycji (listing_id, item_id, side).")
 
     db.refresh(listing)
+    db.refresh(current_user)
     viewer_skills = get_user_skills_list(db, current_user.id)
     active_boosts = get_active_boosts_map(db)
     listing_out, _ = compute_listing_data(
@@ -170,6 +173,7 @@ def create_listing(
         viewer=current_user,
         viewer_skills=viewer_skills,
         active_boosts_by_item=active_boosts,
+        xp_awarded=XP_REWARD_CREATE_LISTING,
     )
     return listing_out
 
@@ -235,6 +239,12 @@ def update_listing(
         catalog_by_id = validate_catalog_items_map(db, item_ids)
         _replace_listing_items(db, listing.id, data.items, catalog_by_id)
 
+    xp_awarded = 0
+    if listing.status == "CLOSED" and not listing.completion_xp_awarded:
+        listing.completion_xp_awarded = True
+        current_user.xp = (current_user.xp or 0) + XP_REWARD_COMPLETE_LISTING
+        xp_awarded = XP_REWARD_COMPLETE_LISTING
+
     try:
         db.commit()
     except IntegrityError:
@@ -242,6 +252,7 @@ def update_listing(
         raise bad_request("Duplikat pozycji (listing_id, item_id, side).")
 
     db.refresh(listing)
+    db.refresh(current_user)
     viewer_skills = get_user_skills_list(db, current_user.id)
     active_boosts = get_active_boosts_map(db)
     return compute_listing_data(
@@ -251,6 +262,7 @@ def update_listing(
         viewer=current_user,
         viewer_skills=viewer_skills,
         active_boosts_by_item=active_boosts,
+        xp_awarded=xp_awarded,
     )[0]
 
 

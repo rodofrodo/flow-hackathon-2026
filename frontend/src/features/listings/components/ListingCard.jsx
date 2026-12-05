@@ -56,9 +56,14 @@ export default function ListingCard({
       <ListingItemsColumns offering={listing.offering} wanting={listing.wanting} />
 
       <div className="listing-footer">
-        <div>
-          👤 <strong>{listing.author?.name}</strong> • ★ {listing.author?.reputation_score} • 📍{" "}
-          {listing.author?.distance_km} km
+        <div className="flex-row flex-center">
+          <span>
+            👤 <strong>{listing.author?.name}</strong>
+          </span>
+          <span className="level-badge level-badge-sm">Lvl {listing.author?.level ?? 1}</span>
+          <span>
+            • ★ {listing.author?.reputation_score} • 📍 {listing.author?.distance_km} km
+          </span>
         </div>
 
         <div className="flex-row flex-center">

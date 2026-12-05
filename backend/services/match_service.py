@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from core.config import settings
 from core.exceptions import forbidden, not_found, unprocessable
 from db import models
+from levels import XP_REWARD_COMPLETE_MATCH
 from schemas.catalog import UserSkillResponse
 from schemas.listings import ListingFeedResponse
 from schemas.matches import (
@@ -112,6 +113,7 @@ def build_match_response(
     listing_item_rows: list[tuple[models.ListingItem, models.CatalogItem]] | None = None,
     offered_rows: list[tuple[models.MatchOfferedItem, models.CatalogItem]] | None = None,
     msg_rows: list[models.MatchMessage] | None = None,
+    xp_awarded: int = 0,
 ) -> MatchResponse:
     if candidate_skills is None:
         candidate_skills = get_user_skills_list(db, candidate.id)
@@ -162,6 +164,7 @@ def build_match_response(
         candidate_name=candidate.name or candidate.email,
         candidate_reputation=candidate.reputation_score,
         candidate_distance_km=listing_out.author.distance_km,
+        candidate_level=candidate.level,
         offered_items=offered_out,
         auto_included_skills=auto_skills,
         note=match.note or "",
@@ -171,6 +174,7 @@ def build_match_response(
         status=match.status,
         created_at=match.created_at,
         updated_at=match.updated_at,
+        xp_awarded=xp_awarded,
     )
 
 
@@ -510,13 +514,17 @@ def complete_match(
 
     match.status = "COMPLETED"
     match.updated_at = datetime.now(timezone.utc)
+    author.xp = (author.xp or 0) + XP_REWARD_COMPLETE_MATCH
+    candidate.xp = (candidate.xp or 0) + XP_REWARD_COMPLETE_MATCH
     db.commit()
+    db.refresh(candidate)
     return build_match_response(
         db=db,
         match=match,
         listing=listing,
         author=author,
         candidate=candidate,
+        xp_awarded=XP_REWARD_COMPLETE_MATCH,
     )
 
 
@@ -535,6 +543,7 @@ def respond_to_match(
     )
 
     clean_msg = data.message.strip()
+    xp_awarded = 0
     if data.action == "REPLY":
         if not clean_msg:
             raise unprocessable("Wpisz odpowiedź przed wysłaniem.")
@@ -556,6 +565,9 @@ def respond_to_match(
         if match.status != "ACCEPTED":
             raise unprocessable("Można zakończyć tylko zaakceptowaną wymianę.")
         match.status = "COMPLETED"
+        author.xp = (author.xp or 0) + XP_REWARD_COMPLETE_MATCH
+        candidate.xp = (candidate.xp or 0) + XP_REWARD_COMPLETE_MATCH
+        xp_awarded = XP_REWARD_COMPLETE_MATCH
 
     if clean_msg:
         db.add(
@@ -570,10 +582,12 @@ def respond_to_match(
 
     match.updated_at = datetime.now(timezone.utc)
     db.commit()
+    db.refresh(author)
     return build_match_response(
         db=db,
         match=match,
         listing=listing,
         author=author,
         candidate=candidate,
+        xp_awarded=xp_awarded,
     )

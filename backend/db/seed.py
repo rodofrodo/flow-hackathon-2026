@@ -13,6 +13,7 @@ SCHEMA_UPGRADE_STATEMENTS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS location_lat DOUBLE PRECISION NOT NULL DEFAULT 50.2945",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS location_lng DOUBLE PRECISION NOT NULL DEFAULT 18.6714",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS reputation_score DOUBLE PRECISION NOT NULL DEFAULT 5.0",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS xp INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS type VARCHAR NOT NULL DEFAULT 'PRODUCT'",
     "ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS default_unit VARCHAR NOT NULL DEFAULT 'szt.'",
     "ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS base_market_points INTEGER NOT NULL DEFAULT 50",
@@ -23,6 +24,7 @@ SCHEMA_UPGRADE_STATEMENTS = [
     "ALTER TABLE listings ADD COLUMN IF NOT EXISTS location_lat DOUBLE PRECISION NOT NULL DEFAULT 50.2945",
     "ALTER TABLE listings ADD COLUMN IF NOT EXISTS location_lng DOUBLE PRECISION NOT NULL DEFAULT 18.6714",
     "ALTER TABLE listings ADD COLUMN IF NOT EXISTS status VARCHAR NOT NULL DEFAULT 'ACTIVE'",
+    "ALTER TABLE listings ADD COLUMN IF NOT EXISTS completion_xp_awarded BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE listing_items ADD COLUMN IF NOT EXISTS quantity DOUBLE PRECISION NOT NULL DEFAULT 1.0",
     "ALTER TABLE listing_items ADD COLUMN IF NOT EXISTS unit VARCHAR",
     "ALTER TABLE listing_items ADD COLUMN IF NOT EXISTS weight DOUBLE PRECISION NOT NULL DEFAULT 1.0",
@@ -53,13 +55,37 @@ INITIAL_CATALOG_ITEMS = [
 ]
 
 
+SEED_USER_XP = {
+    "marek@barter.local": 180,
+    "kowalski@barter.local": 320,
+    "anna@barter.local": 140,
+    "kacper@barter.local": 510,
+    "sasiedzi@barter.local": 760,
+}
+
+
 def ensure_schema_columns(db_engine: Engine) -> None:
     """Idempotently add new columns to existing PostgreSQL tables."""
     if db_engine.dialect.name != "postgresql":
         return
     with db_engine.begin() as conn:
+        xp_existed = (
+            conn.execute(
+                text(
+                    "SELECT 1 FROM information_schema.columns "
+                    "WHERE table_name = 'users' AND column_name = 'xp'"
+                )
+            ).scalar()
+            is not None
+        )
         for stmt in SCHEMA_UPGRADE_STATEMENTS:
             conn.execute(text(stmt))
+        if not xp_existed:
+            for email, initial_xp in SEED_USER_XP.items():
+                conn.execute(
+                    text("UPDATE users SET xp = :xp WHERE email = :email AND xp = 0"),
+                    {"xp": initial_xp, "email": email},
+                )
 
 
 def seed_initial_data(db: Session) -> None:
@@ -93,6 +119,7 @@ def seed_initial_data(db: Session) -> None:
         location_lat=50.2945,
         location_lng=18.6714,
         reputation_score=4.8,
+        xp=SEED_USER_XP["marek@barter.local"],
         is_producer=False,
     )
     marek_rolnik = models.User(
@@ -105,6 +132,7 @@ def seed_initial_data(db: Session) -> None:
         location_lat=50.3210,
         location_lng=18.6280,
         reputation_score=4.9,
+        xp=SEED_USER_XP["kowalski@barter.local"],
         is_producer=True,
     )
     anna = models.User(
@@ -117,6 +145,7 @@ def seed_initial_data(db: Session) -> None:
         location_lat=50.3050,
         location_lng=18.6910,
         reputation_score=4.7,
+        xp=SEED_USER_XP["anna@barter.local"],
         is_producer=False,
     )
     kacper = models.User(
@@ -129,6 +158,7 @@ def seed_initial_data(db: Session) -> None:
         location_lat=50.3249,
         location_lng=18.7450,
         reputation_score=4.8,
+        xp=SEED_USER_XP["kacper@barter.local"],
         is_producer=False,
     )
     sasiedzi = models.User(
@@ -141,6 +171,7 @@ def seed_initial_data(db: Session) -> None:
         location_lat=50.2980,
         location_lng=18.6860,
         reputation_score=5.0,
+        xp=SEED_USER_XP["sasiedzi@barter.local"],
         is_producer=False,
     )
 
