@@ -7,7 +7,10 @@ const SKILL_WEIGHT_ALPHA = 0.22;
 const DEFAULT_USER = {
   id: 1,
   email: "marek@barter.local",
-  name: "Marek",
+  name: "Marek Nowak",
+  username: "marek_k",
+  bio: "",
+  avatar_url: "",
   location: {
     lat: 50.2945,
     lng: 18.6714,
@@ -234,14 +237,23 @@ export async function handleMockRequest(path, options = {}) {
 
   if (pathname === "/api/v1/auth/login" && method === "POST") {
     const body = parseBody(options);
-    if (!body.email?.trim() || !body.password) {
-      throw createError(422, "Podaj adres e-mail oraz hasło.");
+    const identifier = (body.email || body.username || "").trim();
+    if (!identifier || !body.password) {
+      throw createError(422, "Podaj e-mail lub nazwę użytkownika oraz hasło.");
     }
-    const nextUser = {
-      ...DEFAULT_USER,
-      email: body.email.trim(),
-      name: body.email.trim().split("@")[0] || "Użytkownik",
-    };
+    const isEmail = identifier.includes("@");
+    const isDefaultDemo =
+      identifier.toLowerCase() === DEFAULT_USER.email.toLowerCase() ||
+      identifier.toLowerCase() === DEFAULT_USER.username.toLowerCase();
+
+    const nextUser = isDefaultDemo
+      ? { ...DEFAULT_USER }
+      : {
+          ...DEFAULT_USER,
+          email: isEmail ? identifier : `${identifier}@barter.local`,
+          username: isEmail ? identifier.split("@")[0] : identifier,
+          name: isEmail ? identifier.split("@")[0] : identifier,
+        };
     state.currentUser = nextUser;
     saveState(state);
     return nextUser;
@@ -252,23 +264,28 @@ export async function handleMockRequest(path, options = {}) {
     if (!body.email?.trim() || !body.password) {
       throw createError(422, "Adres e-mail i hasło są wymagane.");
     }
+    const fullName = body.full_name?.trim() || body.name?.trim();
+    const username = body.username?.trim() || body.email.trim().split("@")[0];
     const nextUser = {
       ...DEFAULT_USER,
       id: Date.now(),
       email: body.email.trim(),
-      name: body.name?.trim() || body.email.trim().split("@")[0] || "Nowy użytkownik",
+      name: fullName || username || "Nowy użytkownik",
+      username,
+      bio: "",
+      avatar_url: "",
       location: body.location?.label ? body.location : DEFAULT_USER.location,
-      is_verified_farmer: Boolean(body.is_verified_farmer),
+      is_verified_farmer: false,
       reputation_score: 5.0,
     };
     state.currentUser = nextUser;
-    if (Array.isArray(body.skills)) {
-      state.userSkills = body.skills.map((skill) => ({
-        catalog_item_id: Number(skill.catalog_item_id),
-        proficiency_level: Math.min(5, Math.max(1, Number(skill.proficiency_level) || 3)),
-        is_active: skill.is_active !== false,
-      }));
-    }
+    state.userSkills = Array.isArray(body.skills)
+      ? body.skills.map((skill) => ({
+          catalog_item_id: Number(skill.catalog_item_id),
+          proficiency_level: Math.min(5, Math.max(1, Number(skill.proficiency_level) || 3)),
+          is_active: skill.is_active !== false,
+        }))
+      : [];
     saveState(state);
     return nextUser;
   }
@@ -284,6 +301,28 @@ export async function handleMockRequest(path, options = {}) {
       throw createError(401, "Użytkownik nie jest zalogowany.");
     }
     return state.currentUser;
+  }
+
+  if (pathname === "/api/v1/users/me" && method === "PUT") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zaktualizować profil.");
+    }
+    const body = parseBody(options);
+    const updatedUser = {
+      ...state.currentUser,
+      name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : state.currentUser.name,
+      username:
+        typeof body.username === "string" && body.username.trim()
+          ? body.username.trim()
+          : state.currentUser.username,
+      bio: typeof body.bio === "string" ? body.bio.trim().slice(0, 280) : state.currentUser.bio || "",
+      avatar_url:
+        typeof body.avatar_url === "string" ? body.avatar_url : state.currentUser.avatar_url || "",
+      location: body.location?.label ? body.location : state.currentUser.location,
+    };
+    state.currentUser = updatedUser;
+    saveState(state);
+    return updatedUser;
   }
 
   if (pathname === "/api/v1/catalog-items" && method === "GET") {

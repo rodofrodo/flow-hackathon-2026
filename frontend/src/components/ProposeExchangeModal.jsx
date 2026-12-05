@@ -20,6 +20,18 @@ export default function ProposeExchangeModal({
   const [error, setError] = useState("");
 
   useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
     let active = true;
     const requests = [catalogApi.listItems()];
     if (user) {
@@ -79,7 +91,15 @@ export default function ProposeExchangeModal({
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Zaproponuj wymianę">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Zaproponuj wymianę"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-content">
         <div className="panel-card-header">
           <div>
