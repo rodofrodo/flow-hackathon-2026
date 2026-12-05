@@ -1,21 +1,35 @@
-import { handleMockRequest } from "./mockService";
+const AUTH_TOKEN_KEY = "barter_auth_token";
 
-const ENV_USE_MOCKS = import.meta.env.VITE_USE_MOCKS;
+export function getAuthToken() {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
 
-export const IS_MOCK_MODE = ENV_USE_MOCKS === "true";
+export function setAuthToken(token) {
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
-const FALLBACK_STATUSES = new Set([404, 502, 503, 504]);
-
-let currentApiMode =
-  ENV_USE_MOCKS === "true" ? "mock" : ENV_USE_MOCKS === "false" ? "live" : "live";
-let fallbackWarned = false;
+export function clearAuthToken() {
+  setAuthToken("");
+}
 
 export function getApiMode() {
-  return currentApiMode;
+  return "live";
 }
 
 export function isMockActive() {
-  return currentApiMode !== "live";
+  return false;
 }
 
 export class ApiError extends Error {
@@ -45,36 +59,16 @@ function formatErrorMessage(status, data) {
   return `Błąd żądania (${status}).`;
 }
 
-async function runMock(path, options) {
-  try {
-    return await handleMockRequest(path, options);
-  } catch (err) {
-    throw new ApiError(err.message || "Błąd mock API.", err.status || 500, err.details || null);
-  }
-}
-
-function shouldFallbackToMock(status, err) {
-  if (ENV_USE_MOCKS === "false" || ENV_USE_MOCKS === "true") {
-    return false;
-  }
-  if (typeof status === "number" && FALLBACK_STATUSES.has(status)) {
-    return true;
-  }
-  if (err && err.name === "TypeError") {
-    return true;
-  }
-  return false;
-}
-
 export async function apiRequest(path, options = {}) {
-  if (ENV_USE_MOCKS === "true" || currentApiMode === "fallback-mock") {
-    return runMock(path, options);
-  }
-
   const headers = {
     Accept: "application/json",
     ...options.headers,
   };
+
+  const token = getAuthToken();
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   const hasBody = options.body !== undefined && options.body !== null;
   const body =
@@ -92,27 +86,8 @@ export async function apiRequest(path, options = {}) {
       body,
       credentials: "include",
     });
-  } catch (networkErr) {
-    if (shouldFallbackToMock(null, networkErr)) {
-      currentApiMode = "fallback-mock";
-      if (!fallbackWarned) {
-        fallbackWarned = true;
-        console.warn("Backend niedostępny — przełączono automatycznie w tryb demo (mock API).");
-      }
-      return runMock(path, options);
-    }
+  } catch {
     throw new ApiError("Brak połączenia z serwerem API.", 503);
-  }
-
-  if (shouldFallbackToMock(response.status)) {
-    currentApiMode = "fallback-mock";
-    if (!fallbackWarned) {
-      fallbackWarned = true;
-      console.warn(
-        `Endpoint ${path} zwrócił HTTP ${response.status} — przełączono automatycznie w tryb demo (mock API).`,
-      );
-    }
-    return runMock(path, options);
   }
 
   if (response.status === 204) {
@@ -129,6 +104,9 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.includes("/auth/login")) {
+      clearAuthToken();
+    }
     throw new ApiError(formatErrorMessage(response.status, data), response.status, data);
   }
 

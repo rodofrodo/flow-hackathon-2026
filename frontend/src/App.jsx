@@ -9,7 +9,6 @@ import ProposeExchangeModal from "./components/ProposeExchangeModal";
 import TopNav from "./components/TopNav";
 import { authApi, listingsApi, matchesApi, skillsApi } from "./services/api";
 import { getApiMode } from "./services/apiClient";
-import { resetMockState } from "./services/mockService";
 
 const PILLARS = [
   { id: "wszystkie", label: "Wszystkie" },
@@ -41,7 +40,6 @@ export default function App() {
   const [proposalTarget, setProposalTarget] = useState(null);
   const [feedNotice, setFeedNotice] = useState("");
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [workspaceVersion, setWorkspaceVersion] = useState(0);
 
   const loadWorkspaceData = useCallback(async () => {
     try {
@@ -137,15 +135,6 @@ export default function App() {
     setUser(updatedUser);
   }
 
-  async function handleResetDemo() {
-    resetMockState();
-    setProposalTarget(null);
-    setShowOnboarding(false);
-    setWorkspaceVersion((prev) => prev + 1);
-    setFeedNotice("Przywrócono domyślne dane demonstracyjne.");
-    await loadWorkspaceData();
-  }
-
   function handleClearFeedFilters() {
     setSelectedPillar("wszystkie");
     setTimeFilter("ALL");
@@ -203,7 +192,6 @@ export default function App() {
           matchesCount={matches.length}
           onLogout={handleLogout}
           apiMode={apiMode}
-          onResetDemo={handleResetDemo}
         />
 
         {showOnboarding && user ? (
@@ -386,7 +374,7 @@ export default function App() {
 
             {activeTab === "profile" && (
               <ProfileView
-                key={`${user?.id || "guest"}-${workspaceVersion}`}
+                key={user?.id || "guest"}
                 user={user}
                 onAuthSuccess={handleAuthSuccess}
                 onLogout={handleLogout}

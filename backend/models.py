@@ -10,9 +10,15 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(unique=True, index=True)
     password_hash: Mapped[str]
-    name: Mapped[str | None] = mapped_column(default=None)  # Opcjonalne imię / nazwa profilu
+    name: Mapped[str | None] = mapped_column(default=None)
+    username: Mapped[str | None] = mapped_column(unique=True, default=None)
+    bio: Mapped[str] = mapped_column(default="")
+    avatar_url: Mapped[str] = mapped_column(default="")
     community: Mapped[str]  # Miejscowość / okolica (np. Gliwice)
-    is_producer: Mapped[bool] = mapped_column(default=False)  # Flaga: Jestem lokalnym rolnikiem / wytwórcą
+    location_lat: Mapped[float] = mapped_column(default=50.2945)
+    location_lng: Mapped[float] = mapped_column(default=18.6714)
+    reputation_score: Mapped[float] = mapped_column(default=5.0)
+    is_producer: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -22,6 +28,9 @@ class CatalogItem(Base):  # Słownik rzeczy i usług
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(unique=True)
     kind: Mapped[str]  # item / service / community
+    type: Mapped[str] = mapped_column(default="PRODUCT")  # SKILL / PRODUCE / PRODUCT / COMMUNITY
+    default_unit: Mapped[str] = mapped_column(default="szt.")
+    base_market_points: Mapped[int] = mapped_column(default=50)
 
 
 class UserSkill(Base):
@@ -31,6 +40,8 @@ class UserSkill(Base):
     item_id: Mapped[int] = mapped_column(
         ForeignKey("catalog_items.id"), primary_key=True
     )
+    proficiency_level: Mapped[int] = mapped_column(default=3)
+    is_active: Mapped[bool] = mapped_column(default=True)
 
 
 class Listing(Base):
@@ -40,9 +51,13 @@ class Listing(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     title: Mapped[str]
     description: Mapped[str] = mapped_column(default="")
+    pillar: Mapped[str] = mapped_column(default="przedmioty")  # przedmioty / uslugi / spolecznosc
     time_mode: Mapped[str] = mapped_column(default="FLEXIBLE")  # FLEXIBLE lub STRICT
     starts_at: Mapped[datetime | None]
     ends_at: Mapped[datetime | None]
+    location_label: Mapped[str] = mapped_column(default="Gliwice")
+    location_lat: Mapped[float] = mapped_column(default=50.2945)
+    location_lng: Mapped[float] = mapped_column(default=18.6714)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -55,6 +70,9 @@ class ListingItem(Base):  # Co ogłoszenie daje i czego chce
     listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"))
     item_id: Mapped[int] = mapped_column(ForeignKey("catalog_items.id"))
     side: Mapped[str]  # OFFER / WANT
+    quantity: Mapped[float] = mapped_column(default=1.0)
+    unit: Mapped[str | None] = mapped_column(default=None)
+    weight: Mapped[float] = mapped_column(default=1.0)
 
 
 class SponsoredBoost(Base):
@@ -72,7 +90,11 @@ class Match(Base):
     __tablename__ = "matches"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    status: Mapped[str] = mapped_column(default="PROPOSED")
+    listing_id: Mapped[int | None] = mapped_column(ForeignKey("listings.id"), default=None)
+    candidate_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
+    note: Mapped[str] = mapped_column(default="")
+    match_score: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(default="PENDING")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -86,3 +108,12 @@ class MatchMember(Base):  # Kto bierze udział w wymianie
         ForeignKey("listings.id"), primary_key=True
     )
     accepted: Mapped[bool] = mapped_column(default=False)
+
+
+class MatchOfferedItem(Base):
+    __tablename__ = "match_offered_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"))
+    item_id: Mapped[int] = mapped_column(ForeignKey("catalog_items.id"))
+    quantity: Mapped[float] = mapped_column(default=1.0)
