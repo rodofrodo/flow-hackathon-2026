@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, text
 
 import models
 import schemas
@@ -54,6 +54,12 @@ def get_db():
     finally:
         db.close()
 
+def _not_expired():
+    return or_(
+        models.Listing.time_mode != "STRICT",
+        models.Listing.ends_at.is_(None),
+        models.Listing.ends_at > func.now(),
+    )
 
 def _extract_user_id_from_token(raw_token: str | None) -> int | None:
     if not raw_token or not raw_token.startswith(TOKEN_PREFIX):
@@ -601,7 +607,11 @@ def get_listings_feed(
     rows = (
         db.query(models.Listing, models.User)
         .join(models.User, models.Listing.user_id == models.User.id)
-        .filter(models.Listing.active.is_(True), models.Listing.status == "ACTIVE")
+        .filter(
+            models.Listing.active.is_(True),
+            models.Listing.status == "ACTIVE",
+            _not_expired(),
+        )
         .order_by(models.Listing.created_at.desc())
         .all()
     )
@@ -1075,7 +1085,11 @@ def propose_match(
     listing_row = (
         db.query(models.Listing, models.User)
         .join(models.User, models.Listing.user_id == models.User.id)
-        .filter(models.Listing.id == listing_id, models.Listing.active.is_(True))
+        .filter(
+            models.Listing.id == listing_id,
+            models.Listing.active.is_(True),
+            _not_expired(),
+        )
         .first()
     )
     if not listing_row:
