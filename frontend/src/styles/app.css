@@ -2011,6 +2011,20 @@
   line-height: 1.3;
 }
 
+.nav-badge-success {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: #166534;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
 .my-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2152,6 +2166,11 @@
 .incoming-proposal-card.status-rejected {
   opacity: 0.72;
   border-left-color: #dc2626;
+}
+
+.incoming-proposal-card.status-withdrawn {
+  opacity: 0.78;
+  border-left-color: #94a3b8;
 }
 
 .incoming-proposal-card.status-completed {

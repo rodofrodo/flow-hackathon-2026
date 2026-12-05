@@ -179,6 +179,11 @@ export default function App() {
     [incomingMatches],
   );
 
+  const acceptedSentCount = useMemo(
+    () => matches.filter((m) => m.status === "ACCEPTED").length,
+    [matches],
+  );
+
   const hasActiveFilters =
     selectedPillar !== "wszystkie" ||
     timeFilter !== "ALL" ||
@@ -223,6 +228,7 @@ export default function App() {
           }}
           user={user}
           matchesCount={matches.length}
+          acceptedSentCount={acceptedSentCount}
           myListingsCount={myListings.length}
           incomingPendingCount={incomingPendingCount}
           onLogout={handleLogout}
@@ -388,7 +394,13 @@ export default function App() {
                     </div>
                   ) : (
                     filteredListings.map((listing) => {
-                      const existingProposal = matches.find((m) => m.listing_id === listing.id);
+                      const existingProposal = matches.find(
+                        (m) =>
+                          m.listing_id === listing.id &&
+                          (m.status === "PENDING" ||
+                            m.status === "ACCEPTED" ||
+                            m.status === "COMPLETED"),
+                      );
                       const isOwnListing = Boolean(user && listing.author?.id === user.id);
                       return (
                         <ListingCard
@@ -397,6 +409,7 @@ export default function App() {
                           isOwnListing={isOwnListing}
                           existingProposal={existingProposal}
                           onManageListing={() => setActiveTab("my-listings")}
+                          onOpenProposal={() => setActiveTab("matches")}
                           onPropose={(target) => {
                             setFeedNotice("");
                             setProposalTarget(target);
@@ -447,8 +460,11 @@ export default function App() {
               <MatchesList
                 user={user}
                 matches={matches}
+                listings={listings}
                 onGoToFeed={() => setActiveTab("feed")}
                 onRequireAuth={() => setActiveTab("profile")}
+                onDataChanged={loadWorkspaceData}
+                onReproposeListing={(targetListing) => setProposalTarget(targetListing)}
               />
             )}
           </div>
@@ -470,7 +486,7 @@ export default function App() {
             onProposalSent={async (created) => {
               setProposalTarget(null);
               setFeedNotice(
-                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt).`,
+                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt). Możesz nią zarządzać w zakładce „Wysłane propozycje”.`,
               );
               await loadWorkspaceData();
             }}

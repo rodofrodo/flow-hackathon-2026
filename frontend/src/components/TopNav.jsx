@@ -18,6 +18,7 @@ export default function TopNav({
   onSelectTab,
   user,
   matchesCount,
+  acceptedSentCount = 0,
   myListingsCount = 0,
   incomingPendingCount = 0,
   onLogout,
@@ -30,10 +31,16 @@ export default function TopNav({
       id: "my-listings",
       label: `Moje ogłoszenia (${myListingsCount})`,
       badgeCount: incomingPendingCount,
+      badgeTone: "alert",
     },
     { id: "create", label: "+ Dodaj ogłoszenie" },
     { id: "profile", label: "Profil i umiejętności" },
-    { id: "matches", label: `Wysłane propozycje (${matchesCount})` },
+    {
+      id: "matches",
+      label: `Wysłane propozycje (${matchesCount})`,
+      badgeCount: acceptedSentCount,
+      badgeTone: "success",
+    },
   ];
 
   const badge = MODE_BADGE[apiMode] || MODE_BADGE.mock;
@@ -50,8 +57,15 @@ export default function TopNav({
           >
             <span>{tab.label}</span>
             {tab.badgeCount > 0 && (
-              <span className="nav-badge-alert" title="Oczekujące propozycje do rozpatrzenia">
-                +{tab.badgeCount}
+              <span
+                className={tab.badgeTone === "success" ? "nav-badge-success" : "nav-badge-alert"}
+                title={
+                  tab.badgeTone === "success"
+                    ? "Zaakceptowane propozycje wymiany"
+                    : "Oczekujące propozycje do rozpatrzenia"
+                }
+              >
+                {tab.badgeTone === "success" ? `✓ ${tab.badgeCount}` : `+${tab.badgeCount}`}
               </span>
             )}
           </button>

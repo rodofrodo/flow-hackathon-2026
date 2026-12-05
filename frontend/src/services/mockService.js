@@ -1,7 +1,7 @@
 import { CATALOG_ITEMS } from "../data/catalogItems";
 import { mockListings } from "../mockListings";
 
-const STORAGE_KEY = "barter_frontend_state_v2";
+const STORAGE_KEY = "barter_frontend_state_v3";
 const SKILL_WEIGHT_ALPHA = 0.22;
 
 const DEFAULT_USER = {
@@ -213,6 +213,87 @@ function buildDefaultState() {
         },
         status: "PENDING",
         created_at: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: 502,
+        listing_id: 2,
+        listing_title: "Wiertarko-wkrętarka udarowa 18V + zestaw bitów",
+        author_name: "Anna Nowak",
+        candidate_user_id: 1,
+        offered_items: [],
+        auto_included_skills: [
+          {
+            catalog_item_id: 203,
+            name: "Korepetycje z matematyki",
+            proficiency_level: 5,
+            points: 55,
+          },
+        ],
+        note: "Mogę udzielić 3 godzin korepetycji z matematyki na poziomie liceum w tym tygodniu.",
+        messages: [
+          {
+            id: 5021,
+            sender: "author",
+            sender_name: "Anna Nowak",
+            text: "Cześć Marek! Korepetycje z matematyki bardzo się przydadzą — kiedy możemy się umówić na przekazanie wkrętarki?",
+            created_at: new Date(now - 90 * 60 * 1000).toISOString(),
+          },
+        ],
+        match_score: 86,
+        score_breakdown: {
+          items_points: 40,
+          passive_skills_points: 32,
+          sponsor_bonus: 14,
+          time_factor: 1.0,
+          geo_factor: 1.0,
+          matched_skills: ["Korepetycje z matematyki (poziom 5/5)"],
+        },
+        status: "ACCEPTED",
+        created_at: new Date(now - 5 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: 503,
+        listing_id: 4,
+        listing_title: "Wspólne porządkowanie parku i ognisko sąsiedzkie",
+        author_name: "Stowarzyszenie Sąsiedzi",
+        candidate_user_id: 1,
+        offered_items: [
+          {
+            catalog_item_id: 208,
+            name: "Narzędzia ogrodowe (grabie)",
+            quantity: 1,
+            unit: "szt.",
+          },
+        ],
+        auto_included_skills: [
+          {
+            catalog_item_id: 205,
+            name: "Prace ogrodowe",
+            proficiency_level: 3,
+            points: 30,
+          },
+        ],
+        note: "Chętnie dołączę z własnymi grabiami w niedzielę rano!",
+        messages: [
+          {
+            id: 5031,
+            sender: "author",
+            sender_name: "Stowarzyszenie Sąsiedzi",
+            text: "Dziękujemy za super pomoc podczas porządków!",
+            created_at: new Date(now - 20 * 60 * 60 * 1000).toISOString(),
+          },
+        ],
+        match_score: 71,
+        score_breakdown: {
+          items_points: 20,
+          passive_skills_points: 51,
+          sponsor_bonus: 0,
+          time_factor: 0.95,
+          geo_factor: 1.0,
+          matched_skills: ["Prace ogrodowe (poziom 3/5)"],
+        },
+        status: "COMPLETED",
+        created_at: new Date(now - 26 * 60 * 60 * 1000).toISOString(),
       },
       {
         id: 601,
@@ -1018,10 +1099,10 @@ export async function handleMockRequest(path, options = {}) {
       (match) =>
         match.listing_id === listingId &&
         match.candidate_user_id === state.currentUser.id &&
-        match.status === "PENDING",
+        (match.status === "PENDING" || match.status === "ACCEPTED"),
     );
     if (existing) {
-      throw createError(422, "Wysłałeś już aktywną propozycję wymiany dla tego ogłoszenia.");
+      throw createError(422, "Masz już aktywną propozycję wymiany dla tego ogłoszenia.");
     }
 
     const body = parseBody(options);
@@ -1063,6 +1144,175 @@ export async function handleMockRequest(path, options = {}) {
     state.matches.unshift(proposal);
     saveState(state);
     return proposal;
+  }
+
+  const candidateMatchRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)$/);
+  if (candidateMatchRegex && method === "PUT") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zmodyfikować propozycję wymiany.");
+    }
+    const matchId = Number(candidateMatchRegex[1]);
+    const matchIdx = state.matches.findIndex((item) => item.id === matchId);
+    if (matchIdx === -1) {
+      throw createError(404, "Nie znaleziono propozycji wymiany.");
+    }
+    const match = state.matches[matchIdx];
+    if (match.candidate_user_id !== state.currentUser.id) {
+      throw createError(403, "Możesz edytować tylko własne wysłane propozycje.");
+    }
+    if (match.status !== "PENDING") {
+      throw createError(422, "Można edytować wyłącznie propozycję oczekującą na decyzję.");
+    }
+
+    const listing = state.listings.find((item) => item.id === match.listing_id);
+    if (!listing) {
+      throw createError(404, "Powiązane ogłoszenie nie istnieje.");
+    }
+
+    const body = parseBody(options);
+    const offeredItemsInput = Array.isArray(body.offered_items) ? body.offered_items : [];
+    const offeredItems = offeredItemsInput.map((entry) => {
+      const cat = catalogMap.get(Number(entry.catalog_item_id));
+      return {
+        catalog_item_id: Number(entry.catalog_item_id),
+        name: cat?.name || `Zasób #${entry.catalog_item_id}`,
+        quantity: Math.max(1, Number(entry.quantity) || 1),
+        unit: cat?.defaultUnit || entry.unit || "szt.",
+      };
+    });
+
+    const computed = recalculateListingScore(listing, state.userSkills, offeredItems);
+    if (offeredItems.length === 0 && computed.auto_included_skills.length === 0) {
+      throw createError(
+        422,
+        "Wybierz co najmniej jeden zasób do wymiany lub aktywuj pasującą umiejętność w profilu.",
+      );
+    }
+
+    const updatedMatch = {
+      ...match,
+      offered_items: offeredItems,
+      auto_included_skills: computed.auto_included_skills,
+      note: typeof body.note === "string" ? body.note.trim().slice(0, 300) : match.note || "",
+      match_score: computed.match_score,
+      score_breakdown: computed.score_breakdown,
+      updated_at: new Date().toISOString(),
+    };
+    state.matches[matchIdx] = updatedMatch;
+    saveState(state);
+    return updatedMatch;
+  }
+
+  if (candidateMatchRegex && method === "DELETE") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby usunąć propozycję z historii.");
+    }
+    const matchId = Number(candidateMatchRegex[1]);
+    const match = state.matches.find((item) => item.id === matchId);
+    if (!match) {
+      throw createError(404, "Nie znaleziono propozycji wymiany.");
+    }
+    if (match.candidate_user_id !== state.currentUser.id) {
+      throw createError(403, "Możesz usunąć tylko własną propozycję.");
+    }
+    if (match.status === "PENDING" || match.status === "ACCEPTED") {
+      throw createError(422, "Najpierw wycofaj aktywną propozycję, zanim usuniesz ją z listy.");
+    }
+
+    state.matches = state.matches.filter((item) => item.id !== matchId);
+    saveState(state);
+    return { status: "deleted", id: matchId };
+  }
+
+  const candidateMessageRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)\/message$/);
+  if (candidateMessageRegex && method === "POST") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby wysłać wiadomość.");
+    }
+    const matchId = Number(candidateMessageRegex[1]);
+    const matchIdx = state.matches.findIndex((item) => item.id === matchId);
+    if (matchIdx === -1) {
+      throw createError(404, "Nie znaleziono propozycji wymiany.");
+    }
+    const match = state.matches[matchIdx];
+    if (match.candidate_user_id !== state.currentUser.id) {
+      throw createError(403, "Brak uprawnień do wysłania wiadomości w tej propozycji.");
+    }
+    if (match.status !== "PENDING" && match.status !== "ACCEPTED") {
+      throw createError(422, "Wątek wiadomości jest zamknięty dla tego statusu propozycji.");
+    }
+
+    const body = parseBody(options);
+    const textMessage = typeof body.message === "string" ? body.message.trim().slice(0, 500) : "";
+    if (!textMessage) {
+      throw createError(422, "Wpisz treść wiadomości przed wysłaniem.");
+    }
+
+    const existingMessages = Array.isArray(match.messages) ? match.messages : [];
+    const updatedMatch = {
+      ...match,
+      messages: [
+        ...existingMessages,
+        {
+          id: Date.now(),
+          sender: "candidate",
+          sender_name: state.currentUser.name || "Ty",
+          text: textMessage,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    };
+    state.matches[matchIdx] = updatedMatch;
+    saveState(state);
+    return updatedMatch;
+  }
+
+  const withdrawRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)\/withdraw$/);
+  if (withdrawRegex && method === "POST") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby wycofać propozycję.");
+    }
+    const matchId = Number(withdrawRegex[1]);
+    const matchIdx = state.matches.findIndex((item) => item.id === matchId);
+    if (matchIdx === -1) {
+      throw createError(404, "Nie znaleziono propozycji wymiany.");
+    }
+    const match = state.matches[matchIdx];
+    if (match.candidate_user_id !== state.currentUser.id) {
+      throw createError(403, "Możesz wycofać tylko własną propozycję.");
+    }
+    if (match.status !== "PENDING" && match.status !== "ACCEPTED") {
+      throw createError(422, "Nie można wycofać propozycji w bieżącym statusie.");
+    }
+
+    const updatedMatch = { ...match, status: "WITHDRAWN" };
+    state.matches[matchIdx] = updatedMatch;
+    saveState(state);
+    return updatedMatch;
+  }
+
+  const completeRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)\/complete$/);
+  if (completeRegex && method === "POST") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby potwierdzić zakończenie wymiany.");
+    }
+    const matchId = Number(completeRegex[1]);
+    const matchIdx = state.matches.findIndex((item) => item.id === matchId);
+    if (matchIdx === -1) {
+      throw createError(404, "Nie znaleziono propozycji wymiany.");
+    }
+    const match = state.matches[matchIdx];
+    if (match.candidate_user_id !== state.currentUser.id) {
+      throw createError(403, "Brak uprawnień do aktualizacji tej propozycji.");
+    }
+    if (match.status !== "ACCEPTED") {
+      throw createError(422, "Można zakończyć tylko zaakceptowaną wymianę.");
+    }
+
+    const updatedMatch = { ...match, status: "COMPLETED" };
+    state.matches[matchIdx] = updatedMatch;
+    saveState(state);
+    return updatedMatch;
   }
 
   throw createError(404, `Nieobsługiwany endpoint mock API: ${method} ${pathname}`);

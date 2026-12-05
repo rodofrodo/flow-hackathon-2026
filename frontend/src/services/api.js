@@ -104,6 +104,33 @@ export const matchesApi = {
       body: payload,
     });
   },
+  updateMatch(matchId, payload) {
+    return apiRequest(`/api/v1/matches/${matchId}`, {
+      method: "PUT",
+      body: payload,
+    });
+  },
+  sendCandidateMessage(matchId, message) {
+    return apiRequest(`/api/v1/matches/${matchId}/message`, {
+      method: "POST",
+      body: { message },
+    });
+  },
+  withdrawMatch(matchId) {
+    return apiRequest(`/api/v1/matches/${matchId}/withdraw`, {
+      method: "POST",
+    });
+  },
+  completeMatch(matchId) {
+    return apiRequest(`/api/v1/matches/${matchId}/complete`, {
+      method: "POST",
+    });
+  },
+  deleteMatch(matchId) {
+    return apiRequest(`/api/v1/matches/${matchId}`, {
+      method: "DELETE",
+    });
+  },
   respondToMatch(matchId, payload) {
     return apiRequest(`/api/v1/matches/${matchId}/respond`, {
       method: "POST",
