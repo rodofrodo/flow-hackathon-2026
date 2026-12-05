@@ -7,7 +7,8 @@ const SKILL_WEIGHT_ALPHA = 0.22;
 const DEFAULT_USER = {
   id: 1,
   email: "marek@barter.local",
-  name: "Marek",
+  name: "Marek Nowak",
+  username: "marek_k",
   location: {
     lat: 50.2945,
     lng: 18.6714,
@@ -234,13 +235,16 @@ export async function handleMockRequest(path, options = {}) {
 
   if (pathname === "/api/v1/auth/login" && method === "POST") {
     const body = parseBody(options);
-    if (!body.email?.trim() || !body.password) {
-      throw createError(422, "Podaj adres e-mail oraz hasło.");
+    const identifier = (body.email || body.username || "").trim();
+    if (!identifier || !body.password) {
+      throw createError(422, "Podaj e-mail lub nazwę użytkownika oraz hasło.");
     }
+    const isEmail = identifier.includes("@");
     const nextUser = {
       ...DEFAULT_USER,
-      email: body.email.trim(),
-      name: body.email.trim().split("@")[0] || "Użytkownik",
+      email: isEmail ? identifier : `${identifier}@barter.local`,
+      username: isEmail ? identifier.split("@")[0] : identifier,
+      name: isEmail ? identifier.split("@")[0] : identifier,
     };
     state.currentUser = nextUser;
     saveState(state);
@@ -252,11 +256,14 @@ export async function handleMockRequest(path, options = {}) {
     if (!body.email?.trim() || !body.password) {
       throw createError(422, "Adres e-mail i hasło są wymagane.");
     }
+    const fullName = body.full_name?.trim() || body.name?.trim();
+    const username = body.username?.trim() || body.email.trim().split("@")[0];
     const nextUser = {
       ...DEFAULT_USER,
       id: Date.now(),
       email: body.email.trim(),
-      name: body.name?.trim() || body.email.trim().split("@")[0] || "Nowy użytkownik",
+      name: fullName || username || "Nowy użytkownik",
+      username,
       location: body.location?.label ? body.location : DEFAULT_USER.location,
       is_verified_farmer: Boolean(body.is_verified_farmer),
       reputation_score: 5.0,

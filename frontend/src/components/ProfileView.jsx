@@ -13,8 +13,9 @@ export default function ProfileView({ user, onAuthSuccess, onLogout, onSkillsSav
           <div>
             <h2>Profil użytkownika</h2>
             <p className="app-subtitle">
-              {user.name} ({user.email}) • 📍 {user.location?.label || "Lokalizacja ustawiona"} • ★{" "}
-              {user.reputation_score ?? 5.0}
+              {user.name}
+              {user.username ? ` (@${user.username})` : ""} • {user.email} • 📍{" "}
+              {user.location?.label || "Lokalizacja ustawiona"} • ★ {user.reputation_score ?? 5.0}
             </p>
           </div>
 

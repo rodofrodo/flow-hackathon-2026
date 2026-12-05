@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { authApi, catalogApi } from "../services/api";
-import { IS_MOCK_MODE } from "../services/apiClient";
+import { isMockActive } from "../services/apiClient";
 
 const LEVEL_LABELS = {
   1: "Podstawowy",
@@ -10,17 +10,42 @@ const LEVEL_LABELS = {
   5: "Ekspert",
 };
 
+async function resolveCityLabel(lat, lng) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=10`,
+      { signal: controller.signal },
+    );
+    clearTimeout(timer);
+    if (!res.ok) return "";
+    const data = await res.json();
+    const addr = data?.address || {};
+    return addr.city || addr.town || addr.village || addr.municipality || "";
+  } catch {
+    return "";
+  }
+}
+
 export default function AuthPanel({ onAuthSuccess }) {
   const [mode, setMode] = useState("login");
-  const [name, setName] = useState("");
+
+  const [loginIdentifier, setLoginIdentifier] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [locationLabel, setLocationLabel] = useState("Gliwice");
-  const [lat, setLat] = useState("50.2945");
-  const [lng, setLng] = useState("18.6714");
-  const [isFarmer, setIsFarmer] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
+  const [locationLabel, setLocationLabel] = useState("");
+  const [coords, setCoords] = useState(null);
+  const [usingGps, setUsingGps] = useState(false);
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoHint, setGeoHint] = useState({ type: "", text: "" });
+
+  const [isFarmer, setIsFarmer] = useState(false);
+  const [showSkillsStep, setShowSkillsStep] = useState(false);
   const [skillCatalog, setSkillCatalog] = useState([]);
   const [initialSkills, setInitialSkills] = useState([]);
   const [selectedSkillId, setSelectedSkillId] = useState("");
@@ -28,7 +53,6 @@ export default function AuthPanel({ onAuthSuccess }) {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [geoStatus, setGeoStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -43,42 +67,79 @@ export default function AuthPanel({ onAuthSuccess }) {
         }
       })
       .catch(() => {
-        // Optional initial skills catalog can fail silently on login screen
+        // Optional initial skills catalog on registration screen
       });
     return () => {
       active = false;
     };
   }, []);
 
-  function fillDemoCredentials() {
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setError("");
+  }
+
+  function handleUseDemoAccount() {
     setMode("login");
-    setEmail("marek@barter.local");
+    setLoginIdentifier("marek@barter.local");
     setPassword("demo1234");
     setError("");
   }
 
-  function handleUseGeolocation() {
+  function handleLocationInputChange(value) {
+    setLocationLabel(value);
+    if (usingGps) {
+      setUsingGps(false);
+      setCoords(null);
+      setGeoHint({ type: "", text: "" });
+    }
+  }
+
+  function handleUseMyLocation() {
     if (!navigator.geolocation) {
-      setGeoStatus("Przeglądarka nie obsługuje geolokalizacji.");
+      setGeoHint({
+        type: "error",
+        text: "Twoja przeglądarka nie obsługuje geolokalizacji — wpisz miejscowość ręcznie.",
+      });
       return;
     }
-    setGeoStatus("Pobieranie pozycji...");
+
+    setGeoLoading(true);
+    setGeoHint({ type: "", text: "Pobieranie bieżącej lokalizacji..." });
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLat(pos.coords.latitude.toFixed(4));
-        setLng(pos.coords.longitude.toFixed(4));
-        setGeoStatus("Pobrano współrzędne GPS.");
+      async (pos) => {
+        const nextCoords = {
+          lat: Number(pos.coords.latitude.toFixed(4)),
+          lng: Number(pos.coords.longitude.toFixed(4)),
+        };
+        const city = await resolveCityLabel(nextCoords.lat, nextCoords.lng);
+        setCoords(nextCoords);
+        setUsingGps(true);
+        setLocationLabel(city || "Moja bieżąca lokalizacja (GPS)");
+        setGeoHint({
+          type: "success",
+          text: city
+            ? `Wykryto lokalizację: ${city} (GPS aktywny).`
+            : "Pobrano Twoją bieżącą lokalizację z przeglądarki.",
+        });
+        setGeoLoading(false);
       },
       () => {
-        setGeoStatus("Nie udało się pobrać lokalizacji (brak zgody lub sygnału).");
+        setUsingGps(false);
+        setGeoLoading(false);
+        setGeoHint({
+          type: "error",
+          text: "Nie udało się pobrać lokalizacji (brak zgody lub sygnału). Wpisz miejscowość ręcznie.",
+        });
       },
+      { enableHighAccuracy: false, timeout: 8000 },
     );
   }
 
   function handleAddInitialSkill() {
     const id = Number(selectedSkillId);
-    if (!id) return;
-    if (initialSkills.some((s) => s.catalog_item_id === id)) return;
+    if (!id || initialSkills.some((s) => s.catalog_item_id === id)) return;
     const item = skillCatalog.find((c) => c.id === id);
     setInitialSkills((prev) => [
       ...prev,
@@ -99,55 +160,79 @@ export default function AuthPanel({ onAuthSuccess }) {
     e.preventDefault();
     setError("");
 
-    if (!email.trim() || !password) {
-      setError("Podaj adres e-mail i hasło.");
+    if (mode === "login") {
+      const identifier = loginIdentifier.trim();
+      if (!identifier || !password) {
+        setError("Podaj e-mail lub nazwę użytkownika oraz hasło.");
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const userData = await authApi.login({
+          email: identifier,
+          username: identifier,
+          password,
+        });
+        onAuthSuccess(userData);
+      } catch (err) {
+        setError(err.message || "Nie udało się zalogować.");
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
-    if (mode === "register") {
-      if (password.length < 6) {
-        setError("Hasło powinno mieć co najmniej 6 znaków.");
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError("Hasła muszą być identyczne.");
-        return;
-      }
-      if (!locationLabel.trim()) {
-        setError("Podaj swoją miejscowość / okolicę (potrzebną do dopasowań lokalnych).");
-        return;
-      }
+    const cleanName = fullName.trim();
+    const cleanUsername = username.trim();
+    const cleanEmail = email.trim();
+    const cleanLocation = locationLabel.trim();
+
+    if (!cleanName) {
+      setError("Podaj imię i nazwisko.");
+      return;
+    }
+    if (cleanUsername.length < 3 || /\s/.test(cleanUsername)) {
+      setError("Nazwa użytkownika musi mieć min. 3 znaki i nie może zawierać spacji.");
+      return;
+    }
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setError("Podaj poprawny adres e-mail.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Hasło powinno mieć co najmniej 6 znaków.");
+      return;
+    }
+    if (!cleanLocation) {
+      setError("Wpisz miejscowość lub kliknij przycisk „Moja lokalizacja”.");
+      return;
     }
 
     setSubmitting(true);
     try {
-      let userData;
-      if (mode === "login") {
-        userData = await authApi.login({
-          email: email.trim(),
-          password,
-        });
-      } else {
-        userData = await authApi.register({
-          name: name.trim() || email.trim().split("@")[0],
-          email: email.trim(),
-          password,
-          location: {
-            lat: Number(lat) || 50.2945,
-            lng: Number(lng) || 18.6714,
-            label: locationLabel.trim(),
-          },
-          is_verified_farmer: isFarmer,
-          skills: initialSkills.map((s) => ({
-            catalog_item_id: s.catalog_item_id,
-            proficiency_level: s.proficiency_level,
-            is_active: true,
-          })),
-        });
-      }
+      const userData = await authApi.register({
+        name: cleanName,
+        full_name: cleanName,
+        username: cleanUsername,
+        email: cleanEmail,
+        password,
+        location: {
+          label: cleanLocation,
+          lat: coords?.lat ?? 50.2945,
+          lng: coords?.lng ?? 18.6714,
+          source: usingGps ? "gps" : "manual",
+        },
+        is_verified_farmer: isFarmer,
+        skills: initialSkills.map((s) => ({
+          catalog_item_id: s.catalog_item_id,
+          proficiency_level: s.proficiency_level,
+          is_active: true,
+        })),
+      });
       onAuthSuccess(userData);
     } catch (err) {
-      setError(err.message || "Nie udało się uwierzytelnić.");
+      setError(err.message || "Nie udało się utworzyć konta.");
     } finally {
       setSubmitting(false);
     }
@@ -158,277 +243,321 @@ export default function AuthPanel({ onAuthSuccess }) {
   );
 
   return (
-    <section className="panel-card">
-      <div className="panel-card-header">
-        <div>
-          <h2>{mode === "login" ? "Zaloguj się do konta" : "Załóż konto"}</h2>
-          <p className="app-subtitle">
-            {mode === "login"
-              ? "Zaloguj się, aby zarządzać umiejętnościami i wysyłać propozycje wymiany."
-              : "Utwórz profil i opcjonalnie dodaj wbudowane umiejętności już na starcie."}
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: "8px" }}>
+    <div className="auth-wrapper">
+      <section className="auth-card">
+        <div className="auth-segmented" role="tablist" aria-label="Tryb uwierzytelniania">
           <button
             type="button"
-            className={`nav-tab ${mode === "login" ? "active" : ""}`}
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
+            role="tab"
+            aria-selected={mode === "login"}
+            className={`auth-segmented-btn ${mode === "login" ? "active" : ""}`}
+            onClick={() => switchMode("login")}
           >
             Logowanie
           </button>
           <button
             type="button"
-            className={`nav-tab ${mode === "register" ? "active" : ""}`}
-            onClick={() => {
-              setMode("register");
-              setError("");
-            }}
+            role="tab"
+            aria-selected={mode === "register"}
+            className={`auth-segmented-btn ${mode === "register" ? "active" : ""}`}
+            onClick={() => switchMode("register")}
           >
             Rejestracja
           </button>
         </div>
-      </div>
 
-      {error && <div className="alert-box alert-error">{error}</div>}
+        <h2 className="auth-heading">
+          {mode === "login" ? "Witaj ponownie" : "Utwórz nowe konto"}
+        </h2>
+        <p className="auth-lead">
+          {mode === "login"
+            ? "Zaloguj się, aby zarządzać umiejętnościami i wysyłać propozycje wymiany."
+            : "Wypełnij podstawowe dane, aby dołączyć do lokalnego rynku wymiany."}
+        </p>
 
-      <form onSubmit={handleSubmit}>
-        {mode === "register" && (
-          <div className="field-group">
-            <label className="field-label" htmlFor="auth-name">
-              Imię lub nazwa profilu
-            </label>
-            <input
-              id="auth-name"
-              type="text"
-              className="field-input"
-              placeholder="np. Marek Kowalski"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-        )}
+        {error && <div className="alert-box alert-error">{error}</div>}
 
-        <div className="grid-2">
-          <div className="field-group">
-            <label className="field-label" htmlFor="auth-email">
-              Adres e-mail *
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              className="field-input"
-              placeholder="marek@barter.local"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="field-group">
-            <label className="field-label" htmlFor="auth-password">
-              Hasło *
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              className="field-input"
-              placeholder="Minimum 6 znaków"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-        </div>
-
-        {mode === "register" && (
-          <>
-            <div className="grid-2">
+        <form onSubmit={handleSubmit}>
+          {mode === "login" ? (
+            <>
               <div className="field-group">
-                <label className="field-label" htmlFor="auth-confirm">
-                  Powtórz hasło *
+                <label className="field-label" htmlFor="auth-identifier">
+                  E-mail lub nazwa użytkownika
                 </label>
                 <input
-                  id="auth-confirm"
-                  type="password"
-                  className="field-input"
-                  placeholder="Powtórz hasło"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  id="auth-identifier"
+                  type="text"
+                  className="auth-input"
+                  placeholder="marek@barter.local lub marek_k"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  autoComplete="username"
                   required
                 />
+              </div>
+
+              <div className="field-group">
+                <label className="field-label" htmlFor="auth-login-password">
+                  Hasło
+                </label>
+                <div className="auth-password-wrap">
+                  <input
+                    id="auth-login-password"
+                    type={showPassword ? "text" : "password"}
+                    className="auth-input"
+                    placeholder="Wpisz hasło"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? "Ukryj" : "Pokaż"}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="field-group">
+                <label className="field-label" htmlFor="auth-fullname">
+                  Imię i nazwisko
+                </label>
+                <input
+                  id="auth-fullname"
+                  type="text"
+                  className="auth-input"
+                  placeholder="np. Marek Kowalski"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="name"
+                  required
+                />
+              </div>
+
+              <div className="grid-2">
+                <div className="field-group">
+                  <label className="field-label" htmlFor="auth-username">
+                    Nazwa użytkownika
+                  </label>
+                  <input
+                    id="auth-username"
+                    type="text"
+                    className="auth-input"
+                    placeholder="np. marek_k"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label" htmlFor="auth-email">
+                    E-mail
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    className="auth-input"
+                    placeholder="marek@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="field-group">
+                <label className="field-label" htmlFor="auth-register-password">
+                  Hasło
+                </label>
+                <div className="auth-password-wrap">
+                  <input
+                    id="auth-register-password"
+                    type={showPassword ? "text" : "password"}
+                    className="auth-input"
+                    placeholder="Minimum 6 znaków"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? "Ukryj" : "Pokaż"}
+                  </button>
+                </div>
               </div>
 
               <div className="field-group">
                 <label className="field-label" htmlFor="auth-location">
-                  Miejscowość / okolica *
+                  Lokalizacja
                 </label>
-                <input
-                  id="auth-location"
-                  type="text"
-                  className="field-input"
-                  placeholder="np. Gliwice"
-                  value={locationLabel}
-                  onChange={(e) => setLocationLabel(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid-2" style={{ alignItems: "end", marginBottom: "14px" }}>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <div className="field-group" style={{ flex: 1, marginBottom: 0 }}>
-                  <label className="field-label" htmlFor="auth-lat">
-                    Szerokość (lat)
-                  </label>
+                <div className="auth-location-row">
                   <input
-                    id="auth-lat"
+                    id="auth-location"
                     type="text"
-                    className="field-input"
-                    value={lat}
-                    onChange={(e) => setLat(e.target.value)}
+                    className="auth-input"
+                    placeholder="np. Gliwice"
+                    value={locationLabel}
+                    onChange={(e) => handleLocationInputChange(e.target.value)}
+                    required
                   />
-                </div>
-                <div className="field-group" style={{ flex: 1, marginBottom: 0 }}>
-                  <label className="field-label" htmlFor="auth-lng">
-                    Długość (lng)
-                  </label>
-                  <input
-                    id="auth-lng"
-                    type="text"
-                    className="field-input"
-                    value={lng}
-                    onChange={(e) => setLng(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={handleUseGeolocation}
-                >
-                  📍 Użyj mojej lokalizacji
-                </button>
-                {geoStatus && (
-                  <div style={{ fontSize: "12px", color: "#475569", marginTop: "4px" }}>
-                    {geoStatus}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "14px",
-                fontWeight: 600,
-                color: "#166534",
-                marginBottom: "16px",
-                cursor: "pointer",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={isFarmer}
-                onChange={(e) => setIsFarmer(e.target.checked)}
-                style={{ width: "16px", height: "16px" }}
-              />
-              🌾 Jestem lokalnym rolnikiem / wytwórcą
-            </label>
-
-            {/* Opcjonalny krok dodania wbudowanych umiejętności przy rejestracji */}
-            <div className="selector-box offering" style={{ marginBottom: "16px" }}>
-              <div
-                style={{
-                  fontSize: "13px",
-                  fontWeight: 700,
-                  color: "#166534",
-                  marginBottom: "8px",
-                }}
-              >
-                OPCJONALNIE: DODAJ WBUDOWANE UMIEJĘTNOŚCI NA START
-              </div>
-
-              {availableInitialSkills.length > 0 && (
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                  <select
-                    className="field-select"
-                    style={{ flex: "1 1 220px" }}
-                    value={selectedSkillId}
-                    onChange={(e) => setSelectedSkillId(e.target.value)}
+                  <button
+                    type="button"
+                    className={`auth-location-btn ${usingGps ? "active" : ""}`}
+                    disabled={geoLoading}
+                    onClick={handleUseMyLocation}
                   >
-                    {availableInitialSkills.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    className="field-select"
-                    style={{ width: "165px" }}
-                    value={selectedLevel}
-                    onChange={(e) => setSelectedLevel(Number(e.target.value))}
-                  >
-                    {[1, 2, 3, 4, 5].map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        Poziom {lvl} — {LEVEL_LABELS[lvl]}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button type="button" className="btn btn-success btn-sm" onClick={handleAddInitialSkill}>
-                    + Dodaj
+                    {geoLoading
+                      ? "Pobieranie..."
+                      : usingGps
+                        ? "✓ Moja lokalizacja"
+                        : "📍 Moja lokalizacja"}
                   </button>
                 </div>
-              )}
+                {geoHint.text && (
+                  <div className={`auth-geo-hint ${geoHint.type}`}>{geoHint.text}</div>
+                )}
+              </div>
 
-              {initialSkills.length > 0 && (
-                <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                  {initialSkills.map((skill) => (
-                    <div key={skill.catalog_item_id} className="selector-item-row">
-                      <span>
-                        <strong>{skill.name}</strong> — poziom {skill.proficiency_level}/5 (
-                        {LEVEL_LABELS[skill.proficiency_level]})
-                      </span>
+              <label className={`auth-farmer-card ${isFarmer ? "checked" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={isFarmer}
+                  onChange={(e) => setIsFarmer(e.target.checked)}
+                  style={{ width: "16px", height: "16px", margin: 0 }}
+                />
+                <span>🌾 Jestem lokalnym rolnikiem / wytwórcą</span>
+              </label>
+
+              <button
+                type="button"
+                className="auth-skills-toggle"
+                onClick={() => setShowSkillsStep((prev) => !prev)}
+              >
+                <span>
+                  ⚡ Dodaj startowe umiejętności (opcjonalnie
+                  {initialSkills.length > 0 ? `: ${initialSkills.length}` : ""})
+                </span>
+                <span>{showSkillsStep ? "▲" : "▼"}</span>
+              </button>
+
+              {showSkillsStep && (
+                <div className="selector-box offering" style={{ marginBottom: "16px" }}>
+                  {availableInitialSkills.length > 0 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                      }}
+                    >
+                      <select
+                        className="field-select"
+                        style={{ flex: "1 1 200px" }}
+                        value={selectedSkillId}
+                        onChange={(e) => setSelectedSkillId(e.target.value)}
+                      >
+                        {availableInitialSkills.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        className="field-select"
+                        style={{ width: "160px" }}
+                        value={selectedLevel}
+                        onChange={(e) => setSelectedLevel(Number(e.target.value))}
+                      >
+                        {[1, 2, 3, 4, 5].map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            Poziom {lvl} — {LEVEL_LABELS[lvl]}
+                          </option>
+                        ))}
+                      </select>
+
                       <button
                         type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => handleRemoveInitialSkill(skill.catalog_item_id)}
+                        className="btn btn-success btn-sm"
+                        onClick={handleAddInitialSkill}
                       >
-                        Usuń
+                        + Dodaj
                       </button>
                     </div>
-                  ))}
+                  )}
+
+                  {initialSkills.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: "10px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "6px",
+                      }}
+                    >
+                      {initialSkills.map((skill) => (
+                        <div key={skill.catalog_item_id} className="selector-item-row">
+                          <span>
+                            <strong>{skill.name}</strong> — poziom {skill.proficiency_level}/5 (
+                            {LEVEL_LABELS[skill.proficiency_level]})
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleRemoveInitialSkill(skill.catalog_item_id)}
+                          >
+                            Usuń
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
-          </>
-        )}
+            </>
+          )}
 
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
+          <button type="submit" className="auth-submit-btn" disabled={submitting}>
             {submitting
               ? "Przetwarzanie..."
               : mode === "login"
                 ? "Zaloguj się"
-                : "Utwórz konto"}
+                : "Załóż konto"}
           </button>
+        </form>
 
-          {IS_MOCK_MODE && mode === "login" && (
-            <button type="button" className="btn" onClick={fillDemoCredentials}>
-              Wypełnij dane demo
+        <div className="auth-footer">
+          <div>
+            {mode === "login" ? "Nie masz jeszcze konta? " : "Masz już konto? "}
+            <button
+              type="button"
+              className="auth-link-btn"
+              onClick={() => switchMode(mode === "login" ? "register" : "login")}
+            >
+              {mode === "login" ? "Zarejestruj się" : "Zaloguj się"}
+            </button>
+          </div>
+
+          {isMockActive() && mode === "login" && (
+            <button type="button" className="btn btn-sm" onClick={handleUseDemoAccount}>
+              Użyj konta demo (marek@barter.local)
             </button>
           )}
         </div>
-      </form>
-    </section>
+      </section>
+    </div>
   );
 }
