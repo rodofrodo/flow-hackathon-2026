@@ -9,6 +9,8 @@ const DEFAULT_USER = {
   email: "marek@barter.local",
   name: "Marek Nowak",
   username: "marek_k",
+  bio: "",
+  avatar_url: "",
   location: {
     lat: 50.2945,
     lng: 18.6714,
@@ -264,18 +266,20 @@ export async function handleMockRequest(path, options = {}) {
       email: body.email.trim(),
       name: fullName || username || "Nowy użytkownik",
       username,
+      bio: "",
+      avatar_url: "",
       location: body.location?.label ? body.location : DEFAULT_USER.location,
-      is_verified_farmer: Boolean(body.is_verified_farmer),
+      is_verified_farmer: false,
       reputation_score: 5.0,
     };
     state.currentUser = nextUser;
-    if (Array.isArray(body.skills)) {
-      state.userSkills = body.skills.map((skill) => ({
-        catalog_item_id: Number(skill.catalog_item_id),
-        proficiency_level: Math.min(5, Math.max(1, Number(skill.proficiency_level) || 3)),
-        is_active: skill.is_active !== false,
-      }));
-    }
+    state.userSkills = Array.isArray(body.skills)
+      ? body.skills.map((skill) => ({
+          catalog_item_id: Number(skill.catalog_item_id),
+          proficiency_level: Math.min(5, Math.max(1, Number(skill.proficiency_level) || 3)),
+          is_active: skill.is_active !== false,
+        }))
+      : [];
     saveState(state);
     return nextUser;
   }
@@ -291,6 +295,28 @@ export async function handleMockRequest(path, options = {}) {
       throw createError(401, "Użytkownik nie jest zalogowany.");
     }
     return state.currentUser;
+  }
+
+  if (pathname === "/api/v1/users/me" && method === "PUT") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zaktualizować profil.");
+    }
+    const body = parseBody(options);
+    const updatedUser = {
+      ...state.currentUser,
+      name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : state.currentUser.name,
+      username:
+        typeof body.username === "string" && body.username.trim()
+          ? body.username.trim()
+          : state.currentUser.username,
+      bio: typeof body.bio === "string" ? body.bio.trim().slice(0, 280) : state.currentUser.bio || "",
+      avatar_url:
+        typeof body.avatar_url === "string" ? body.avatar_url : state.currentUser.avatar_url || "",
+      location: body.location?.label ? body.location : state.currentUser.location,
+    };
+    state.currentUser = updatedUser;
+    saveState(state);
+    return updatedUser;
   }
 
   if (pathname === "/api/v1/catalog-items" && method === "GET") {

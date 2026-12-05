@@ -3,6 +3,7 @@ import "./styles/app.css";
 import CreateListingForm from "./components/CreateListingForm";
 import ListingCard from "./components/ListingCard";
 import MatchesList from "./components/MatchesList";
+import OnboardingWizard from "./components/OnboardingWizard";
 import ProfileView from "./components/ProfileView";
 import ProposeExchangeModal from "./components/ProposeExchangeModal";
 import TopNav from "./components/TopNav";
@@ -30,6 +31,7 @@ export default function App() {
   const [onlyFarmers, setOnlyFarmers] = useState(false);
   const [proposalTarget, setProposalTarget] = useState(null);
   const [feedNotice, setFeedNotice] = useState("");
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const loadWorkspaceData = useCallback(async () => {
     try {
@@ -96,12 +98,20 @@ export default function App() {
     await authApi.logout().catch(() => null);
     setUser(null);
     setMatches([]);
+    setShowOnboarding(false);
     await loadWorkspaceData();
   }
 
-  async function handleAuthSuccess(loggedUser) {
+  async function handleAuthSuccess(loggedUser, meta = {}) {
     setUser(loggedUser);
+    if (meta.isNewUser) {
+      setShowOnboarding(true);
+    }
     await loadWorkspaceData();
+  }
+
+  function handleProfileUpdated(updatedUser) {
+    setUser(updatedUser);
   }
 
   async function handleResetDemo() {
@@ -137,7 +147,10 @@ export default function App() {
 
         <TopNav
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tabId) => {
+            setShowOnboarding(false);
+            setActiveTab(tabId);
+          }}
           user={user}
           matchesCount={matches.length}
           onLogout={handleLogout}
@@ -145,109 +158,130 @@ export default function App() {
           onResetDemo={handleResetDemo}
         />
 
-        {activeTab === "feed" && (
-          <>
-            <section className="top-nav">
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                {PILLARS.map((pillar) => {
-                  const isActive = selectedPillar === pillar.id;
-                  return (
-                    <button
-                      key={pillar.id}
-                      type="button"
-                      onClick={() => setSelectedPillar(pillar.id)}
-                      className={`nav-tab ${isActive ? "active" : ""}`}
-                    >
-                      {pillar.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "14px",
-                  fontWeight: 600,
-                  color: "#166534",
-                  cursor: "pointer",
-                  userSelect: "none",
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={onlyFarmers}
-                  onChange={(e) => setOnlyFarmers(e.target.checked)}
-                  style={{ width: "16px", height: "16px", cursor: "pointer" }}
-                />
-                🌾 Tylko lokalni rolnicy
-              </label>
-            </section>
-
-            {feedNotice && <div className="alert-box alert-success">{feedNotice}</div>}
-            {feedError && <div className="alert-box alert-error">{feedError}</div>}
-
-            <main style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              {loadingFeed ? (
-                <div className="panel-card">Ładowanie ogłoszeń...</div>
-              ) : filteredListings.length === 0 ? (
-                <div
-                  className="panel-card"
-                  style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}
-                >
-                  Brak ogłoszeń spełniających wybrane filtry.
-                </div>
-              ) : (
-                filteredListings.map((listing) => {
-                  const existingProposal = matches.find((m) => m.listing_id === listing.id);
-                  const isOwnListing = Boolean(user && listing.author?.id === user.id);
-                  return (
-                    <ListingCard
-                      key={listing.id}
-                      listing={listing}
-                      isOwnListing={isOwnListing}
-                      existingProposal={existingProposal}
-                      onPropose={(target) => {
-                        setFeedNotice("");
-                        setProposalTarget(target);
-                      }}
-                    />
-                  );
-                })
-              )}
-            </main>
-          </>
-        )}
-
-        {activeTab === "profile" && (
-          <ProfileView
+        {showOnboarding && user ? (
+          <OnboardingWizard
             user={user}
-            onAuthSuccess={handleAuthSuccess}
-            onLogout={handleLogout}
-            onSkillsSaved={loadWorkspaceData}
-          />
-        )}
-
-        {activeTab === "create" && (
-          <CreateListingForm
-            user={user}
-            onRequireAuth={() => setActiveTab("profile")}
-            onListingCreated={async () => {
+            onSkip={() => {
+              setShowOnboarding(false);
+              setActiveTab("feed");
+            }}
+            onComplete={async (updatedUser) => {
+              setUser(updatedUser);
+              setShowOnboarding(false);
+              setFeedNotice("Profil i umiejętności zapisane! Dopasowania w feedzie zostały przeliczone.");
               await loadWorkspaceData();
               setActiveTab("feed");
             }}
           />
-        )}
+        ) : (
+          <>
+            {activeTab === "feed" && (
+              <>
+                <section className="top-nav">
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {PILLARS.map((pillar) => {
+                      const isActive = selectedPillar === pillar.id;
+                      return (
+                        <button
+                          key={pillar.id}
+                          type="button"
+                          onClick={() => setSelectedPillar(pillar.id)}
+                          className={`nav-tab ${isActive ? "active" : ""}`}
+                        >
+                          {pillar.label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-        {activeTab === "matches" && (
-          <MatchesList
-            user={user}
-            matches={matches}
-            onGoToFeed={() => setActiveTab("feed")}
-            onRequireAuth={() => setActiveTab("profile")}
-          />
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      fontSize: "14px",
+                      fontWeight: 600,
+                      color: "#166534",
+                      cursor: "pointer",
+                      userSelect: "none",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={onlyFarmers}
+                      onChange={(e) => setOnlyFarmers(e.target.checked)}
+                      style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                    />
+                    🌾 Tylko lokalni rolnicy
+                  </label>
+                </section>
+
+                {feedNotice && <div className="alert-box alert-success">{feedNotice}</div>}
+                {feedError && <div className="alert-box alert-error">{feedError}</div>}
+
+                <main style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {loadingFeed ? (
+                    <div className="panel-card">Ładowanie ogłoszeń...</div>
+                  ) : filteredListings.length === 0 ? (
+                    <div
+                      className="panel-card"
+                      style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}
+                    >
+                      Brak ogłoszeń spełniających wybrane filtry.
+                    </div>
+                  ) : (
+                    filteredListings.map((listing) => {
+                      const existingProposal = matches.find((m) => m.listing_id === listing.id);
+                      const isOwnListing = Boolean(user && listing.author?.id === user.id);
+                      return (
+                        <ListingCard
+                          key={listing.id}
+                          listing={listing}
+                          isOwnListing={isOwnListing}
+                          existingProposal={existingProposal}
+                          onPropose={(target) => {
+                            setFeedNotice("");
+                            setProposalTarget(target);
+                          }}
+                        />
+                      );
+                    })
+                  )}
+                </main>
+              </>
+            )}
+
+            {activeTab === "profile" && (
+              <ProfileView
+                user={user}
+                onAuthSuccess={handleAuthSuccess}
+                onLogout={handleLogout}
+                onSkillsSaved={loadWorkspaceData}
+                onProfileUpdated={handleProfileUpdated}
+                onStartTutorial={() => setShowOnboarding(true)}
+              />
+            )}
+
+            {activeTab === "create" && (
+              <CreateListingForm
+                user={user}
+                onRequireAuth={() => setActiveTab("profile")}
+                onListingCreated={async () => {
+                  await loadWorkspaceData();
+                  setActiveTab("feed");
+                }}
+              />
+            )}
+
+            {activeTab === "matches" && (
+              <MatchesList
+                user={user}
+                matches={matches}
+                onGoToFeed={() => setActiveTab("feed")}
+                onRequireAuth={() => setActiveTab("profile")}
+              />
+            )}
+          </>
         )}
 
         {proposalTarget && (

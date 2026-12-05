@@ -1,14 +1,6 @@
-import { useEffect, useState } from "react";
-import { authApi, catalogApi } from "../services/api";
+import { useState } from "react";
+import { authApi } from "../services/api";
 import { isMockActive } from "../services/apiClient";
-
-const LEVEL_LABELS = {
-  1: "Podstawowy",
-  2: "Początkujący",
-  3: "Średni",
-  4: "Zaawansowany",
-  5: "Ekspert",
-};
 
 async function resolveCityLabel(lat, lng) {
   try {
@@ -44,35 +36,8 @@ export default function AuthPanel({ onAuthSuccess }) {
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoHint, setGeoHint] = useState({ type: "", text: "" });
 
-  const [isFarmer, setIsFarmer] = useState(false);
-  const [showSkillsStep, setShowSkillsStep] = useState(false);
-  const [skillCatalog, setSkillCatalog] = useState([]);
-  const [initialSkills, setInitialSkills] = useState([]);
-  const [selectedSkillId, setSelectedSkillId] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState(3);
-
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    catalogApi
-      .listItems({ type: "SKILL" })
-      .then((items) => {
-        if (!active) return;
-        const list = Array.isArray(items) ? items : [];
-        setSkillCatalog(list);
-        if (list.length > 0) {
-          setSelectedSkillId(String(list[0].id));
-        }
-      })
-      .catch(() => {
-        // Optional initial skills catalog on registration screen
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   function switchMode(nextMode) {
     setMode(nextMode);
@@ -137,25 +102,6 @@ export default function AuthPanel({ onAuthSuccess }) {
     );
   }
 
-  function handleAddInitialSkill() {
-    const id = Number(selectedSkillId);
-    if (!id || initialSkills.some((s) => s.catalog_item_id === id)) return;
-    const item = skillCatalog.find((c) => c.id === id);
-    setInitialSkills((prev) => [
-      ...prev,
-      {
-        catalog_item_id: id,
-        name: item?.name || `Umiejętność #${id}`,
-        proficiency_level: selectedLevel,
-        is_active: true,
-      },
-    ]);
-  }
-
-  function handleRemoveInitialSkill(id) {
-    setInitialSkills((prev) => prev.filter((s) => s.catalog_item_id !== id));
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -174,7 +120,7 @@ export default function AuthPanel({ onAuthSuccess }) {
           username: identifier,
           password,
         });
-        onAuthSuccess(userData);
+        onAuthSuccess(userData, { isNewUser: false });
       } catch (err) {
         setError(err.message || "Nie udało się zalogować.");
       } finally {
@@ -223,24 +169,14 @@ export default function AuthPanel({ onAuthSuccess }) {
           lng: coords?.lng ?? 18.6714,
           source: usingGps ? "gps" : "manual",
         },
-        is_verified_farmer: isFarmer,
-        skills: initialSkills.map((s) => ({
-          catalog_item_id: s.catalog_item_id,
-          proficiency_level: s.proficiency_level,
-          is_active: true,
-        })),
       });
-      onAuthSuccess(userData);
+      onAuthSuccess(userData, { isNewUser: true });
     } catch (err) {
       setError(err.message || "Nie udało się utworzyć konta.");
     } finally {
       setSubmitting(false);
     }
   }
-
-  const availableInitialSkills = skillCatalog.filter(
-    (item) => !initialSkills.some((added) => added.catalog_item_id === item.id),
-  );
 
   return (
     <div className="auth-wrapper">
@@ -272,7 +208,7 @@ export default function AuthPanel({ onAuthSuccess }) {
         <p className="auth-lead">
           {mode === "login"
             ? "Zaloguj się, aby zarządzać umiejętnościami i wysyłać propozycje wymiany."
-            : "Wypełnij podstawowe dane, aby dołączyć do lokalnego rynku wymiany."}
+            : "Wypełnij podstawowe dane — po rejestracji przeprowadzimy Cię przez konfigurację profilu i umiejętności."}
         </p>
 
         {error && <div className="alert-box alert-error">{error}</div>}
@@ -429,104 +365,6 @@ export default function AuthPanel({ onAuthSuccess }) {
                   <div className={`auth-geo-hint ${geoHint.type}`}>{geoHint.text}</div>
                 )}
               </div>
-
-              <label className={`auth-farmer-card ${isFarmer ? "checked" : ""}`}>
-                <input
-                  type="checkbox"
-                  checked={isFarmer}
-                  onChange={(e) => setIsFarmer(e.target.checked)}
-                  style={{ width: "16px", height: "16px", margin: 0 }}
-                />
-                <span>🌾 Jestem lokalnym rolnikiem / wytwórcą</span>
-              </label>
-
-              <button
-                type="button"
-                className="auth-skills-toggle"
-                onClick={() => setShowSkillsStep((prev) => !prev)}
-              >
-                <span>
-                  ⚡ Dodaj startowe umiejętności (opcjonalnie
-                  {initialSkills.length > 0 ? `: ${initialSkills.length}` : ""})
-                </span>
-                <span>{showSkillsStep ? "▲" : "▼"}</span>
-              </button>
-
-              {showSkillsStep && (
-                <div className="selector-box offering" style={{ marginBottom: "16px" }}>
-                  {availableInitialSkills.length > 0 && (
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "8px",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                      }}
-                    >
-                      <select
-                        className="field-select"
-                        style={{ flex: "1 1 200px" }}
-                        value={selectedSkillId}
-                        onChange={(e) => setSelectedSkillId(e.target.value)}
-                      >
-                        {availableInitialSkills.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        className="field-select"
-                        style={{ width: "160px" }}
-                        value={selectedLevel}
-                        onChange={(e) => setSelectedLevel(Number(e.target.value))}
-                      >
-                        {[1, 2, 3, 4, 5].map((lvl) => (
-                          <option key={lvl} value={lvl}>
-                            Poziom {lvl} — {LEVEL_LABELS[lvl]}
-                          </option>
-                        ))}
-                      </select>
-
-                      <button
-                        type="button"
-                        className="btn btn-success btn-sm"
-                        onClick={handleAddInitialSkill}
-                      >
-                        + Dodaj
-                      </button>
-                    </div>
-                  )}
-
-                  {initialSkills.length > 0 && (
-                    <div
-                      style={{
-                        marginTop: "10px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "6px",
-                      }}
-                    >
-                      {initialSkills.map((skill) => (
-                        <div key={skill.catalog_item_id} className="selector-item-row">
-                          <span>
-                            <strong>{skill.name}</strong> — poziom {skill.proficiency_level}/5 (
-                            {LEVEL_LABELS[skill.proficiency_level]})
-                          </span>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleRemoveInitialSkill(skill.catalog_item_id)}
-                          >
-                            Usuń
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           )}
 

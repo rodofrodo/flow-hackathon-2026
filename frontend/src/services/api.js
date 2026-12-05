@@ -28,6 +28,12 @@ export const authApi = {
   getMe() {
     return apiRequest("/api/v1/users/me");
   },
+  updateProfile(payload) {
+    return apiRequest("/api/v1/users/me", {
+      method: "PUT",
+      body: payload,
+    });
+  },
 };
 
 export const skillsApi = {
