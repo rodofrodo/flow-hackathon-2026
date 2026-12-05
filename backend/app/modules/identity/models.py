@@ -1,0 +1,100 @@
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Double,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.config import settings
+from app.core.database import Base, UTCDateTime
+from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role IN ('USER', 'ADMIN')", name="ck_users_role"),
+        CheckConstraint("account_type IN ('BUSINESS', 'PRIVATE')", name="ck_users_account_type"),
+        CheckConstraint(
+            "verification_status IN ('UNVERIFIED', 'CONTACT_VERIFIED', 'BUSINESS_VERIFIED')",
+            name="ck_users_verification_status",
+        ),
+        CheckConstraint(
+            "trust_tier IN ('NEW', 'STANDARD', 'TRUSTED', 'VERIFIED_PARTNER', 'RESTRICTED')",
+            name="ck_users_trust_tier",
+        ),
+        CheckConstraint("trust_score BETWEEN 0 AND 100", name="ck_users_trust_score"),
+        CheckConstraint("service_radius_km BETWEEN 1 AND 500", name="ck_users_service_radius_km"),
+        Index(
+            "uq_users_nip",
+            "nip",
+            unique=True,
+            postgresql_where=text("nip IS NOT NULL"),
+            sqlite_where=text("nip IS NOT NULL"),
+        ),
+        Index("idx_users_account_verif", "account_type", "verification_status"),
+        Index("idx_users_trust", "trust_tier", "trust_score"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default=UserRole.USER.value)
+    account_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=AccountType.PRIVATE.value
+    )
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    company_name: Mapped[str | None] = mapped_column(String(180), nullable=True, default=None)
+    nip: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True, default=None)
+    bio: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    city: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    postal_code: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
+    location_lat: Mapped[float | None] = mapped_column(
+        Double, nullable=True, default=settings.default_lat
+    )
+    location_lng: Mapped[float | None] = mapped_column(
+        Double, nullable=True, default=settings.default_lng
+    )
+    service_radius_km: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=50)
+    supports_shipping: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default=VerificationStatus.UNVERIFIED.value
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, default=None)
+    trust_score: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=36)
+    trust_tier: Mapped[str] = mapped_column(
+        String(24), nullable=False, default=TrustTier.NEW.value
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+    last_active_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class RefreshToken(Base):
+    __tablename__ = "refresh_tokens"
+    __table_args__ = (
+        Index("idx_refresh_tokens_user", "user_id"),
+        Index("idx_refresh_tokens_family", "family_id"),
+        Index("idx_refresh_tokens_expires", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    family_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, default=None)
+    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True, default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

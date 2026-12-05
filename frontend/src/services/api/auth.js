@@ -21,11 +21,28 @@ export const authApi = {
     }
     return data;
   },
+  async refresh() {
+    const data = await apiRequest(
+      "/api/v1/auth/refresh",
+      {
+        method: "POST",
+      },
+      false,
+    );
+    if (data?.access_token) {
+      setAuthToken(data.access_token);
+    }
+    return data;
+  },
   async logout() {
     try {
-      return await apiRequest("/api/v1/auth/logout", {
-        method: "POST",
-      });
+      return await apiRequest(
+        "/api/v1/auth/logout",
+        {
+          method: "POST",
+        },
+        false,
+      );
     } finally {
       clearAuthToken();
     }

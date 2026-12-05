@@ -1,16 +1,25 @@
 services:
   db:
-    image: postgres:16-alpine
-    container_name: hackathon_db
-    restart: always
+    image: pgvector/pgvector:pg16
+    container_name: autocore_db
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: secretpassword
-      POSTGRES_DB: hackathon_db
+      POSTGRES_USER: ${POSTGRES_USER:-autocore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autocore_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-autocore_db}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-autocore} -d ${POSTGRES_DB:-autocore_db}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:

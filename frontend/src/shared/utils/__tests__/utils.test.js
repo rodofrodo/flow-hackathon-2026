@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { validateStrictWindow } from "../date.js";
-import {
-  buildListingItemsPayload,
-  calculateSkillPoints,
-  estimateSkillsBonus,
-  getInitials,
-  mapListingItemsToSelector,
-} from "../formatters.js";
+import { formatGroszeToPln, getInitials } from "../formatters.js";
 
 describe("formatters", () => {
   it("computes initials for full names, single names, usernames, and empty fallback", () => {
@@ -17,34 +11,10 @@ describe("formatters", () => {
     assert.equal(getInitials("", ""), "U");
   });
 
-  it("calculates skill points and estimates bonus ignoring muted skills", () => {
-    assert.equal(calculateSkillPoints(100, 3), 66);
-    const catalog = [
-      { id: 201, base_market_points: 60 },
-      { id: 203, base_market_points: 50 },
-    ];
-    const skills = [
-      { catalog_item_id: 201, proficiency_level: 4, is_active: true },
-      { catalog_item_id: 203, proficiency_level: 5, is_active: false },
-    ];
-    assert.equal(estimateSkillsBonus(skills, catalog), 53);
-  });
-
-  it("maps listing items using quantity_value or string fallback and builds payload", () => {
-    const mapped = mapListingItemsToSelector([
-      { id: 101, name: "Maliny", quantity_value: 8, unit: "kg", type: "PRODUCE", weight: 1.0 },
-      { id: 201, name: "Elektryka", quantity: "2 godz.", type: "SKILL", weight: 1.5 },
-    ]);
-    assert.deepEqual(mapped, [
-      { catalog_item_id: 101, name: "Maliny", type: "PRODUCE", unit: "kg", quantity: 8, weight: 1.0 },
-      { catalog_item_id: 201, name: "Elektryka", type: "SKILL", unit: "godz.", quantity: 2, weight: 1.5 },
-    ]);
-
-    const payload = buildListingItemsPayload([mapped[0]], [mapped[1]]);
-    assert.deepEqual(payload, [
-      { catalog_item_id: 101, direction: "OFFERING", quantity: 8, unit: "kg", weight: 1.0 },
-      { catalog_item_id: 201, direction: "WANTING", quantity: 2, unit: "godz.", weight: 1.5 },
-    ]);
+  it("formats grosze amounts into Polish PLN strings", () => {
+    assert.equal(formatGroszeToPln(25000), "250,00 zł");
+    assert.equal(formatGroszeToPln(0), "0,00 zł");
+    assert.equal(formatGroszeToPln(12345), "123,45 zł");
   });
 });
 

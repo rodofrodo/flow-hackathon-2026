@@ -1,65 +1,110 @@
-const AUTH_TOKEN_KEY = "barter_auth_token";
+import { ERROR_MESSAGES } from "../config/constants.js";
+
+let inMemoryAccessToken = "";
+let activeRefreshPromise = null;
 
 export function getAuthToken() {
-  try {
-    return window.localStorage.getItem(AUTH_TOKEN_KEY) || "";
-  } catch {
-    return "";
-  }
+  return inMemoryAccessToken;
 }
 
 export function setAuthToken(token) {
-  try {
-    if (token) {
-      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
-    } else {
-      window.localStorage.removeItem(AUTH_TOKEN_KEY);
-    }
-  } catch {
-    // Ignore storage access errors
-  }
+  inMemoryAccessToken = token || "";
 }
 
 export function clearAuthToken() {
-  setAuthToken("");
+  inMemoryAccessToken = "";
 }
 
 export class ApiError extends Error {
-  constructor(message, status = 500, details = null) {
+  constructor(message, status = 500, errorCode = "ERR_HTTP_ERROR", details = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.errorCode = errorCode;
     this.details = details;
   }
 }
 
 function formatErrorMessage(status, data) {
-  if (status === 422 && Array.isArray(data?.detail)) {
-    return data.detail
-      .map((entry) => {
-        const field = Array.isArray(entry.loc) ? entry.loc[entry.loc.length - 1] : "";
-        return field ? `${field}: ${entry.msg}` : entry.msg;
-      })
-      .join("; ");
+  const code = typeof data?.error_code === "string" ? data.error_code : "";
+  if (code && ERROR_MESSAGES[code]) {
+    if (data?.fields && typeof data.fields === "object") {
+      const firstFieldMsg = Object.values(data.fields)[0];
+      if (typeof firstFieldMsg === "string" && firstFieldMsg.trim()) {
+        return `${ERROR_MESSAGES[code]} (${firstFieldMsg})`;
+      }
+    }
+    return ERROR_MESSAGES[code];
   }
-  if (typeof data?.detail === "string") return data.detail;
-  if (typeof data?.message === "string") return data.message;
-  if (status === 401) return "Wymagane logowanie lub sesja wygasła.";
-  if (status === 403) return "Brak uprawnień do wykonania tej operacji.";
-  if (status === 404) return "Nie znaleziono żądanego zasobu.";
+  if (typeof data?.detail === "string" && data.detail.trim()) return data.detail;
+  if (typeof data?.message === "string" && data.message.trim()) return data.message;
+  if (status === 401) return ERROR_MESSAGES.ERR_AUTH_REQUIRED;
+  if (status === 403) return ERROR_MESSAGES.ERR_FORBIDDEN;
+  if (status === 404) return ERROR_MESSAGES.ERR_NOT_FOUND;
   if (status >= 500) return "Błąd serwera. Spróbuj ponownie za chwilę.";
   return `Błąd żądania (${status}).`;
 }
 
-export async function apiRequest(path, options = {}) {
+async function parseResponseBody(response) {
+  if (response.status === 204) return null;
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    return response.json().catch(() => null);
+  }
+  const text = await response.text().catch(() => "");
+  return text ? { detail: text } : null;
+}
+
+async function refreshAccessTokenSingleFlight() {
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
+  }
+
+  activeRefreshPromise = (async () => {
+    try {
+      const response = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      });
+      if (!response.ok) {
+        clearAuthToken();
+        return null;
+      }
+      const data = await parseResponseBody(response);
+      if (data?.access_token) {
+        setAuthToken(data.access_token);
+        return data.access_token;
+      }
+      clearAuthToken();
+      return null;
+    } catch {
+      clearAuthToken();
+      return null;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
+}
+
+function isAuthEndpoint(path) {
+  return (
+    path.includes("/auth/login") ||
+    path.includes("/auth/register") ||
+    path.includes("/auth/refresh")
+  );
+}
+
+export async function apiRequest(path, options = {}, allowRefreshRetry = true) {
   const headers = {
     Accept: "application/json",
     ...options.headers,
   };
 
-  const token = getAuthToken();
-  if (token && !headers.Authorization) {
-    headers.Authorization = `Bearer ${token}`;
+  if (inMemoryAccessToken && !headers.Authorization) {
+    headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
 
   const hasBody = options.body !== undefined && options.body !== null;
@@ -79,27 +124,24 @@ export async function apiRequest(path, options = {}) {
       credentials: "include",
     });
   } catch {
-    throw new ApiError("Brak połączenia z serwerem API.", 503);
+    throw new ApiError("Brak połączenia z serwerem API.", 503, "ERR_NETWORK");
   }
 
-  if (response.status === 204) {
-    return null;
+  if (response.status === 401 && allowRefreshRetry && !isAuthEndpoint(path)) {
+    const renewedToken = await refreshAccessTokenSingleFlight();
+    if (renewedToken) {
+      return apiRequest(path, options, false);
+    }
   }
 
-  const contentType = response.headers.get("content-type") || "";
-  let data = null;
-  if (contentType.includes("application/json")) {
-    data = await response.json().catch(() => null);
-  } else {
-    const text = await response.text().catch(() => "");
-    data = text ? { message: text } : null;
-  }
+  const data = await parseResponseBody(response);
 
   if (!response.ok) {
     if (response.status === 401 && !path.includes("/auth/login")) {
       clearAuthToken();
     }
-    throw new ApiError(formatErrorMessage(response.status, data), response.status, data);
+    const errCode = typeof data?.error_code === "string" ? data.error_code : "ERR_HTTP_ERROR";
+    throw new ApiError(formatErrorMessage(response.status, data), response.status, errCode, data);
   }
 
   return data;
