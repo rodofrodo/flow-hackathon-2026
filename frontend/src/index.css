@@ -8,9 +8,16 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #f8fafc;
+  background-color: #eaf2ff;
+  background-image:
+    radial-gradient(at 8% 10%, rgba(56, 189, 248, 0.32) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(129, 140, 248, 0.28) 0px, transparent 46%),
+    radial-gradient(at 78% 82%, rgba(52, 211, 153, 0.24) 0px, transparent 50%),
+    radial-gradient(at 15% 85%, rgba(244, 114, 182, 0.16) 0px, transparent 48%),
+    linear-gradient(160deg, #eef4ff 0%, #f5f9ff 52%, #ecfdf5 100%);
+  background-attachment: fixed;
   color: #0f172a;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
