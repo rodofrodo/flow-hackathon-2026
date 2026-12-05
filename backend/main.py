@@ -37,4 +37,4 @@ def test_all():
 
 @app.get("/")
 def root():
-    return {"status": "ok", "message": "API działa! Wejdź na /docs lub /api/test-all"}
+    return {"Marek - status": "ok", "message": "API działa! Wejdź na /docs lub /api/test-all"}
