@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { authApi } from "../services/api";
 import AuthPanel from "./AuthPanel";
+import FarmerVerificationModal from "./FarmerVerificationModal";
 import SkillsManager from "./SkillsManager";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -28,6 +29,9 @@ export default function ProfileView({
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [farmerModalOpen, setFarmerModalOpen] = useState(false);
+  const [updatingFarmer, setUpdatingFarmer] = useState(false);
+  const [farmerNotice, setFarmerNotice] = useState("");
   const fileInputRef = useRef(null);
 
   if (!user) {
@@ -106,6 +110,23 @@ export default function ProfileView({
     }
   }
 
+  async function handleDisableFarmerStatus() {
+    setError("");
+    setFarmerNotice("");
+    setUpdatingFarmer(true);
+    try {
+      const updated = await authApi.updateProfile({ is_verified_farmer: false });
+      setFarmerNotice("Status lokalnego rolnika został wyłączony.");
+      if (onProfileUpdated) {
+        onProfileUpdated(updated);
+      }
+    } catch (err) {
+      setError(err.message || "Nie udało się wyłączyć statusu rolnika.");
+    } finally {
+      setUpdatingFarmer(false);
+    }
+  }
+
   return (
     <div>
       <section className="profile-card">
@@ -121,6 +142,9 @@ export default function ProfileView({
               <div className="profile-name-row">
                 <h2 className="profile-name">{user.name || "Użytkownik"}</h2>
                 {user.username && <span className="profile-handle">@{user.username}</span>}
+                {user.is_verified_farmer && (
+                  <span className="pill-badge pill-green">🌾 Zweryfikowany rolnik</span>
+                )}
               </div>
 
               <div className="profile-meta-pills">
@@ -281,7 +305,129 @@ export default function ProfileView({
         </div>
       </section>
 
+      <section
+        className={`profile-card farmer-status-card ${user.is_verified_farmer ? "verified" : ""}`}
+      >
+        {farmerNotice && <div className="alert-box alert-success">{farmerNotice}</div>}
+
+        {!user.is_verified_farmer ? (
+          <div className="panel-card-header" style={{ marginBottom: 0 }}>
+            <div style={{ flex: "1 1 280px" }}>
+              <h2 style={{ fontSize: "17px", margin: "0 0 4px 0" }}>
+                🌾 Status lokalnego rolnika lub wytwórcy
+              </h2>
+              <p className="app-subtitle" style={{ marginBottom: "10px" }}>
+                Prowadzisz własny sad, pasiekę, warzywnik albo domową pracownię? Zweryfikuj swoje
+                gospodarstwo bez zbędnych formalności.
+              </p>
+              <div className="farmer-benefits-row">
+                <span className="profile-meta-pill">✓ Odznaka przy ogłoszeniach</span>
+                <span className="profile-meta-pill">✓ Widoczność w filtrze lokalnych rolników</span>
+                <span className="profile-meta-pill">✓ Bezpośredni kontakt z sąsiadami</span>
+              </div>
+            </div>
+
+            <div className="profile-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setFarmerNotice("");
+                  setFarmerModalOpen(true);
+                }}
+              >
+                Wypełnij zgłoszenie weryfikacyjne
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="panel-card-header">
+              <div style={{ flex: "1 1 260px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
+                  <h2 style={{ fontSize: "17px", margin: 0 }}>
+                    🌾 {user.farmer_profile?.farm_name || "Zweryfikowane gospodarstwo"}
+                  </h2>
+                  <span className="pill-badge pill-green">✓ Status aktywny</span>
+                </div>
+                <p className="app-subtitle">
+                  Twoje ogłoszenia są oznaczone odznaką lokalnego wytwórcy i trafiają do filtra
+                  rolników.
+                </p>
+              </div>
+
+              <div className="profile-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={updatingFarmer}
+                  onClick={() => {
+                    setFarmerNotice("");
+                    setFarmerModalOpen(true);
+                  }}
+                >
+                  Edytuj dane gospodarstwa
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={updatingFarmer}
+                  onClick={handleDisableFarmerStatus}
+                >
+                  {updatingFarmer ? "Wyłączanie..." : "Wyłącz status"}
+                </button>
+              </div>
+            </div>
+
+            {user.farmer_profile && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                {Array.isArray(user.farmer_profile.categories) &&
+                  user.farmer_profile.categories.length > 0 && (
+                    <div className="farmer-benefits-row">
+                      {user.farmer_profile.categories.map((cat) => (
+                        <span key={cat} className="pill-badge pill-green">
+                          {cat}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                <div className="farmer-benefits-row">
+                  {Array.isArray(user.farmer_profile.delivery_modes) &&
+                    user.farmer_profile.delivery_modes.map((mode) => (
+                      <span key={mode} className="profile-meta-pill">
+                        🚚 {mode}
+                      </span>
+                    ))}
+                  <span className="profile-meta-pill">
+                    📍 Zasięg: do {user.farmer_profile.radius_km || 15} km
+                  </span>
+                </div>
+
+                {user.farmer_profile.description && (
+                  <div className="profile-bio-box">{user.farmer_profile.description}</div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       <SkillsManager onSkillsSaved={onSkillsSaved} />
+
+      {farmerModalOpen && (
+        <FarmerVerificationModal
+          user={user}
+          onClose={() => setFarmerModalOpen(false)}
+          onSaved={(updated) => {
+            setFarmerModalOpen(false);
+            setFarmerNotice("Zapisano status lokalnego rolnika / wytwórcy!");
+            if (onProfileUpdated) {
+              onProfileUpdated(updated);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

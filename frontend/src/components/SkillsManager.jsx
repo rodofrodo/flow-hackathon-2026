@@ -153,7 +153,7 @@ export default function SkillsManager({ onSkillsSaved }) {
       setSavedSnapshot(cloneSkills(nextSaved));
       setHasUnsavedChanges(false);
       setSuccessMsg(
-        "Zapisano umiejętności! Wynik dopasowania w feedzie został automatycznie przeliczony.",
+        "Zapisano umiejętności! Wynik dopasowania w tablicy ogłoszeń został automatycznie przeliczony.",
       );
       if (onSkillsSaved) {
         await onSkillsSaved(saved);
@@ -351,7 +351,7 @@ export default function SkillsManager({ onSkillsSaved }) {
             marginBottom: "10px",
           }}
         >
-          Dodaj umiejętność ze słownika (catalog_items)
+          Dodaj umiejętność ze słownika
         </div>
 
         <div className="skill-add-toolbar">

@@ -410,7 +410,7 @@ export default function AuthPanel({ onAuthSuccess }) {
                             Jeszcze {3 - cleanUsername.length} zn. (min. 3)
                           </span>
                         ) : (
-                          <span className="hint-pill hint-neutral">Twój unikalny @handle</span>
+                          <span className="hint-pill hint-neutral">Twój unikalny login</span>
                         )}
                       </div>
                     </div>
