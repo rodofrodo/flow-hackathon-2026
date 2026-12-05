@@ -30,6 +30,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
   const [availabilityMode, setAvailabilityMode] = useState("FLEXIBLE");
   const [availableFrom, setAvailableFrom] = useState(() => getDefaultStrictRange().from);
   const [availableUntil, setAvailableUntil] = useState(() => getDefaultStrictRange().until);
+  const [strictCheckNow, setStrictCheckNow] = useState(() => Date.now());
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -207,7 +208,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
             />
           </div>
 
-          <div className="grid-2">
+          <div className="auth-grid-2">
             <div className="field-group">
               <label className="field-label" htmlFor="listing-pillar">
                 Kategoria widoku (filar)
@@ -279,7 +280,10 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
               <button
                 type="button"
                 className={`mode-option ${availabilityMode === "STRICT" ? "active-strict" : ""}`}
-                onClick={() => setAvailabilityMode("STRICT")}
+                onClick={() => {
+                  setStrictCheckNow(Date.now());
+                  setAvailabilityMode("STRICT");
+                }}
               >
                 <div style={{ fontWeight: 700, marginBottom: "4px" }}>
                   ⏰ STRICT (Konkretne okno czasowe)
@@ -291,8 +295,8 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
             </div>
 
             {availabilityMode === "STRICT" && (
-              <div className="alert-box alert-error" style={{ marginBottom: 0 }}>
-                <div className="grid-2">
+              <div className="strict-window-box">
+                <div className="auth-grid-2">
                   <div className="field-group" style={{ marginBottom: 0 }}>
                     <label className="field-label" htmlFor="strict-from">
                       Okno od (available_from) *
@@ -302,7 +306,10 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
                       type="datetime-local"
                       className="field-input"
                       value={availableFrom}
-                      onChange={(e) => setAvailableFrom(e.target.value)}
+                      onChange={(e) => {
+                        setStrictCheckNow(Date.now());
+                        setAvailableFrom(e.target.value);
+                      }}
                       required
                     />
                   </div>
@@ -316,11 +323,51 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
                       type="datetime-local"
                       className="field-input"
                       value={availableUntil}
-                      onChange={(e) => setAvailableUntil(e.target.value)}
+                      onChange={(e) => {
+                        setStrictCheckNow(Date.now());
+                        setAvailableUntil(e.target.value);
+                      }}
                       required
                     />
                   </div>
                 </div>
+
+                {(() => {
+                  const fromDate = availableFrom ? new Date(availableFrom) : null;
+                  const untilDate = availableUntil ? new Date(availableUntil) : null;
+                  if (!fromDate || !untilDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
+                    return (
+                      <div className="field-hint-row" style={{ marginTop: "8px" }}>
+                        <span className="hint-pill hint-warn">
+                          Podaj obie daty dla okna czasowego STRICT
+                        </span>
+                      </div>
+                    );
+                  }
+                  if (fromDate.getTime() < strictCheckNow - 60_000) {
+                    return (
+                      <div className="field-hint-row" style={{ marginTop: "8px" }}>
+                        <span className="hint-pill hint-error">
+                          ✕ Data początkowa nie może być z przeszłości
+                        </span>
+                      </div>
+                    );
+                  }
+                  if (untilDate.getTime() <= fromDate.getTime()) {
+                    return (
+                      <div className="field-hint-row" style={{ marginTop: "8px" }}>
+                        <span className="hint-pill hint-error">
+                          ✕ Data końcowa musi być późniejsza niż data początkowa
+                        </span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="field-hint-row" style={{ marginTop: "8px" }}>
+                      <span className="hint-pill hint-ok">✓ Okno czasowe STRICT poprawne</span>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

@@ -32,6 +32,7 @@ export default function App() {
   const [proposalTarget, setProposalTarget] = useState(null);
   const [feedNotice, setFeedNotice] = useState("");
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
 
   const loadWorkspaceData = useCallback(async () => {
     try {
@@ -117,6 +118,8 @@ export default function App() {
   async function handleResetDemo() {
     resetMockState();
     setProposalTarget(null);
+    setShowOnboarding(false);
+    setWorkspaceVersion((prev) => prev + 1);
     setFeedNotice("Przywrócono domyślne dane demonstracyjne.");
     await loadWorkspaceData();
   }
@@ -253,6 +256,7 @@ export default function App() {
 
             {activeTab === "profile" && (
               <ProfileView
+                key={`${user?.id || "guest"}-${workspaceVersion}`}
                 user={user}
                 onAuthSuccess={handleAuthSuccess}
                 onLogout={handleLogout}

@@ -242,12 +242,18 @@ export async function handleMockRequest(path, options = {}) {
       throw createError(422, "Podaj e-mail lub nazwę użytkownika oraz hasło.");
     }
     const isEmail = identifier.includes("@");
-    const nextUser = {
-      ...DEFAULT_USER,
-      email: isEmail ? identifier : `${identifier}@barter.local`,
-      username: isEmail ? identifier.split("@")[0] : identifier,
-      name: isEmail ? identifier.split("@")[0] : identifier,
-    };
+    const isDefaultDemo =
+      identifier.toLowerCase() === DEFAULT_USER.email.toLowerCase() ||
+      identifier.toLowerCase() === DEFAULT_USER.username.toLowerCase();
+
+    const nextUser = isDefaultDemo
+      ? { ...DEFAULT_USER }
+      : {
+          ...DEFAULT_USER,
+          email: isEmail ? identifier : `${identifier}@barter.local`,
+          username: isEmail ? identifier.split("@")[0] : identifier,
+          name: isEmail ? identifier.split("@")[0] : identifier,
+        };
     state.currentUser = nextUser;
     saveState(state);
     return nextUser;
