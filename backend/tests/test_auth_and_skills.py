@@ -28,7 +28,7 @@ class AuthAndSkillsTests(BackendTestCase):
         reg_data = reg_res.json()
         self.assertEqual(reg_data["email"], "nowy@example.com")
         self.assertEqual(reg_data["community"], "Katowice")
-        self.assertTrue(reg_data["access_token"].startswith("user_token_"))
+        self.assertEqual(len(reg_data["access_token"].split(".")), 3)
 
         # Duplicate email -> 409
         dup_email = self.client.post(
