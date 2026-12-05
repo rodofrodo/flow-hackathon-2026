@@ -10,8 +10,8 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -34,3 +34,7 @@ def test_all():
         }
     except Exception as e:
         return {"backend": "OK", "database": "BŁĄD", "error": str(e)}
+
+@app.get("/")
+def root():
+    return {"status": "ok", "message": "API działa! Wejdź na /docs lub /api/test-all"}

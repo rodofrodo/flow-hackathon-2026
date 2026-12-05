@@ -4,8 +4,10 @@ function App() {
   const [status, setStatus] = useState(null)
   const [error, setError] = useState(null)
 
+  const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/api/test-all')
+    fetch(`${API_URL}/api/test-all`)
       .then((res) => res.json())
       .then((data) => setStatus(data))
       .catch((err) => setError(err.message))
