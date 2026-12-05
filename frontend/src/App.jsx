@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./styles/app.css";
 import ListingCard from "./components/ListingCard";
+import CreateListingForm from "./components/CreateListingForm";
 import ProfileView from "./components/ProfileView";
 import TopNav from "./components/TopNav";
 import { authApi, listingsApi, matchesApi } from "./services/api";
@@ -196,10 +197,14 @@ export default function App() {
         )}
 
         {activeTab === "create" && (
-          <section className="panel-card">
-            <h2>Formularz dodawania ogłoszenia</h2>
-            <p className="app-subtitle">W trakcie wdrażania (kolejny commit).</p>
-          </section>
+          <CreateListingForm
+            user={user}
+            onRequireAuth={() => setActiveTab("profile")}
+            onListingCreated={async () => {
+              await loadWorkspaceData();
+              setActiveTab("feed");
+            }}
+          />
         )}
 
         {activeTab === "matches" && (
