@@ -369,14 +369,14 @@
 
 .modal-content {
   width: 100%;
-  max-width: 640px;
+  max-width: 660px;
   max-height: 90vh;
   overflow-y: auto;
   background-color: #ffffff;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid #e2e8f0;
-  padding: 20px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  padding: 24px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
   animation: modalPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1703,6 +1703,140 @@
   border-top: 1px solid #e2e8f0;
 }
 
+/* --- Modern Proposal Modal & Matches List --- */
+.modal-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.modal-close-btn:hover {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.proposal-summary-card {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.proposal-mini-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.proposal-skills-banner {
+  background: linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%);
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.modal-footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.match-filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.match-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+  animation: skillCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.match-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  transform: translateY(-1px);
+}
+
+.match-score-pill {
+  background-color: #0f172a;
+  color: #ffffff;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.match-detail-box {
+  border-radius: 10px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.match-detail-box.skills {
+  background-color: #f4fbf7;
+  border-color: #bbf7d0;
+}
+
+.match-detail-box.items {
+  background-color: #f5f9ff;
+  border-color: #bfdbfe;
+}
+
+.match-note-quote {
+  margin: 10px 0 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid #cbd5e1;
+  background-color: #f8fafc;
+  border-radius: 0 8px 8px 0;
+  font-size: 13px;
+  color: #334155;
+}
+
+.match-breakdown-box {
+  margin-top: 8px;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 @media (max-width: 540px) {
   .auth-grid-2,
   .completeness-list,
@@ -1712,7 +1846,8 @@
 
   .auth-card,
   .wizard-card,
-  .profile-card {
+  .profile-card,
+  .modal-content {
     padding: 20px 16px;
   }
 
@@ -1738,7 +1873,8 @@
   .modal-backdrop,
   .modal-content,
   .skill-card,
-  .selected-resource-card {
+  .selected-resource-card,
+  .match-card {
     animation: none !important;
   }
 

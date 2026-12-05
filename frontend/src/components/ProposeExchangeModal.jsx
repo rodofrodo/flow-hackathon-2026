@@ -2,6 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { catalogApi, matchesApi, skillsApi } from "../services/api";
 import CatalogItemSelector from "./CatalogItemSelector";
 
+const QUICK_NOTES = [
+  {
+    label: "👋 Pasuje mi termin",
+    text: "Cześć! Podany termin bardzo mi odpowiada, możemy dogadać szczegóły.",
+  },
+  {
+    label: "📍 Mogę podjechać na miejsce",
+    text: "Mogę podjechać osobiście w dogodnej godzinie i odebrać na miejscu.",
+  },
+  {
+    label: "🤝 Chętnie rozliczę usługą",
+    text: "Chętnie pomogę swoimi umiejętnościami z profilu w ramach wymiany.",
+  },
+];
+
 export default function ProposeExchangeModal({
   listing,
   user,
@@ -63,6 +78,8 @@ export default function ProposeExchangeModal({
     );
   }, [listing, userSkills]);
 
+  const wantingCount = (listing.wanting || []).length;
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -102,42 +119,57 @@ export default function ProposeExchangeModal({
     >
       <div className="modal-content">
         <div className="panel-card-header">
-          <div>
-            <h3>Zaproponuj wymianę</h3>
+          <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+            <h3 style={{ fontSize: "20px", marginBottom: "4px" }}>Zaproponuj wymianę</h3>
             <p className="app-subtitle">{listing.title}</p>
           </div>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
-            ✕ Zamknij
+          <button
+            type="button"
+            className="modal-close-btn"
+            aria-label="Zamknij okno"
+            onClick={onClose}
+          >
+            ✕
           </button>
         </div>
 
         {/* Podsumowanie ogłoszenia */}
-        <div
-          style={{
-            backgroundColor: "#f8fafc",
-            border: "1px solid #e2e8f0",
-            borderRadius: "10px",
-            padding: "12px",
-            marginBottom: "14px",
-            fontSize: "13px",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-            <span>
+        <div className="proposal-summary-card">
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+            }}
+          >
+            <span style={{ color: "#334155" }}>
               Autor: <strong>{listing.author?.name}</strong> •{" "}
               {listing.availability_mode === "STRICT"
-                ? `⏰ STRICT (${listing.available_from} – ${listing.available_until})`
-                : "🕒 FLEXIBLE"}
+                ? `⏰ Okno czasowe: ${listing.available_from} – ${listing.available_until}`
+                : "🕒 Elastyczny termin"}
             </span>
-            <span className="pill-badge pill-blue">
-              Aktualne dopasowanie: {listing.match_score} pkt
-            </span>
+            <span className="match-score-pill">{listing.match_score} pkt dopasowania</span>
           </div>
 
           {listing.partner_boost?.is_sponsored && (
             <div style={{ marginTop: "8px", color: "#92400e", fontWeight: 600 }}>
               ⭐ {listing.partner_boost.label} ({listing.partner_boost.sponsor_name} • ×
               {listing.partner_boost.point_multiplier})
+            </div>
+          )}
+
+          {wantingCount > 0 && (
+            <div className="proposal-mini-tags">
+              <span style={{ fontSize: "12px", color: "#64748b", alignSelf: "center" }}>
+                Autor szuka:
+              </span>
+              {(listing.wanting || []).map((item) => (
+                <span key={item.id} className="pill-badge pill-blue">
+                  {item.name} ({item.quantity})
+                </span>
+              ))}
             </div>
           )}
         </div>
@@ -153,13 +185,13 @@ export default function ProposeExchangeModal({
             </button>
           </div>
         ) : loading ? (
-          <div>Ładowanie Twoich umiejętności i katalogu...</div>
+          <div className="alert-box alert-info">Ładowanie Twoich umiejętności i zasobów...</div>
         ) : (
           <form onSubmit={handleSubmit}>
             {error && <div className="alert-box alert-error">{error}</div>}
 
             {/* Automatycznie wliczane umiejętności z profilu */}
-            <div className="alert-box alert-success" style={{ marginBottom: "14px" }}>
+            <div className="proposal-skills-banner">
               <div
                 style={{
                   display: "flex",
@@ -167,29 +199,35 @@ export default function ProposeExchangeModal({
                   alignItems: "center",
                   flexWrap: "wrap",
                   gap: "8px",
-                  marginBottom: "6px",
+                  marginBottom: "8px",
                 }}
               >
-                <strong>⚡ Umiejętności z profilu wliczane automatycznie przez backend</strong>
+                <strong style={{ fontSize: "14px", color: "#166534" }}>
+                  ⚡ Twoje umiejętności wliczane automatycznie
+                </strong>
                 <button type="button" className="btn btn-sm" onClick={onGoToSkills}>
                   Edytuj umiejętności
                 </button>
               </div>
 
               {matchingSkills.length > 0 ? (
-                <ul style={{ margin: "4px 0 0 0", paddingLeft: "18px" }}>
-                  {matchingSkills.map((skill) => (
-                    <li key={skill.catalog_item_id}>
-                      <strong>{skill.name}</strong> — poziom {skill.proficiency_level}/5 (pokrywa
-                      potrzeby autora)
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "6px" }}>
+                    {matchingSkills.map((skill) => (
+                      <span key={skill.catalog_item_id} className="pill-badge pill-green">
+                        ✓ {skill.name} · poziom {skill.proficiency_level}/5
+                      </span>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: "12px", color: "#166534" }}>
+                    Pokrywasz {matchingSkills.length} z {wantingCount || matchingSkills.length}{" "}
+                    potrzeb autora samymi umiejętnościami z profilu.
+                  </div>
+                </>
               ) : (
-                <div style={{ color: "#334155" }}>
+                <div style={{ fontSize: "13px", color: "#334155" }}>
                   Żadna z Twoich aktywnych umiejętności nie pokrywa bezpośrednio wymagań tego
-                  ogłoszenia — możesz uzupełnić ofertę przedmiotami lub usługami z katalogu
-                  poniżej.
+                  ogłoszenia — możesz dodać pasujące zasoby z listy poniżej.
                 </div>
               )}
             </div>
@@ -197,7 +235,7 @@ export default function ProposeExchangeModal({
             {/* Pakiet zasobów dodawany do propozycji */}
             <div style={{ marginBottom: "14px" }}>
               <CatalogItemSelector
-                title="Twój pakiet przedmiotów / zasobów do propozycji (opcjonalnie)"
+                title="Dodatkowe zasoby do wymiany (opcjonalnie)"
                 variant="wanting"
                 catalogItems={catalogItems}
                 selectedItems={offeredItems}
@@ -207,25 +245,56 @@ export default function ProposeExchangeModal({
             </div>
 
             <div className="field-group">
-              <label className="field-label" htmlFor="proposal-note">
-                Wiadomość dla autora (opcjonalnie)
-              </label>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <label className="field-label" htmlFor="proposal-note">
+                  Wiadomość do autora (opcjonalnie)
+                </label>
+                <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+                  {note.length} / 280
+                </span>
+              </div>
               <textarea
                 id="proposal-note"
                 className="field-textarea"
+                maxLength={280}
                 placeholder="Np. Mogę podjechać w sobotę o 9:00 i pomóc przy elektryce..."
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
+              <div className="prompt-chip-row">
+                {QUICK_NOTES.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    className="prompt-chip"
+                    onClick={() => setNote(item.text)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap" }}>
-              <button type="button" className="btn" onClick={onClose}>
-                Anuluj
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? "Wysyłanie..." : "Wyślij propozycję wymiany"}
-              </button>
+            <div className="modal-footer-bar">
+              <span style={{ fontSize: "13px", color: "#475569" }}>
+                Umiejętności: <strong>{matchingSkills.length}</strong> • Dodane zasoby:{" "}
+                <strong>{offeredItems.length}</strong>
+              </span>
+
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button type="button" className="btn" onClick={onClose}>
+                  Anuluj
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? "Wysyłanie..." : "Wyślij propozycję"}
+                </button>
+              </div>
             </div>
           </form>
         )}
