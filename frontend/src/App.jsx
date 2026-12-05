@@ -9,7 +9,6 @@ import ProfileView from "./components/ProfileView";
 import ProposeExchangeModal from "./components/ProposeExchangeModal";
 import TopNav from "./components/TopNav";
 import { authApi, listingsApi, matchesApi, skillsApi } from "./services/api";
-import { getApiMode } from "./services/apiClient";
 
 const PILLARS = [
   { id: "wszystkie", label: "Wszystkie" },
@@ -34,7 +33,6 @@ export default function App() {
   const [incomingMatches, setIncomingMatches] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [feedError, setFeedError] = useState("");
-  const [apiMode, setApiMode] = useState(() => getApiMode());
 
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [timeFilter, setTimeFilter] = useState("ALL");
@@ -50,8 +48,6 @@ export default function App() {
         authApi.getMe(),
         listingsApi.getFeed(),
       ]);
-
-      setApiMode(getApiMode());
 
       const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
       setUser(currentUser);
@@ -90,7 +86,6 @@ export default function App() {
     Promise.allSettled([authApi.getMe(), listingsApi.getFeed()]).then(
       async ([meResult, feedResult]) => {
         if (!active) return;
-        setApiMode(getApiMode());
 
         const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
         setUser(currentUser);
@@ -221,7 +216,6 @@ export default function App() {
           myListingsCount={myListings.length}
           incomingPendingCount={incomingPendingCount}
           onLogout={handleLogout}
-          apiMode={apiMode}
         />
 
         {showOnboarding && user ? (

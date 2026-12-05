@@ -24,14 +24,6 @@ export function clearAuthToken() {
   setAuthToken("");
 }
 
-export function getApiMode() {
-  return "live";
-}
-
-export function isMockActive() {
-  return false;
-}
-
 export class ApiError extends Error {
   constructor(message, status = 500, details = null) {
     super(message);

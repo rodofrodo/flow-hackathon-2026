@@ -1,9 +1,3 @@
-const MODE_BADGE = {
-  mock: { label: "Tryb demo", className: "pill-amber" },
-  "fallback-mock": { label: "Tryb demo (offline)", className: "pill-amber" },
-  live: { label: "Serwer aktywny", className: "pill-green" },
-};
-
 function getInitials(name, username) {
   const source = (name || username || "U").trim();
   const parts = source.split(/\s+/).filter(Boolean);
@@ -22,8 +16,6 @@ export default function TopNav({
   myListingsCount = 0,
   incomingPendingCount = 0,
   onLogout,
-  apiMode = "mock",
-  onResetDemo,
 }) {
   const tabs = [
     { id: "feed", label: "Ogłoszenia" },
@@ -42,8 +34,6 @@ export default function TopNav({
       badgeTone: "success",
     },
   ];
-
-  const badge = MODE_BADGE[apiMode] || MODE_BADGE.mock;
 
   return (
     <nav className="top-nav" aria-label="Nawigacja główna">
@@ -73,17 +63,7 @@ export default function TopNav({
       </div>
 
       <div className="top-nav-user">
-        <span className={`pill-badge ${badge.className}`}>{badge.label}</span>
-        {apiMode !== "live" && onResetDemo && (
-          <button
-            type="button"
-            className="btn btn-sm"
-            title="Przywróć domyślne dane demonstracyjne"
-            onClick={onResetDemo}
-          >
-            Resetuj demo
-          </button>
-        )}
+        <span className="pill-badge pill-green">Serwer aktywny</span>
         {user ? (
           <>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
