@@ -129,6 +129,7 @@ class ListingCreateRequest(BaseModel):
     title: str = Field(min_length=1)
     description: str = ""
     pillar: Literal["przedmioty", "uslugi", "spolecznosc"] = "przedmioty"
+    status: Literal["ACTIVE", "PAUSED", "CLOSED"] = "ACTIVE"
     time_mode: Literal["FLEXIBLE", "STRICT"] | None = None
     availability_mode: Literal["FLEXIBLE", "STRICT"] | None = None
     starts_at: datetime | None = None
@@ -161,6 +162,21 @@ class ListingCreateRequest(BaseModel):
         return self
 
 
+class ListingUpdateRequest(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    pillar: Literal["przedmioty", "uslugi", "spolecznosc"] | None = None
+    status: Literal["ACTIVE", "PAUSED", "CLOSED"] | None = None
+    time_mode: Literal["FLEXIBLE", "STRICT"] | None = None
+    availability_mode: Literal["FLEXIBLE", "STRICT"] | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    available_from: datetime | None = None
+    available_until: datetime | None = None
+    location: LocationPayload | None = None
+    items: list[ListingItemInput] | None = None
+
+
 class ListingAuthorResponse(BaseModel):
     id: int
     name: str
@@ -172,6 +188,8 @@ class ListingItemOutput(BaseModel):
     id: int
     name: str
     quantity: str
+    quantity_value: float
+    unit: str
     type: str
     weight: float = 1.0
 
@@ -198,11 +216,15 @@ class ListingFeedResponse(BaseModel):
     title: str
     description: str
     pillar: str
+    status: str
+    location: LocationPayload
     author: ListingAuthorResponse
     availability_mode: str
     time_mode: str
     available_from: str | None
     available_until: str | None
+    available_from_iso: datetime | None
+    available_until_iso: datetime | None
     starts_at: datetime | None
     ends_at: datetime | None
     active: bool
@@ -224,6 +246,20 @@ class MatchProposeRequest(BaseModel):
     note: str = ""
 
 
+class MatchUpdateRequest(BaseModel):
+    offered_items: list[MatchOfferedItemInput] | None = None
+    note: str | None = None
+
+
+class MatchMessageRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+
+
+class MatchRespondRequest(BaseModel):
+    action: Literal["ACCEPT", "REJECT", "COMPLETE", "REPLY"]
+    message: str = ""
+
+
 class MatchOfferedItemOutput(BaseModel):
     catalog_item_id: int
     name: str
@@ -238,19 +274,32 @@ class AutoIncludedSkillOutput(BaseModel):
     points: int
 
 
+class MatchMessageOutput(BaseModel):
+    id: int
+    sender: str
+    sender_name: str
+    text: str
+    created_at: datetime
+
+
 class MatchResponse(BaseModel):
     id: int
     listing_id: int
     listing_title: str
     author_name: str
     candidate_user_id: int
+    candidate_name: str
+    candidate_reputation: float
+    candidate_distance_km: float
     offered_items: list[MatchOfferedItemOutput]
     auto_included_skills: list[AutoIncludedSkillOutput]
     note: str
+    messages: list[MatchMessageOutput] = Field(default_factory=list)
     match_score: int
     score_breakdown: ScoreBreakdownResponse
     status: str
     created_at: datetime
+    updated_at: datetime | None = None
 
 
 # --- ADMIN BOOSTS ---

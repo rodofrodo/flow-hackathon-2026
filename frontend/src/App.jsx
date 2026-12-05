@@ -3,6 +3,7 @@ import "./styles/app.css";
 import CreateListingForm from "./components/CreateListingForm";
 import ListingCard from "./components/ListingCard";
 import MatchesList from "./components/MatchesList";
+import MyListingsView from "./components/MyListingsView";
 import OnboardingWizard from "./components/OnboardingWizard";
 import ProfileView from "./components/ProfileView";
 import ProposeExchangeModal from "./components/ProposeExchangeModal";
@@ -28,7 +29,9 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [userSkills, setUserSkills] = useState([]);
   const [listings, setListings] = useState([]);
+  const [myListings, setMyListings] = useState([]);
   const [matches, setMatches] = useState([]);
+  const [incomingMatches, setIncomingMatches] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [feedError, setFeedError] = useState("");
   const [apiMode, setApiMode] = useState(() => getApiMode());
@@ -61,15 +64,21 @@ export default function App() {
       }
 
       if (currentUser) {
-        const [myMatches, mySkills] = await Promise.all([
+        const [myMatches, mySkills, ownListings, receivedMatches] = await Promise.all([
           matchesApi.listMatches().catch(() => []),
           skillsApi.getMySkills().catch(() => []),
+          listingsApi.getMyListings().catch(() => []),
+          matchesApi.listIncomingMatches().catch(() => []),
         ]);
         setMatches(Array.isArray(myMatches) ? myMatches : []);
         setUserSkills(Array.isArray(mySkills) ? mySkills : []);
+        setMyListings(Array.isArray(ownListings) ? ownListings : []);
+        setIncomingMatches(Array.isArray(receivedMatches) ? receivedMatches : []);
       } else {
         setMatches([]);
         setUserSkills([]);
+        setMyListings([]);
+        setIncomingMatches([]);
       }
     } finally {
       setLoadingFeed(false);
@@ -94,17 +103,23 @@ export default function App() {
         }
 
         if (currentUser) {
-          const [myMatches, mySkills] = await Promise.all([
+          const [myMatches, mySkills, ownListings, receivedMatches] = await Promise.all([
             matchesApi.listMatches().catch(() => []),
             skillsApi.getMySkills().catch(() => []),
+            listingsApi.getMyListings().catch(() => []),
+            matchesApi.listIncomingMatches().catch(() => []),
           ]);
           if (active) {
             setMatches(Array.isArray(myMatches) ? myMatches : []);
             setUserSkills(Array.isArray(mySkills) ? mySkills : []);
+            setMyListings(Array.isArray(ownListings) ? ownListings : []);
+            setIncomingMatches(Array.isArray(receivedMatches) ? receivedMatches : []);
           }
         } else {
           setMatches([]);
           setUserSkills([]);
+          setMyListings([]);
+          setIncomingMatches([]);
         }
         if (active) setLoadingFeed(false);
       },
@@ -119,6 +134,8 @@ export default function App() {
     setUser(null);
     setMatches([]);
     setUserSkills([]);
+    setMyListings([]);
+    setIncomingMatches([]);
     setShowOnboarding(false);
     await loadWorkspaceData();
   }
@@ -144,6 +161,16 @@ export default function App() {
   const activeSkills = useMemo(
     () => userSkills.filter((skill) => skill.is_active !== false),
     [userSkills],
+  );
+
+  const incomingPendingCount = useMemo(
+    () => incomingMatches.filter((m) => m.status === "PENDING").length,
+    [incomingMatches],
+  );
+
+  const acceptedSentCount = useMemo(
+    () => matches.filter((m) => m.status === "ACCEPTED").length,
+    [matches],
   );
 
   const hasActiveFilters =
@@ -190,6 +217,9 @@ export default function App() {
           }}
           user={user}
           matchesCount={matches.length}
+          acceptedSentCount={acceptedSentCount}
+          myListingsCount={myListings.length}
+          incomingPendingCount={incomingPendingCount}
           onLogout={handleLogout}
           apiMode={apiMode}
         />
@@ -352,7 +382,13 @@ export default function App() {
                     </div>
                   ) : (
                     filteredListings.map((listing) => {
-                      const existingProposal = matches.find((m) => m.listing_id === listing.id);
+                      const existingProposal = matches.find(
+                        (m) =>
+                          m.listing_id === listing.id &&
+                          (m.status === "PENDING" ||
+                            m.status === "ACCEPTED" ||
+                            m.status === "COMPLETED"),
+                      );
                       const isOwnListing = Boolean(user && listing.author?.id === user.id);
                       return (
                         <ListingCard
@@ -360,6 +396,8 @@ export default function App() {
                           listing={listing}
                           isOwnListing={isOwnListing}
                           existingProposal={existingProposal}
+                          onManageListing={() => setActiveTab("my-listings")}
+                          onOpenProposal={() => setActiveTab("matches")}
                           onPropose={(target) => {
                             setFeedNotice("");
                             setProposalTarget(target);
@@ -384,13 +422,24 @@ export default function App() {
               />
             )}
 
+            {activeTab === "my-listings" && (
+              <MyListingsView
+                user={user}
+                myListings={myListings}
+                incomingMatches={incomingMatches}
+                onRequireAuth={() => setActiveTab("profile")}
+                onGoToCreate={() => setActiveTab("create")}
+                onDataChanged={loadWorkspaceData}
+              />
+            )}
+
             {activeTab === "create" && (
               <CreateListingForm
                 user={user}
                 onRequireAuth={() => setActiveTab("profile")}
                 onListingCreated={async () => {
                   await loadWorkspaceData();
-                  setActiveTab("feed");
+                  setActiveTab("my-listings");
                 }}
               />
             )}
@@ -399,8 +448,11 @@ export default function App() {
               <MatchesList
                 user={user}
                 matches={matches}
+                listings={listings}
                 onGoToFeed={() => setActiveTab("feed")}
                 onRequireAuth={() => setActiveTab("profile")}
+                onDataChanged={loadWorkspaceData}
+                onReproposeListing={(targetListing) => setProposalTarget(targetListing)}
               />
             )}
           </div>
@@ -422,7 +474,7 @@ export default function App() {
             onProposalSent={async (created) => {
               setProposalTarget(null);
               setFeedNotice(
-                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt).`,
+                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt). Możesz nią zarządzać w zakładce „Wysłane propozycje”.`,
               );
               await loadWorkspaceData();
             }}

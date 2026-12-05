@@ -18,15 +18,29 @@ export default function TopNav({
   onSelectTab,
   user,
   matchesCount,
+  acceptedSentCount = 0,
+  myListingsCount = 0,
+  incomingPendingCount = 0,
   onLogout,
   apiMode = "mock",
   onResetDemo,
 }) {
   const tabs = [
     { id: "feed", label: "Ogłoszenia" },
+    {
+      id: "my-listings",
+      label: `Moje ogłoszenia (${myListingsCount})`,
+      badgeCount: incomingPendingCount,
+      badgeTone: "alert",
+    },
     { id: "create", label: "+ Dodaj ogłoszenie" },
     { id: "profile", label: "Profil i umiejętności" },
-    { id: "matches", label: `Moje propozycje (${matchesCount})` },
+    {
+      id: "matches",
+      label: `Wysłane propozycje (${matchesCount})`,
+      badgeCount: acceptedSentCount,
+      badgeTone: "success",
+    },
   ];
 
   const badge = MODE_BADGE[apiMode] || MODE_BADGE.mock;
@@ -41,7 +55,19 @@ export default function TopNav({
             className={`nav-tab ${activeTab === tab.id ? "active" : ""}`}
             onClick={() => onSelectTab(tab.id)}
           >
-            {tab.label}
+            <span>{tab.label}</span>
+            {tab.badgeCount > 0 && (
+              <span
+                className={tab.badgeTone === "success" ? "nav-badge-success" : "nav-badge-alert"}
+                title={
+                  tab.badgeTone === "success"
+                    ? "Zaakceptowane propozycje wymiany"
+                    : "Oczekujące propozycje do rozpatrzenia"
+                }
+              >
+                {tab.badgeTone === "success" ? `✓ ${tab.badgeCount}` : `+${tab.badgeCount}`}
+              </span>
+            )}
           </button>
         ))}
       </div>

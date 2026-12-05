@@ -212,6 +212,8 @@ def _compute_listing_data(
             id=cat.id,
             name=cat.name,
             quantity=_format_qty(li.quantity, unit),
+            quantity_value=li.quantity,
+            unit=unit,
             type=cat.type,
             weight=li.weight,
         )
@@ -278,6 +280,7 @@ def _compute_listing_data(
     subtotal = items_points + passive_skills_points
     sponsor_bonus = round(subtotal * (multiplier - 1.0)) if multiplier > 1.0 else 0
     match_score = max(0, round((subtotal + sponsor_bonus) * time_factor * geo_factor))
+    effective_status = listing.status or ("ACTIVE" if listing.active else "PAUSED")
 
     listing_out = schemas.ListingFeedResponse(
         id=listing.id,
@@ -285,6 +288,12 @@ def _compute_listing_data(
         title=listing.title,
         description=listing.description,
         pillar=listing.pillar,
+        status=effective_status,
+        location=schemas.LocationPayload(
+            label=listing.location_label,
+            lat=listing.location_lat,
+            lng=listing.location_lng,
+        ),
         author=schemas.ListingAuthorResponse(
             id=author.id,
             name=author.name or author.email,
@@ -295,6 +304,8 @@ def _compute_listing_data(
         time_mode=listing.time_mode,
         available_from=_format_window_dt(listing.starts_at),
         available_until=_format_window_dt(listing.ends_at),
+        available_from_iso=listing.starts_at,
+        available_until_iso=listing.ends_at,
         starts_at=listing.starts_at,
         ends_at=listing.ends_at,
         active=listing.active,
@@ -330,6 +341,24 @@ def _get_active_boosts_map(db: Session) -> dict[int, models.SponsoredBoost]:
         if prev is None or b.multiplier > prev.multiplier:
             result[b.item_id] = b
     return result
+
+
+def _validate_catalog_items_dict(db: Session, item_ids: set[int]) -> dict[int, models.CatalogItem]:
+    if not item_ids:
+        return {}
+    found_items = (
+        db.query(models.CatalogItem)
+        .filter(models.CatalogItem.id.in_(item_ids))
+        .all()
+    )
+    by_id = {row.id: row for row in found_items}
+    missing = item_ids - set(by_id.keys())
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Nieznane item_id w catalog_items: {sorted(missing)}",
+        )
+    return by_id
 
 
 @app.get("/api/test-all")
@@ -377,19 +406,7 @@ def register(
             detail="Taka nazwa użytkownika jest już zajęta.",
         )
 
-    if data.skill_ids:
-        existing_items = {
-            row.id
-            for row in db.query(models.CatalogItem.id)
-            .filter(models.CatalogItem.id.in_(set(data.skill_ids)))
-            .all()
-        }
-        missing = set(data.skill_ids) - existing_items
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Nieznane item_id w catalog_items: {sorted(missing)}",
-            )
+    _validate_catalog_items_dict(db, set(data.skill_ids))
 
     community = (
         (data.location.label.strip() if data.location and data.location.label else None)
@@ -540,19 +557,7 @@ def update_my_skills(
         for item_id in data.item_ids:
             normalized[item_id] = (3, True)
 
-    if normalized:
-        found_ids = {
-            row.id
-            for row in db.query(models.CatalogItem.id)
-            .filter(models.CatalogItem.id.in_(set(normalized.keys())))
-            .all()
-        }
-        missing = set(normalized.keys()) - found_ids
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Nieznane item_id w catalog_items: {sorted(missing)}",
-            )
+    _validate_catalog_items_dict(db, set(normalized.keys()))
 
     db.query(models.UserSkill).filter(
         models.UserSkill.user_id == current_user.id
@@ -584,7 +589,7 @@ def get_listings_feed(
     rows = (
         db.query(models.Listing, models.User)
         .join(models.User, models.Listing.user_id == models.User.id)
-        .filter(models.Listing.active.is_(True))
+        .filter(models.Listing.active.is_(True), models.Listing.status == "ACTIVE")
         .order_by(models.Listing.created_at.desc())
         .all()
     )
@@ -604,6 +609,34 @@ def get_listings_feed(
     return feed
 
 
+@app.get("/api/v1/listings/mine", response_model=list[schemas.ListingFeedResponse])
+def get_my_listings(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    viewer_skills = _get_user_skills_list(db, current_user.id)
+    active_boosts = _get_active_boosts_map(db)
+
+    listings = (
+        db.query(models.Listing)
+        .filter(models.Listing.user_id == current_user.id)
+        .order_by(models.Listing.created_at.desc())
+        .all()
+    )
+
+    return [
+        _compute_listing_data(
+            db=db,
+            listing=listing,
+            author=current_user,
+            viewer=current_user,
+            viewer_skills=viewer_skills,
+            active_boosts_by_item=active_boosts,
+        )[0]
+        for listing in listings
+    ]
+
+
 @app.post(
     "/api/v1/listings",
     response_model=schemas.ListingFeedResponse,
@@ -614,21 +647,8 @@ def create_listing(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    catalog_by_id: dict[int, models.CatalogItem] = {}
-    if data.items:
-        item_ids = {item.item_id for item in data.items if item.item_id is not None}
-        found_items = (
-            db.query(models.CatalogItem)
-            .filter(models.CatalogItem.id.in_(item_ids))
-            .all()
-        )
-        catalog_by_id = {row.id: row for row in found_items}
-        missing = item_ids - set(catalog_by_id.keys())
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Nieznane item_id w catalog_items: {sorted(missing)}",
-            )
+    item_ids = {item.item_id for item in data.items if item.item_id is not None}
+    catalog_by_id = _validate_catalog_items_dict(db, item_ids)
 
     loc_label = (
         data.location.label.strip()
@@ -643,13 +663,14 @@ def create_listing(
         title=data.title.strip(),
         description=data.description.strip(),
         pillar=data.pillar,
+        status=data.status,
         time_mode=data.time_mode or "FLEXIBLE",
         starts_at=data.starts_at,
         ends_at=data.ends_at,
         location_label=loc_label,
         location_lat=loc_lat,
         location_lng=loc_lng,
-        active=True,
+        active=(data.status == "ACTIVE"),
     )
     db.add(listing)
     db.flush()
@@ -690,6 +711,163 @@ def create_listing(
     return listing_out
 
 
+@app.put("/api/v1/listings/{listing_id}", response_model=schemas.ListingFeedResponse)
+def update_listing(
+    listing_id: int,
+    data: schemas.ListingUpdateRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    listing = db.query(models.Listing).filter(models.Listing.id == listing_id).first()
+    if not listing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Nie znaleziono ogłoszenia.",
+        )
+    if listing.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Możesz edytować tylko własne ogłoszenia.",
+        )
+
+    if data.title is not None:
+        clean_title = data.title.strip()
+        if not clean_title:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Tytuł ogłoszenia nie może być pusty.",
+            )
+        listing.title = clean_title
+    if data.description is not None:
+        listing.description = data.description.strip()
+    if data.pillar is not None:
+        listing.pillar = data.pillar
+    if data.status is not None:
+        listing.status = data.status
+        listing.active = data.status == "ACTIVE"
+    if data.location is not None and data.location.label.strip():
+        listing.location_label = data.location.label.strip()
+        listing.location_lat = data.location.lat
+        listing.location_lng = data.location.lng
+
+    next_mode = data.availability_mode or data.time_mode
+    if next_mode is not None:
+        listing.time_mode = next_mode
+        if next_mode == "FLEXIBLE":
+            listing.starts_at = None
+            listing.ends_at = None
+
+    next_start = data.available_from or data.starts_at
+    next_end = data.available_until or data.ends_at
+    if listing.time_mode == "STRICT" and (next_start is not None or next_end is not None):
+        start_val = next_start or listing.starts_at
+        end_val = next_end or listing.ends_at
+        if start_val is None or end_val is None or end_val <= start_val:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Dla trybu STRICT podaj poprawne daty początku i końca okna.",
+            )
+        listing.starts_at = start_val
+        listing.ends_at = end_val
+
+    if data.items is not None:
+        offering = [i for i in data.items if i.side == "OFFER"]
+        wanting = [i for i in data.items if i.side == "WANT"]
+        if not offering or not wanting:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Dodaj co najmniej jedną pozycję w sekcji „Co oferujesz” oraz „Czego oczekujesz”.",
+            )
+        item_ids = {item.item_id for item in data.items if item.item_id is not None}
+        catalog_by_id = _validate_catalog_items_dict(db, item_ids)
+
+        db.query(models.ListingItem).filter(
+            models.ListingItem.listing_id == listing.id
+        ).delete()
+        for item in data.items:
+            cat = catalog_by_id[item.item_id]
+            db.add(
+                models.ListingItem(
+                    listing_id=listing.id,
+                    item_id=cat.id,
+                    side=item.side,
+                    quantity=item.quantity,
+                    unit=item.unit or cat.default_unit,
+                    weight=item.weight,
+                )
+            )
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Duplikat pozycji (listing_id, item_id, side).",
+        )
+
+    db.refresh(listing)
+    viewer_skills = _get_user_skills_list(db, current_user.id)
+    active_boosts = _get_active_boosts_map(db)
+    return _compute_listing_data(
+        db=db,
+        listing=listing,
+        author=current_user,
+        viewer=current_user,
+        viewer_skills=viewer_skills,
+        active_boosts_by_item=active_boosts,
+    )[0]
+
+
+@app.delete("/api/v1/listings/{listing_id}")
+def delete_listing(
+    listing_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    listing = db.query(models.Listing).filter(models.Listing.id == listing_id).first()
+    if not listing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Nie znaleziono ogłoszenia.",
+        )
+    if listing.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Możesz usunąć tylko własne ogłoszenia.",
+        )
+
+    match_ids = [
+        row.id
+        for row in db.query(models.Match.id)
+        .filter(models.Match.listing_id == listing.id)
+        .all()
+    ]
+    if match_ids:
+        db.query(models.MatchMessage).filter(models.MatchMessage.match_id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(models.MatchOfferedItem).filter(
+            models.MatchOfferedItem.match_id.in_(match_ids)
+        ).delete(synchronize_session=False)
+        db.query(models.MatchMember).filter(models.MatchMember.match_id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(models.Match).filter(models.Match.id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+
+    db.query(models.MatchMember).filter(models.MatchMember.listing_id == listing.id).delete(
+        synchronize_session=False
+    )
+    db.query(models.ListingItem).filter(models.ListingItem.listing_id == listing.id).delete(
+        synchronize_session=False
+    )
+    db.delete(listing)
+    db.commit()
+    return {"status": "deleted", "id": listing_id}
+
+
 # --- 4. MATCHES ---
 def _build_match_response(
     db: Session,
@@ -725,20 +903,69 @@ def _build_match_response(
         )
         for moi, cat in offered_rows
     ]
+    msg_rows = (
+        db.query(models.MatchMessage)
+        .filter(models.MatchMessage.match_id == match.id)
+        .order_by(models.MatchMessage.created_at.asc(), models.MatchMessage.id.asc())
+        .all()
+    )
+    messages_out = [
+        schemas.MatchMessageOutput(
+            id=msg.id,
+            sender=msg.sender_role,
+            sender_name=msg.sender_name,
+            text=msg.text,
+            created_at=msg.created_at,
+        )
+        for msg in msg_rows
+    ]
+
     return schemas.MatchResponse(
         id=match.id,
         listing_id=listing.id,
         listing_title=listing.title,
         author_name=author.name or author.email,
         candidate_user_id=candidate.id,
+        candidate_name=candidate.name or candidate.email,
+        candidate_reputation=candidate.reputation_score,
+        candidate_distance_km=listing_out.author.distance_km,
         offered_items=offered_out,
         auto_included_skills=auto_skills,
         note=match.note or "",
+        messages=messages_out,
         match_score=listing_out.match_score,
         score_breakdown=listing_out.score_breakdown,
         status=match.status,
         created_at=match.created_at,
+        updated_at=match.updated_at,
     )
+
+
+def _get_match_bundle(
+    db: Session, match_id: int
+) -> tuple[models.Match, models.Listing, models.User, models.User]:
+    row = (
+        db.query(models.Match, models.Listing, models.User)
+        .join(models.Listing, models.Match.listing_id == models.Listing.id)
+        .join(models.User, models.Listing.user_id == models.User.id)
+        .filter(models.Match.id == match_id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Nie znaleziono propozycji wymiany.",
+        )
+    match, listing, author = row
+    candidate = (
+        db.query(models.User).filter(models.User.id == match.candidate_user_id).first()
+    )
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Nie znaleziono kandydata dla tej propozycji.",
+        )
+    return match, listing, author, candidate
 
 
 @app.get("/api/v1/matches", response_model=list[schemas.MatchResponse])
@@ -771,6 +998,43 @@ def list_my_matches(
     ]
 
 
+@app.get("/api/v1/matches/incoming", response_model=list[schemas.MatchResponse])
+def list_incoming_matches(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(models.Match, models.Listing, models.User)
+        .join(models.Listing, models.Match.listing_id == models.Listing.id)
+        .join(models.User, models.Match.candidate_user_id == models.User.id)
+        .filter(
+            models.Listing.user_id == current_user.id,
+            models.Match.status != "WITHDRAWN",
+        )
+        .order_by(models.Match.created_at.desc())
+        .all()
+    )
+    active_boosts = _get_active_boosts_map(db)
+    skills_cache: dict[int, list[schemas.UserSkillResponse]] = {}
+
+    results: list[schemas.MatchResponse] = []
+    for match, listing, candidate in rows:
+        if candidate.id not in skills_cache:
+            skills_cache[candidate.id] = _get_user_skills_list(db, candidate.id)
+        results.append(
+            _build_match_response(
+                db=db,
+                match=match,
+                listing=listing,
+                author=current_user,
+                candidate=candidate,
+                candidate_skills=skills_cache[candidate.id],
+                active_boosts=active_boosts,
+            )
+        )
+    return results
+
+
 @app.post(
     "/api/v1/matches/{listing_id}/propose",
     response_model=schemas.MatchResponse,
@@ -791,7 +1055,7 @@ def propose_match(
     if not listing_row:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Nie znaleziono ogłoszenia.",
+            detail="Nie znaleziono aktywnego ogłoszenia.",
         )
     listing, author = listing_row
 
@@ -806,7 +1070,7 @@ def propose_match(
         .filter(
             models.Match.listing_id == listing_id,
             models.Match.candidate_user_id == current_user.id,
-            models.Match.status == "PENDING",
+            models.Match.status.in_(["PENDING", "ACCEPTED"]),
         )
         .first()
     )
@@ -816,22 +1080,9 @@ def propose_match(
             detail="Wysłałeś już aktywną propozycję wymiany dla tego ogłoszenia.",
         )
 
-    offered_override: list[tuple[models.CatalogItem, float]] = []
-    if data.offered_items:
-        offered_ids = {item.catalog_item_id for item in data.offered_items}
-        cats = {
-            c.id: c
-            for c in db.query(models.CatalogItem)
-            .filter(models.CatalogItem.id.in_(offered_ids))
-            .all()
-        }
-        missing = offered_ids - set(cats.keys())
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Nieznane catalog_item_id: {sorted(missing)}",
-            )
-        offered_override = [(cats[item.catalog_item_id], item.quantity) for item in data.offered_items]
+    offered_ids = {item.catalog_item_id for item in data.offered_items}
+    cats = _validate_catalog_items_dict(db, offered_ids)
+    offered_override = [(cats[item.catalog_item_id], item.quantity) for item in data.offered_items]
 
     candidate_skills = _get_user_skills_list(db, current_user.id)
     active_boosts = _get_active_boosts_map(db)
@@ -875,6 +1126,291 @@ def propose_match(
         candidate=current_user,
         candidate_skills=candidate_skills,
         active_boosts=active_boosts,
+    )
+
+
+@app.put("/api/v1/matches/{match_id}", response_model=schemas.MatchResponse)
+def update_match(
+    match_id: int,
+    data: schemas.MatchUpdateRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    match, listing, author, candidate = _get_match_bundle(db, match_id)
+    if candidate.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Możesz edytować tylko własną propozycję.",
+        )
+    if match.status != "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Można edytować tylko propozycję oczekującą na decyzję.",
+        )
+
+    if data.offered_items is not None:
+        offered_ids = {item.catalog_item_id for item in data.offered_items}
+        cats = _validate_catalog_items_dict(db, offered_ids)
+        offered_override = [(cats[item.catalog_item_id], item.quantity) for item in data.offered_items]
+    else:
+        offered_rows = (
+            db.query(models.MatchOfferedItem, models.CatalogItem)
+            .join(models.CatalogItem, models.MatchOfferedItem.item_id == models.CatalogItem.id)
+            .filter(models.MatchOfferedItem.match_id == match.id)
+            .all()
+        )
+        offered_override = [(cat, moi.quantity) for moi, cat in offered_rows]
+
+    candidate_skills = _get_user_skills_list(db, current_user.id)
+    active_boosts = _get_active_boosts_map(db)
+    listing_out, auto_skills = _compute_listing_data(
+        db=db,
+        listing=listing,
+        author=author,
+        viewer=current_user,
+        viewer_skills=candidate_skills,
+        active_boosts_by_item=active_boosts,
+        offered_items_override=offered_override,
+    )
+
+    if len(offered_override) == 0 and len(auto_skills) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Wybierz co najmniej jeden zasób do wymiany lub aktywuj pasującą umiejętność w profilu.",
+        )
+
+    if data.offered_items is not None:
+        db.query(models.MatchOfferedItem).filter(
+            models.MatchOfferedItem.match_id == match.id
+        ).delete()
+        for cat, qty in offered_override:
+            db.add(models.MatchOfferedItem(match_id=match.id, item_id=cat.id, quantity=qty))
+
+    if data.note is not None:
+        match.note = data.note.strip()[:300]
+    match.match_score = listing_out.match_score
+    match.updated_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(match)
+    return _build_match_response(
+        db=db,
+        match=match,
+        listing=listing,
+        author=author,
+        candidate=candidate,
+        candidate_skills=candidate_skills,
+        active_boosts=active_boosts,
+    )
+
+
+@app.delete("/api/v1/matches/{match_id}")
+def delete_match(
+    match_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    match, _, _, candidate = _get_match_bundle(db, match_id)
+    if candidate.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Możesz usunąć tylko własną propozycję.",
+        )
+    if match.status in ("PENDING", "ACCEPTED"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Najpierw wycofaj aktywną propozycję, zanim usuniesz ją z listy.",
+        )
+
+    db.query(models.MatchMessage).filter(models.MatchMessage.match_id == match.id).delete()
+    db.query(models.MatchOfferedItem).filter(models.MatchOfferedItem.match_id == match.id).delete()
+    db.query(models.MatchMember).filter(models.MatchMember.match_id == match.id).delete()
+    db.delete(match)
+    db.commit()
+    return {"status": "deleted", "id": match_id}
+
+
+@app.post("/api/v1/matches/{match_id}/message", response_model=schemas.MatchResponse)
+def send_candidate_message(
+    match_id: int,
+    data: schemas.MatchMessageRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    match, listing, author, candidate = _get_match_bundle(db, match_id)
+    if candidate.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak uprawnień do wysłania wiadomości w tej propozycji.",
+        )
+    if match.status not in ("PENDING", "ACCEPTED"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Wątek wiadomości jest zamknięty dla tego statusu propozycji.",
+        )
+
+    text_msg = data.message.strip()
+    if not text_msg:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Wpisz treść wiadomości przed wysłaniem.",
+        )
+
+    db.add(
+        models.MatchMessage(
+            match_id=match.id,
+            sender_user_id=current_user.id,
+            sender_role="candidate",
+            sender_name=current_user.name or current_user.email,
+            text=text_msg,
+        )
+    )
+    db.commit()
+    return _build_match_response(
+        db=db,
+        match=match,
+        listing=listing,
+        author=author,
+        candidate=candidate,
+        candidate_skills=_get_user_skills_list(db, candidate.id),
+        active_boosts=_get_active_boosts_map(db),
+    )
+
+
+@app.post("/api/v1/matches/{match_id}/withdraw", response_model=schemas.MatchResponse)
+def withdraw_match(
+    match_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    match, listing, author, candidate = _get_match_bundle(db, match_id)
+    if candidate.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Możesz wycofać tylko własną propozycję.",
+        )
+    if match.status not in ("PENDING", "ACCEPTED"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Nie można wycofać propozycji w bieżącym statusie.",
+        )
+
+    match.status = "WITHDRAWN"
+    match.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return _build_match_response(
+        db=db,
+        match=match,
+        listing=listing,
+        author=author,
+        candidate=candidate,
+        candidate_skills=_get_user_skills_list(db, candidate.id),
+        active_boosts=_get_active_boosts_map(db),
+    )
+
+
+@app.post("/api/v1/matches/{match_id}/complete", response_model=schemas.MatchResponse)
+def complete_match(
+    match_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    match, listing, author, candidate = _get_match_bundle(db, match_id)
+    if candidate.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak uprawnień do aktualizacji tej propozycji.",
+        )
+    if match.status != "ACCEPTED":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Można zakończyć tylko zaakceptowaną wymianę.",
+        )
+
+    match.status = "COMPLETED"
+    match.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return _build_match_response(
+        db=db,
+        match=match,
+        listing=listing,
+        author=author,
+        candidate=candidate,
+        candidate_skills=_get_user_skills_list(db, candidate.id),
+        active_boosts=_get_active_boosts_map(db),
+    )
+
+
+@app.post("/api/v1/matches/{match_id}/respond", response_model=schemas.MatchResponse)
+def respond_to_match(
+    match_id: int,
+    data: schemas.MatchRespondRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    match, listing, author, candidate = _get_match_bundle(db, match_id)
+    if author.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tylko autor ogłoszenia może odpowiadać na otrzymane propozycje.",
+        )
+
+    clean_msg = data.message.strip()
+    if data.action == "REPLY":
+        if not clean_msg:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Wpisz odpowiedź przed wysłaniem.",
+            )
+    elif data.action == "ACCEPT":
+        if match.status != "PENDING":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Można zaakceptować tylko oczekującą propozycję.",
+            )
+        match.status = "ACCEPTED"
+        db.query(models.MatchMember).filter(
+            models.MatchMember.match_id == match.id
+        ).update({"accepted": True})
+    elif data.action == "REJECT":
+        if match.status not in ("PENDING", "ACCEPTED"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Nie można odrzucić propozycji w bieżącym statusie.",
+            )
+        match.status = "REJECTED"
+        db.query(models.MatchMember).filter(
+            models.MatchMember.match_id == match.id
+        ).update({"accepted": False})
+    elif data.action == "COMPLETE":
+        if match.status != "ACCEPTED":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Można zakończyć tylko zaakceptowaną wymianę.",
+            )
+        match.status = "COMPLETED"
+
+    if clean_msg:
+        db.add(
+            models.MatchMessage(
+                match_id=match.id,
+                sender_user_id=current_user.id,
+                sender_role="author",
+                sender_name=current_user.name or current_user.email,
+                text=clean_msg,
+            )
+        )
+
+    match.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return _build_match_response(
+        db=db,
+        match=match,
+        listing=listing,
+        author=author,
+        candidate=candidate,
+        candidate_skills=_get_user_skills_list(db, candidate.id),
+        active_boosts=_get_active_boosts_map(db),
     )
 
 

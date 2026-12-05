@@ -52,6 +52,7 @@ class Listing(Base):
     title: Mapped[str]
     description: Mapped[str] = mapped_column(default="")
     pillar: Mapped[str] = mapped_column(default="przedmioty")  # przedmioty / uslugi / spolecznosc
+    status: Mapped[str] = mapped_column(default="ACTIVE")  # ACTIVE / PAUSED / CLOSED
     time_mode: Mapped[str] = mapped_column(default="FLEXIBLE")  # FLEXIBLE lub STRICT
     starts_at: Mapped[datetime | None]
     ends_at: Mapped[datetime | None]
@@ -96,6 +97,7 @@ class Match(Base):
     match_score: Mapped[int] = mapped_column(default=0)
     status: Mapped[str] = mapped_column(default="PENDING")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
 class MatchMember(Base):  # Kto bierze udział w wymianie
@@ -117,3 +119,15 @@ class MatchOfferedItem(Base):
     match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"))
     item_id: Mapped[int] = mapped_column(ForeignKey("catalog_items.id"))
     quantity: Mapped[float] = mapped_column(default=1.0)
+
+
+class MatchMessage(Base):
+    __tablename__ = "match_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"))
+    sender_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    sender_role: Mapped[str]  # "candidate" or "author"
+    sender_name: Mapped[str]
+    text: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
