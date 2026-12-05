@@ -1,2 +1,3 @@
 # flow-hackathon-2026
-coś tu będzie
+
+płyniemy jak rzeka
