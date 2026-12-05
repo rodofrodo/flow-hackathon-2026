@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { authApi } from "../services/api";
-import { isMockActive } from "../services/apiClient";
 
 const QUICK_CITIES = ["Gliwice", "Katowice", "Kraków"];
 
@@ -597,9 +596,9 @@ export default function AuthPanel({ onAuthSuccess }) {
             </button>
           </div>
 
-          {isMockActive() && mode === "login" && (
+          {mode === "login" && (
             <button type="button" className="btn btn-sm" onClick={handleUseDemoAccount}>
-              Użyj konta demo (marek@barter.local)
+              Użyj konta testowego (marek@barter.local)
             </button>
           )}
         </div>

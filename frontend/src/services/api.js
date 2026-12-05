@@ -1,4 +1,4 @@
-import { apiRequest } from "./apiClient";
+import { apiRequest, clearAuthToken, setAuthToken } from "./apiClient";
 
 function unwrapList(data, key) {
   if (Array.isArray(data)) return data;
@@ -8,22 +8,34 @@ function unwrapList(data, key) {
 }
 
 export const authApi = {
-  login(payload) {
-    return apiRequest("/api/v1/auth/login", {
+  async login(payload) {
+    const data = await apiRequest("/api/v1/auth/login", {
       method: "POST",
       body: payload,
     });
+    if (data?.access_token) {
+      setAuthToken(data.access_token);
+    }
+    return data;
   },
-  register(payload) {
-    return apiRequest("/api/v1/auth/register", {
+  async register(payload) {
+    const data = await apiRequest("/api/v1/auth/register", {
       method: "POST",
       body: payload,
     });
+    if (data?.access_token) {
+      setAuthToken(data.access_token);
+    }
+    return data;
   },
-  logout() {
-    return apiRequest("/api/v1/auth/logout", {
-      method: "POST",
-    });
+  async logout() {
+    try {
+      return await apiRequest("/api/v1/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      clearAuthToken();
+    }
   },
   getMe() {
     return apiRequest("/api/v1/users/me");

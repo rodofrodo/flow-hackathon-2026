@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { catalogApi, listingsApi } from "../services/api";
-import { isMockActive } from "../services/apiClient";
 import CatalogItemSelector from "./CatalogItemSelector";
 
 const PILLAR_OPTIONS = [
@@ -260,11 +259,9 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
           <span className={`pill-badge ${readinessCount === 4 ? "pill-green" : "pill-gray"}`}>
             Gotowe: {readinessCount} / 4
           </span>
-          {isMockActive() && (
-            <button type="button" className="btn btn-sm" onClick={handleFillExample}>
-              Wypełnij przykład
-            </button>
-          )}
+          <button type="button" className="btn btn-sm" onClick={handleFillExample}>
+            Wypełnij przykład
+          </button>
         </div>
       </div>
 
