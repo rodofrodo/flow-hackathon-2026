@@ -101,7 +101,7 @@ export default function AuthPanel({ onAuthSuccess }) {
     setLocationLabel(city);
     setUsingGps(false);
     setCoords(null);
-    setGeoHint({ type: "ok", text: `Wybrano lokalizację: ${city}.` });
+    setGeoHint({ type: "ok", text: `✓ Wybrano lokalizację: ${city}` });
   }
 
   function handleUseMyLocation() {
@@ -149,6 +149,7 @@ export default function AuthPanel({ onAuthSuccess }) {
   // Live validation states
   const cleanName = fullName.trim();
   const hasTwoWords = cleanName.split(/\s+/).filter(Boolean).length >= 2;
+  const showNameHint = hasTwoWords || focusedField === "fullName" || cleanName.length > 0;
   const nameInputClass =
     cleanName.length === 0
       ? ""
@@ -161,6 +162,11 @@ export default function AuthPanel({ onAuthSuccess }) {
   const cleanUsername = username.trim();
   const usernameHasSpaces = /\s/.test(username);
   const usernameValid = cleanUsername.length >= 3 && !usernameHasSpaces;
+  const showUsernameHint =
+    usernameHasSpaces ||
+    usernameValid ||
+    cleanUsername.length > 0 ||
+    focusedField === "username";
   const usernameInputClass =
     username.length === 0
       ? ""
@@ -172,6 +178,8 @@ export default function AuthPanel({ onAuthSuccess }) {
 
   const cleanEmail = email.trim();
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+  const showEmailHint =
+    emailValid || (touched.email && cleanEmail.length > 0) || focusedField === "email";
   const emailInputClass =
     cleanEmail.length === 0
       ? ""
@@ -183,6 +191,7 @@ export default function AuthPanel({ onAuthSuccess }) {
 
   const pwdEval = evaluatePassword(password);
   const pwdMeta = STRENGTH_META[pwdEval.score];
+  const showPasswordMeter = password.length > 0 || focusedField === "password";
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -258,7 +267,12 @@ export default function AuthPanel({ onAuthSuccess }) {
   return (
     <div className="auth-wrapper">
       <section className="auth-card">
-        <div className="auth-segmented" role="tablist" aria-label="Tryb uwierzytelniania">
+        <div
+          className={`auth-segmented ${mode === "register" ? "register" : ""}`}
+          role="tablist"
+          aria-label="Tryb uwierzytelniania"
+        >
+          <span className="auth-segmented-thumb" aria-hidden="true" />
           <button
             type="button"
             role="tab"
@@ -290,7 +304,7 @@ export default function AuthPanel({ onAuthSuccess }) {
 
         {error && <div className="alert-box alert-error">{error}</div>}
 
-        <form onSubmit={handleSubmit}>
+        <form key={mode} className="auth-form-body" onSubmit={handleSubmit}>
           {mode === "login" ? (
             <>
               <div className="field-group">
@@ -352,18 +366,22 @@ export default function AuthPanel({ onAuthSuccess }) {
                   autoComplete="name"
                   required
                 />
-                <div className="field-hint-row">
-                  {hasTwoWords ? (
-                    <span className="hint-pill hint-ok">✓ Wyświetlane jako „{cleanName}”</span>
-                  ) : focusedField === "fullName" || cleanName.length > 0 ? (
-                    <span className="hint-pill hint-neutral">
-                      Podaj imię i nazwisko widoczne przy ogłoszeniach
-                    </span>
-                  ) : null}
+                <div className={`collapse-reveal ${showNameHint ? "open" : ""}`}>
+                  <div className="collapse-reveal-inner">
+                    <div className="field-hint-row">
+                      {hasTwoWords ? (
+                        <span className="hint-pill hint-ok">✓ Wyświetlane jako „{cleanName}”</span>
+                      ) : (
+                        <span className="hint-pill hint-neutral">
+                          Podaj imię i nazwisko widoczne przy ogłoszeniach
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid-2">
+              <div className="auth-grid-2">
                 <div className="field-group">
                   <label className="field-label" htmlFor="auth-username">
                     Nazwa użytkownika
@@ -380,18 +398,22 @@ export default function AuthPanel({ onAuthSuccess }) {
                     autoComplete="username"
                     required
                   />
-                  <div className="field-hint-row">
-                    {usernameHasSpaces ? (
-                      <span className="hint-pill hint-error">✕ Bez spacji</span>
-                    ) : usernameValid ? (
-                      <span className="hint-pill hint-ok">✓ @{cleanUsername}</span>
-                    ) : cleanUsername.length > 0 ? (
-                      <span className="hint-pill hint-warn">
-                        Jeszcze {3 - cleanUsername.length} zn. (min. 3)
-                      </span>
-                    ) : focusedField === "username" ? (
-                      <span className="hint-pill hint-neutral">Twój unikalny @handle</span>
-                    ) : null}
+                  <div className={`collapse-reveal ${showUsernameHint ? "open" : ""}`}>
+                    <div className="collapse-reveal-inner">
+                      <div className="field-hint-row">
+                        {usernameHasSpaces ? (
+                          <span className="hint-pill hint-error">✕ Bez spacji</span>
+                        ) : usernameValid ? (
+                          <span className="hint-pill hint-ok">✓ @{cleanUsername}</span>
+                        ) : cleanUsername.length > 0 ? (
+                          <span className="hint-pill hint-warn">
+                            Jeszcze {3 - cleanUsername.length} zn. (min. 3)
+                          </span>
+                        ) : (
+                          <span className="hint-pill hint-neutral">Twój unikalny @handle</span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -411,14 +433,18 @@ export default function AuthPanel({ onAuthSuccess }) {
                     autoComplete="email"
                     required
                   />
-                  <div className="field-hint-row">
-                    {emailValid ? (
-                      <span className="hint-pill hint-ok">✓ Poprawny e-mail</span>
-                    ) : touched.email && cleanEmail.length > 0 ? (
-                      <span className="hint-pill hint-error">Sprawdź format adresu e-mail</span>
-                    ) : focusedField === "email" ? (
-                      <span className="hint-pill hint-neutral">Do logowania i powiadomień</span>
-                    ) : null}
+                  <div className={`collapse-reveal ${showEmailHint ? "open" : ""}`}>
+                    <div className="collapse-reveal-inner">
+                      <div className="field-hint-row">
+                        {emailValid ? (
+                          <span className="hint-pill hint-ok">✓ Poprawny e-mail</span>
+                        ) : touched.email && cleanEmail.length > 0 ? (
+                          <span className="hint-pill hint-error">Sprawdź format adresu</span>
+                        ) : (
+                          <span className="hint-pill hint-neutral">Do logowania i powiadomień</span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -451,8 +477,8 @@ export default function AuthPanel({ onAuthSuccess }) {
                   </button>
                 </div>
 
-                {(password.length > 0 || focusedField === "password") && (
-                  <div>
+                <div className={`collapse-reveal ${showPasswordMeter ? "open" : ""}`}>
+                  <div className="collapse-reveal-inner">
                     <div className="strength-meter" aria-hidden="true">
                       {[1, 2, 3, 4].map((seg) => (
                         <div
@@ -486,7 +512,7 @@ export default function AuthPanel({ onAuthSuccess }) {
                       </span>
                     </div>
                   </div>
-                )}
+                </div>
               </div>
 
               <div className="field-group">
@@ -520,7 +546,7 @@ export default function AuthPanel({ onAuthSuccess }) {
                 </div>
 
                 {geoHint.text ? (
-                  <div className="field-hint-row">
+                  <div className="field-hint-row" style={{ marginTop: "6px" }}>
                     <span className={`hint-pill hint-${geoHint.type || "neutral"}`}>
                       {geoHint.text}
                     </span>
@@ -540,7 +566,7 @@ export default function AuthPanel({ onAuthSuccess }) {
                     ))}
                   </div>
                 ) : (
-                  <div className="field-hint-row">
+                  <div className="field-hint-row" style={{ marginTop: "6px" }}>
                     <span className="hint-pill hint-ok">
                       ✓ Używane do obliczania odległości w ogłoszeniach
                     </span>

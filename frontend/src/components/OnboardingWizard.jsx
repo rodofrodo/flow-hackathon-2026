@@ -49,6 +49,7 @@ function getInitials(name, username) {
 
 export default function OnboardingWizard({ user, onSkip, onComplete }) {
   const [stepIndex, setStepIndex] = useState(0);
+  const [direction, setDirection] = useState("forward");
 
   const [bio, setBio] = useState(user?.bio || "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
@@ -104,6 +105,12 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
       return sum + Math.round(base * lvl * SKILL_WEIGHT_ALPHA);
     }, 0);
   }, [skills, catalogSkills]);
+
+  function goToStep(nextIndex) {
+    if (nextIndex === stepIndex) return;
+    setDirection(nextIndex > stepIndex ? "forward" : "backward");
+    setStepIndex(nextIndex);
+  }
 
   function processAvatarFile(file) {
     setAvatarError("");
@@ -232,7 +239,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 className={`wizard-step-pill ${
                   idx === stepIndex ? "active" : idx < stepIndex ? "done" : ""
                 }`}
-                onClick={() => setStepIndex(idx)}
+                onClick={() => goToStep(idx)}
               >
                 {idx < stepIndex ? "✓ " : `${idx + 1}. `}
                 {step.label}
@@ -249,7 +256,10 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
           <div className="wizard-progress-fill" style={{ width: `${progressPercent}%` }} />
         </div>
 
-        <div key={currentStep.id} className="wizard-step-body">
+        <div
+          key={currentStep.id}
+          className={`wizard-step-body ${direction === "backward" ? "dir-backward" : "dir-forward"}`}
+        >
           {/* Karta 1: Powitanie */}
           {currentStep.id === "welcome" && (
             <div>
@@ -307,7 +317,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => setStepIndex(1)}
+                  onClick={() => goToStep(1)}
                 >
                   Konfiguruj profil →
                 </button>
@@ -439,17 +449,17 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
               </div>
 
               <div className="wizard-actions">
-                <button type="button" className="btn" onClick={() => setStepIndex(0)}>
+                <button type="button" className="btn" onClick={() => goToStep(0)}>
                   ← Wstecz
                 </button>
                 <div style={{ display: "flex", gap: "8px" }}>
-                  <button type="button" className="btn" onClick={() => setStepIndex(2)}>
+                  <button type="button" className="btn" onClick={() => goToStep(2)}>
                     Pomiń krok
                   </button>
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => setStepIndex(2)}
+                    onClick={() => goToStep(2)}
                   >
                     Dalej →
                   </button>
@@ -575,13 +585,13 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
               )}
 
               <div className="wizard-actions" style={{ marginTop: "20px" }}>
-                <button type="button" className="btn" onClick={() => setStepIndex(1)}>
+                <button type="button" className="btn" onClick={() => goToStep(1)}>
                   ← Wstecz
                 </button>
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => setStepIndex(3)}
+                  onClick={() => goToStep(3)}
                 >
                   Podsumowanie →
                 </button>
@@ -682,7 +692,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                     type="button"
                     className={`completeness-item ${item.done ? "done" : ""}`}
                     onClick={() => {
-                      if (!item.done) setStepIndex(item.targetStep);
+                      if (!item.done) goToStep(item.targetStep);
                     }}
                   >
                     <span>
@@ -701,7 +711,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                   type="button"
                   className="btn"
                   disabled={saving}
-                  onClick={() => setStepIndex(2)}
+                  onClick={() => goToStep(2)}
                 >
                   ← Wstecz
                 </button>

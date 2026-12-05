@@ -174,7 +174,7 @@ export default function App() {
             }}
           />
         ) : (
-          <>
+          <div key={activeTab} className="view-transition">
             {activeTab === "feed" && (
               <>
                 <section className="top-nav">
@@ -281,7 +281,7 @@ export default function App() {
                 onRequireAuth={() => setActiveTab("profile")}
               />
             )}
-          </>
+          </div>
         )}
 
         {proposalTarget && (
