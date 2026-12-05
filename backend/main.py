@@ -30,11 +30,11 @@ def test_all():
         return {
             "backend": "OK",
             "database": "OK" if result == 1 else "BŁĄD",
-            "message": "Połączenie Backend + PostgreSQL działa!"
+            "message": "Połączenie Backend + PostgreSQL działa!12421"
         }
     except Exception as e:
         return {"backend": "OK", "database": "BŁĄD", "error": str(e)}
 
 @app.get("/")
 def root():
-    return {"Marek - status": "ok", "message": "API działa! Wejdź na /docs lub /api/test-all"}
+    return {"status": "ok", "message": "API działa! Wejdź na /docs lub /api/test-all"}
