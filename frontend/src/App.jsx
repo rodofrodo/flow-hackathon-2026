@@ -7,20 +7,14 @@ import ProfileView from "./components/ProfileView";
 import ProposeExchangeModal from "./components/ProposeExchangeModal";
 import TopNav from "./components/TopNav";
 import { authApi, listingsApi, matchesApi } from "./services/api";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+import { getApiMode } from "./services/apiClient";
+import { resetMockState } from "./services/mockService";
 
 const PILLARS = [
   { id: "wszystkie", label: "Wszystkie" },
   { id: "przedmioty", label: "Przedmioty" },
   { id: "uslugi", label: "Usługi" },
   { id: "spolecznosc", label: "Społeczność" },
-];
-
-const NAV_TABS = [
-  { id: "feed", label: "Feed" },
-  { id: "create", label: "Dodaj ogłoszenie" },
-  { id: "profile", label: "Mój profil" },
 ];
 
 export default function App() {
@@ -30,6 +24,7 @@ export default function App() {
   const [matches, setMatches] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [feedError, setFeedError] = useState("");
+  const [apiMode, setApiMode] = useState(() => getApiMode());
 
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [onlyFarmers, setOnlyFarmers] = useState(false);
@@ -42,6 +37,8 @@ export default function App() {
         authApi.getMe(),
         listingsApi.getFeed(),
       ]);
+
+      setApiMode(getApiMode());
 
       const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
       setUser(currentUser);
@@ -69,6 +66,8 @@ export default function App() {
     Promise.allSettled([authApi.getMe(), listingsApi.getFeed()]).then(
       async ([meResult, feedResult]) => {
         if (!active) return;
+        setApiMode(getApiMode());
+
         const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
         setUser(currentUser);
 
@@ -105,46 +104,12 @@ export default function App() {
     await loadWorkspaceData();
   }
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function fetchFeed() {
-      setLoading(true);
-      try {
-        const res = await fetch(`${API_URL}/api/v1/listings/feed`);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const data = await res.json();
-
-        // Obsługa zarówno zwykłej tablicy, jak i obiektu { items: [...] }
-        const items = Array.isArray(data) ? data : data.items;
-        if (!Array.isArray(items)) {
-          throw new Error("Nieprawidłowy format odpowiedzi z API");
-        }
-
-        if (isMounted) {
-          setListings(items);
-          setUsingMock(false);
-        }
-      } catch (err) {
-        console.warn("Backend /api/v1/listings/feed niedostępny — używam mockListings:", err.message);
-        if (isMounted) {
-          setListings(mockListings);
-          setUsingMock(true);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    fetchFeed();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  async function handleResetDemo() {
+    resetMockState();
+    setProposalTarget(null);
+    setFeedNotice("Przywrócono domyślne dane demonstracyjne.");
+    await loadWorkspaceData();
+  }
 
   const filteredListings = useMemo(() => {
     return listings
@@ -176,6 +141,8 @@ export default function App() {
           user={user}
           matchesCount={matches.length}
           onLogout={handleLogout}
+          apiMode={apiMode}
+          onResetDemo={handleResetDemo}
         />
 
         {activeTab === "feed" && (
