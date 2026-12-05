@@ -2,6 +2,16 @@ import { useState } from "react";
 import { authApi } from "../services/api";
 import { isMockActive } from "../services/apiClient";
 
+const QUICK_CITIES = ["Gliwice", "Katowice", "Kraków"];
+
+const STRENGTH_META = {
+  0: { label: "Wpisz hasło", cls: "" },
+  1: { label: "Słabe", cls: "lvl-1" },
+  2: { label: "Średnie", cls: "lvl-2" },
+  3: { label: "Dobre", cls: "lvl-3" },
+  4: { label: "Silne", cls: "lvl-4" },
+};
+
 async function resolveCityLabel(lat, lng) {
   try {
     const controller = new AbortController();
@@ -20,6 +30,23 @@ async function resolveCityLabel(lat, lng) {
   }
 }
 
+function evaluatePassword(pwd) {
+  const hasMinLength = pwd.length >= 6;
+  const hasDigit = /\d/.test(pwd);
+  const hasUpper = /[A-ZĄĆĘŁŃÓŚŹŻ]/.test(pwd);
+  const hasLong = pwd.length >= 10;
+
+  let score = 0;
+  if (pwd.length > 0) {
+    score = 1;
+    if (hasMinLength) score = 2;
+    if (hasMinLength && (hasDigit || hasUpper)) score = 3;
+    if (hasMinLength && hasDigit && (hasUpper || hasLong)) score = 4;
+  }
+
+  return { score, hasMinLength, hasDigit, hasUpper };
+}
+
 export default function AuthPanel({ onAuthSuccess }) {
   const [mode, setMode] = useState("login");
 
@@ -30,6 +57,9 @@ export default function AuthPanel({ onAuthSuccess }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
+  const [focusedField, setFocusedField] = useState("");
+  const [touched, setTouched] = useState({});
+
   const [locationLabel, setLocationLabel] = useState("");
   const [coords, setCoords] = useState(null);
   const [usingGps, setUsingGps] = useState(false);
@@ -39,9 +69,16 @@ export default function AuthPanel({ onAuthSuccess }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  function markTouched(field) {
+    setFocusedField("");
+    setTouched((prev) => ({ ...prev, [field]: true }));
+  }
+
   function switchMode(nextMode) {
     setMode(nextMode);
     setError("");
+    setTouched({});
+    setFocusedField("");
   }
 
   function handleUseDemoAccount() {
@@ -60,6 +97,13 @@ export default function AuthPanel({ onAuthSuccess }) {
     }
   }
 
+  function handleQuickCity(city) {
+    setLocationLabel(city);
+    setUsingGps(false);
+    setCoords(null);
+    setGeoHint({ type: "ok", text: `Wybrano lokalizację: ${city}.` });
+  }
+
   function handleUseMyLocation() {
     if (!navigator.geolocation) {
       setGeoHint({
@@ -70,7 +114,7 @@ export default function AuthPanel({ onAuthSuccess }) {
     }
 
     setGeoLoading(true);
-    setGeoHint({ type: "", text: "Pobieranie bieżącej lokalizacji..." });
+    setGeoHint({ type: "neutral", text: "Pobieranie bieżącej lokalizacji..." });
 
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -83,10 +127,10 @@ export default function AuthPanel({ onAuthSuccess }) {
         setUsingGps(true);
         setLocationLabel(city || "Moja bieżąca lokalizacja (GPS)");
         setGeoHint({
-          type: "success",
+          type: "ok",
           text: city
-            ? `Wykryto lokalizację: ${city} (GPS aktywny).`
-            : "Pobrano Twoją bieżącą lokalizację z przeglądarki.",
+            ? `✓ Wykryto: ${city} (GPS aktywny)`
+            : "✓ Pobrano bieżącą lokalizację z przeglądarki",
         });
         setGeoLoading(false);
       },
@@ -95,12 +139,50 @@ export default function AuthPanel({ onAuthSuccess }) {
         setGeoLoading(false);
         setGeoHint({
           type: "error",
-          text: "Nie udało się pobrać lokalizacji (brak zgody lub sygnału). Wpisz miejscowość ręcznie.",
+          text: "Brak zgody lub sygnału GPS — wpisz miejscowość ręcznie.",
         });
       },
       { enableHighAccuracy: false, timeout: 8000 },
     );
   }
+
+  // Live validation states
+  const cleanName = fullName.trim();
+  const hasTwoWords = cleanName.split(/\s+/).filter(Boolean).length >= 2;
+  const nameInputClass =
+    cleanName.length === 0
+      ? ""
+      : hasTwoWords
+        ? "is-valid"
+        : touched.fullName
+          ? "is-invalid"
+          : "";
+
+  const cleanUsername = username.trim();
+  const usernameHasSpaces = /\s/.test(username);
+  const usernameValid = cleanUsername.length >= 3 && !usernameHasSpaces;
+  const usernameInputClass =
+    username.length === 0
+      ? ""
+      : usernameValid
+        ? "is-valid"
+        : usernameHasSpaces || touched.username
+          ? "is-invalid"
+          : "";
+
+  const cleanEmail = email.trim();
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+  const emailInputClass =
+    cleanEmail.length === 0
+      ? ""
+      : emailValid
+        ? "is-valid"
+        : touched.email
+          ? "is-invalid"
+          : "";
+
+  const pwdEval = evaluatePassword(password);
+  const pwdMeta = STRENGTH_META[pwdEval.score];
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -129,28 +211,23 @@ export default function AuthPanel({ onAuthSuccess }) {
       return;
     }
 
-    const cleanName = fullName.trim();
-    const cleanUsername = username.trim();
-    const cleanEmail = email.trim();
-    const cleanLocation = locationLabel.trim();
-
     if (!cleanName) {
       setError("Podaj imię i nazwisko.");
       return;
     }
-    if (cleanUsername.length < 3 || /\s/.test(cleanUsername)) {
+    if (!usernameValid) {
       setError("Nazwa użytkownika musi mieć min. 3 znaki i nie może zawierać spacji.");
       return;
     }
-    if (!cleanEmail || !cleanEmail.includes("@")) {
+    if (!emailValid) {
       setError("Podaj poprawny adres e-mail.");
       return;
     }
-    if (password.length < 6) {
+    if (!pwdEval.hasMinLength) {
       setError("Hasło powinno mieć co najmniej 6 znaków.");
       return;
     }
-    if (!cleanLocation) {
+    if (!locationLabel.trim()) {
       setError("Wpisz miejscowość lub kliknij przycisk „Moja lokalizacja”.");
       return;
     }
@@ -164,7 +241,7 @@ export default function AuthPanel({ onAuthSuccess }) {
         email: cleanEmail,
         password,
         location: {
-          label: cleanLocation,
+          label: locationLabel.trim(),
           lat: coords?.lat ?? 50.2945,
           lng: coords?.lng ?? 18.6714,
           source: usingGps ? "gps" : "manual",
@@ -208,7 +285,7 @@ export default function AuthPanel({ onAuthSuccess }) {
         <p className="auth-lead">
           {mode === "login"
             ? "Zaloguj się, aby zarządzać umiejętnościami i wysyłać propozycje wymiany."
-            : "Wypełnij podstawowe dane — po rejestracji przeprowadzimy Cię przez konfigurację profilu i umiejętności."}
+            : "Wpisz dane konta — po utworzeniu przejdziesz przez krótki samouczek profilu."}
         </p>
 
         {error && <div className="alert-box alert-error">{error}</div>}
@@ -266,13 +343,24 @@ export default function AuthPanel({ onAuthSuccess }) {
                 <input
                   id="auth-fullname"
                   type="text"
-                  className="auth-input"
-                  placeholder="np. Marek Kowalski"
+                  className={`auth-input ${nameInputClass}`}
+                  placeholder="Marek Kowalski"
                   value={fullName}
+                  onFocus={() => setFocusedField("fullName")}
+                  onBlur={() => markTouched("fullName")}
                   onChange={(e) => setFullName(e.target.value)}
                   autoComplete="name"
                   required
                 />
+                <div className="field-hint-row">
+                  {hasTwoWords ? (
+                    <span className="hint-pill hint-ok">✓ Wyświetlane jako „{cleanName}”</span>
+                  ) : focusedField === "fullName" || cleanName.length > 0 ? (
+                    <span className="hint-pill hint-neutral">
+                      Podaj imię i nazwisko widoczne przy ogłoszeniach
+                    </span>
+                  ) : null}
+                </div>
               </div>
 
               <div className="grid-2">
@@ -283,13 +371,28 @@ export default function AuthPanel({ onAuthSuccess }) {
                   <input
                     id="auth-username"
                     type="text"
-                    className="auth-input"
-                    placeholder="np. marek_k"
+                    className={`auth-input ${usernameInputClass}`}
+                    placeholder="marek_k"
                     value={username}
+                    onFocus={() => setFocusedField("username")}
+                    onBlur={() => markTouched("username")}
                     onChange={(e) => setUsername(e.target.value)}
                     autoComplete="username"
                     required
                   />
+                  <div className="field-hint-row">
+                    {usernameHasSpaces ? (
+                      <span className="hint-pill hint-error">✕ Bez spacji</span>
+                    ) : usernameValid ? (
+                      <span className="hint-pill hint-ok">✓ @{cleanUsername}</span>
+                    ) : cleanUsername.length > 0 ? (
+                      <span className="hint-pill hint-warn">
+                        Jeszcze {3 - cleanUsername.length} zn. (min. 3)
+                      </span>
+                    ) : focusedField === "username" ? (
+                      <span className="hint-pill hint-neutral">Twój unikalny @handle</span>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="field-group">
@@ -299,13 +402,24 @@ export default function AuthPanel({ onAuthSuccess }) {
                   <input
                     id="auth-email"
                     type="email"
-                    className="auth-input"
+                    className={`auth-input ${emailInputClass}`}
                     placeholder="marek@example.com"
                     value={email}
+                    onFocus={() => setFocusedField("email")}
+                    onBlur={() => markTouched("email")}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
                     required
                   />
+                  <div className="field-hint-row">
+                    {emailValid ? (
+                      <span className="hint-pill hint-ok">✓ Poprawny e-mail</span>
+                    ) : touched.email && cleanEmail.length > 0 ? (
+                      <span className="hint-pill hint-error">Sprawdź format adresu e-mail</span>
+                    ) : focusedField === "email" ? (
+                      <span className="hint-pill hint-neutral">Do logowania i powiadomień</span>
+                    ) : null}
+                  </div>
                 </div>
               </div>
 
@@ -317,9 +431,13 @@ export default function AuthPanel({ onAuthSuccess }) {
                   <input
                     id="auth-register-password"
                     type={showPassword ? "text" : "password"}
-                    className="auth-input"
-                    placeholder="Minimum 6 znaków"
+                    className={`auth-input ${
+                      password.length === 0 ? "" : pwdEval.hasMinLength ? "is-valid" : "is-invalid"
+                    }`}
+                    placeholder="Utwórz silne hasło"
                     value={password}
+                    onFocus={() => setFocusedField("password")}
+                    onBlur={() => markTouched("password")}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete="new-password"
                     required
@@ -332,6 +450,43 @@ export default function AuthPanel({ onAuthSuccess }) {
                     {showPassword ? "Ukryj" : "Pokaż"}
                   </button>
                 </div>
+
+                {(password.length > 0 || focusedField === "password") && (
+                  <div>
+                    <div className="strength-meter" aria-hidden="true">
+                      {[1, 2, 3, 4].map((seg) => (
+                        <div
+                          key={seg}
+                          className={`strength-segment ${pwdEval.score >= seg ? pwdMeta.cls : ""}`}
+                        />
+                      ))}
+                    </div>
+                    <div className="strength-checks">
+                      <div className="strength-tags">
+                        <span className={`strength-tag ${pwdEval.hasMinLength ? "met" : ""}`}>
+                          {pwdEval.hasMinLength ? "✓" : "•"} 6+ znaków
+                        </span>
+                        <span className={`strength-tag ${pwdEval.hasDigit ? "met" : ""}`}>
+                          {pwdEval.hasDigit ? "✓" : "•"} Cyfra
+                        </span>
+                        <span className={`strength-tag ${pwdEval.hasUpper ? "met" : ""}`}>
+                          {pwdEval.hasUpper ? "✓" : "•"} Wielka litera
+                        </span>
+                      </div>
+                      <span
+                        className={`hint-pill ${
+                          pwdEval.score >= 3
+                            ? "hint-ok"
+                            : pwdEval.score === 2
+                              ? "hint-warn"
+                              : "hint-neutral"
+                        }`}
+                      >
+                        {pwdMeta.label}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="field-group">
@@ -342,9 +497,11 @@ export default function AuthPanel({ onAuthSuccess }) {
                   <input
                     id="auth-location"
                     type="text"
-                    className="auth-input"
-                    placeholder="np. Gliwice"
+                    className={`auth-input ${locationLabel.trim() ? "is-valid" : ""}`}
+                    placeholder="Wpisz miasto lub użyj GPS"
                     value={locationLabel}
+                    onFocus={() => setFocusedField("location")}
+                    onBlur={() => markTouched("location")}
                     onChange={(e) => handleLocationInputChange(e.target.value)}
                     required
                   />
@@ -361,8 +518,33 @@ export default function AuthPanel({ onAuthSuccess }) {
                         : "📍 Moja lokalizacja"}
                   </button>
                 </div>
-                {geoHint.text && (
-                  <div className={`auth-geo-hint ${geoHint.type}`}>{geoHint.text}</div>
+
+                {geoHint.text ? (
+                  <div className="field-hint-row">
+                    <span className={`hint-pill hint-${geoHint.type || "neutral"}`}>
+                      {geoHint.text}
+                    </span>
+                  </div>
+                ) : !locationLabel.trim() ? (
+                  <div className="quick-city-row">
+                    <span style={{ fontSize: "11px", color: "#64748b" }}>Szybki wybór:</span>
+                    {QUICK_CITIES.map((city) => (
+                      <button
+                        key={city}
+                        type="button"
+                        className="quick-city-btn"
+                        onClick={() => handleQuickCity(city)}
+                      >
+                        {city}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="field-hint-row">
+                    <span className="hint-pill hint-ok">
+                      ✓ Używane do obliczania odległości w ogłoszeniach
+                    </span>
+                  </div>
                 )}
               </div>
             </>

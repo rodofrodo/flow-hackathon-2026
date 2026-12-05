@@ -818,3 +818,343 @@
     padding: 20px 16px;
   }
 }
+
+/* --- Reactive UX: Hints, Strength Meter, Dropzone & Live Indicators --- */
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wizard-step-body {
+  animation: cardFadeIn 0.2s ease-out;
+}
+
+.wizard-feature-tile {
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wizard-feature-tile:hover {
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.wizard-step-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wizard-step-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.wizard-step-pill:hover {
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.wizard-step-pill.active {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.wizard-step-pill.done {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.auth-input.is-valid {
+  border-color: #86efac;
+}
+
+.auth-input.is-valid:focus {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+.auth-input.is-invalid {
+  border-color: #fca5a5;
+}
+
+.auth-input.is-invalid:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.field-hint-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 3px;
+  min-height: 18px;
+  font-size: 12px;
+}
+
+.hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: color 0.2s ease;
+}
+
+.hint-neutral {
+  color: #475569;
+}
+
+.hint-ok {
+  color: #166534;
+  font-weight: 600;
+}
+
+.hint-warn {
+  color: #92400e;
+  font-weight: 600;
+}
+
+.hint-error {
+  color: #991b1b;
+  font-weight: 600;
+}
+
+.strength-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.strength-segment {
+  height: 4px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  transition: background-color 0.2s ease;
+}
+
+.strength-segment.lvl-1 {
+  background-color: #ef4444;
+}
+
+.strength-segment.lvl-2 {
+  background-color: #f59e0b;
+}
+
+.strength-segment.lvl-3 {
+  background-color: #0284c7;
+}
+
+.strength-segment.lvl-4 {
+  background-color: #16a34a;
+}
+
+.strength-checks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.strength-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.strength-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.strength-tag.met {
+  background-color: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.quick-city-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.quick-city-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.quick-city-btn:hover {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.avatar-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1.5px dashed #cbd5e1;
+  background-color: #f8fafc;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
+  margin-bottom: 16px;
+}
+
+.avatar-dropzone:hover,
+.avatar-dropzone.dragging {
+  border-color: #0f172a;
+  background-color: #f1f5f9;
+}
+
+.prompt-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.prompt-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+}
+
+.prompt-chip:hover {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.bio-meter-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.bio-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: #0f172a;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.bio-meter-fill.good {
+  background-color: #16a34a;
+}
+
+.impact-banner {
+  background: linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%);
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.impact-meter-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #dcfce7;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.impact-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: #16a34a;
+  transition: width 0.25s ease;
+}
+
+.level-btn {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.level-btn:hover {
+  border-color: #0f172a;
+  transform: translateY(-1px);
+}
+
+.completeness-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.completeness-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.completeness-item.done {
+  border-color: #bbf7d0;
+  background-color: #f0fdf4;
+  color: #166534;
+  cursor: default;
+}
+
+.completeness-item:not(.done):hover {
+  border-color: #0f172a;
+  background-color: #f8fafc;
+}

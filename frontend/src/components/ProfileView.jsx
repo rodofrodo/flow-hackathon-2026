@@ -25,6 +25,7 @@ export default function ProfileView({
   const [editingProfile, setEditingProfile] = useState(false);
   const [bioDraft, setBioDraft] = useState("");
   const [avatarDraft, setAvatarDraft] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef(null);
@@ -34,6 +35,14 @@ export default function ProfileView({
   }
 
   const initials = getInitials(user.name, user.username);
+  const trimmedDraftLen = bioDraft.trim().length;
+  const bioPercent = Math.min(100, Math.round((trimmedDraftLen / 120) * 100));
+  const bioStatus =
+    trimmedDraftLen === 0
+      ? { type: "neutral", text: "Dodaj krótki opis, żeby inni wiedzieli w czym pomagasz" }
+      : trimmedDraftLen < 30
+        ? { type: "warn", text: "Dobry początek — możesz dopisać czego szukasz" }
+        : { type: "ok", text: "✓ Świetny, czytelny opis profilu" };
 
   function openEdit() {
     setBioDraft(user.bio || "");
@@ -42,9 +51,8 @@ export default function ProfileView({
     setEditingProfile(true);
   }
 
-  function handleAvatarPick(e) {
+  function processAvatarFile(file) {
     setError("");
-    const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
@@ -66,6 +74,16 @@ export default function ProfileView({
       setError("Nie udało się odczytać zdjęcia.");
     };
     reader.readAsDataURL(file);
+  }
+
+  function handleAvatarPick(e) {
+    processAvatarFile(e.target.files?.[0]);
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    setIsDragging(false);
+    processAvatarFile(e.dataTransfer.files?.[0]);
   }
 
   async function handleSaveProfile(e) {
@@ -141,28 +159,51 @@ export default function ProfileView({
           <form onSubmit={handleSaveProfile} style={{ marginTop: "12px" }}>
             {error && <div className="alert-box alert-error">{error}</div>}
 
-            <div className="wizard-avatar-row">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={handleAvatarPick}
+            />
+
+            <div
+              className={`avatar-dropzone ${isDragging ? "dragging" : ""}`}
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+            >
               {avatarDraft ? (
                 <img src={avatarDraft} alt="Podgląd awatara" className="avatar-circle" />
               ) : (
                 <div className="avatar-circle avatar-initials">{initials}</div>
               )}
 
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    style={{ display: "none" }}
-                    onChange={handleAvatarPick}
-                  />
+              <div style={{ flex: "1 1 200px" }}>
+                <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+                  {isDragging
+                    ? "Upuść zdjęcie tutaj..."
+                    : avatarDraft
+                      ? "✓ Zdjęcie profilowe gotowe"
+                      : "Przeciągnij zdjęcie tutaj lub kliknij"}
+                </div>
+                <div style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
+                  PNG, JPG lub WebP do 2 MB
+                </div>
+                <div
+                  style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     type="button"
                     className="btn btn-sm"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    📷 {avatarDraft ? "Zmień zdjęcie" : "Wybierz zdjęcie"}
+                    📷 {avatarDraft ? "Zmień plik" : "Wybierz z dysku"}
                   </button>
                   {avatarDraft && (
                     <button
@@ -174,9 +215,6 @@ export default function ProfileView({
                     </button>
                   )}
                 </div>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  PNG, JPG lub WebP do 2 MB.
-                </span>
               </div>
             </div>
 
@@ -185,7 +223,9 @@ export default function ProfileView({
                 <label className="field-label" htmlFor="profile-bio-edit">
                   Opis profilu
                 </label>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>{bioDraft.length} / 280</span>
+                <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+                  {bioDraft.length} / 280
+                </span>
               </div>
               <textarea
                 id="profile-bio-edit"
@@ -195,6 +235,15 @@ export default function ProfileView({
                 value={bioDraft}
                 onChange={(e) => setBioDraft(e.target.value)}
               />
+              <div className="bio-meter-track" aria-hidden="true">
+                <div
+                  className={`bio-meter-fill ${trimmedDraftLen >= 30 ? "good" : ""}`}
+                  style={{ width: `${bioPercent}%` }}
+                />
+              </div>
+              <div className="field-hint-row">
+                <span className={`hint-pill hint-${bioStatus.type}`}>{bioStatus.text}</span>
+              </div>
             </div>
 
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
