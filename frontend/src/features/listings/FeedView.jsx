@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { PILLARS, TIME_FILTERS } from "../../config/constants.js";
 import { EmptyStateCard } from "../../shared/ui/index.js";
+import { listingsApi } from "../../services/api/index.js";
 import { useWorkspace } from "../../state/workspaceContext.js";
 import ListingCard from "./components/ListingCard.jsx";
 
@@ -10,7 +11,10 @@ export default function FeedView({
   onNavigateTab,
   onOpenProposalModal,
 }) {
-  const { user, activeSkills, listings, matches, loadingFeed, feedError } = useWorkspace();
+  const { user, activeSkills, listings, matches, loadingFeed, feedError, refreshWorkspace } =
+    useWorkspace();
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
 
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [timeFilter, setTimeFilter] = useState("ALL");
@@ -36,6 +40,20 @@ export default function FeedView({
       })
       .sort((a, b) => b.match_score - a.match_score);
   }, [listings, selectedPillar, timeFilter, searchQuery]);
+
+  async function handleDelete(listing) {
+    onClearNotice();
+    setDeleteError("");
+    setDeletingId(listing.id);
+    try {
+      await listingsApi.deleteListing(listing.id);
+      await refreshWorkspace();
+    } catch (err) {
+      setDeleteError(err.message || "Nie udało się usunąć ogłoszenia.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   function clearFilters() {
     setSelectedPillar("wszystkie");
@@ -143,6 +161,8 @@ export default function FeedView({
       {feedNotice && <div className="alert-box alert-success">{feedNotice}</div>}
       {feedError && <div className="alert-box alert-error">{feedError}</div>}
 
+      {deleteError && <div className="alert-box alert-error">{deleteError}</div>}
+
       <main className="stack-lg">
         {loadingFeed ? (
           <div className="profile-card">Ładowanie ogłoszeń...</div>
@@ -168,6 +188,8 @@ export default function FeedView({
                 listing={listing}
                 isOwnListing={isOwnListing}
                 existingProposal={existingProposal}
+                onDelete={handleDelete}
+                deleting={deletingId === listing.id}
                 onManageListing={() => onNavigateTab("my-listings")}
                 onOpenProposal={() => onNavigateTab("matches")}
                 onPropose={(target) => {

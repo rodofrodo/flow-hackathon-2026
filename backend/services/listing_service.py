@@ -1,6 +1,7 @@
-from datetime import datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
+from sqlalchemy import or_
 
 from core.exceptions import bad_request, forbidden, not_found, unprocessable
 from db import models
@@ -18,6 +19,13 @@ from services.scoring_service import (
     load_listing_items_map,
 )
 
+def not_expired():
+    """Warunek SQL: ogłoszenie STRICT po końcu okna jest przeterminowane."""
+    return or_(
+        models.Listing.time_mode != "STRICT",
+        models.Listing.ends_at.is_(None),
+        models.Listing.ends_at > datetime.now(timezone.utc),
+    )
 
 def get_owned_listing(
     db: Session,
@@ -69,7 +77,11 @@ def get_listings_feed(
     rows = (
         db.query(models.Listing, models.User)
         .join(models.User, models.Listing.user_id == models.User.id)
-        .filter(models.Listing.active.is_(True), models.Listing.status == "ACTIVE")
+        .filter(
+            models.Listing.active.is_(True),
+            models.Listing.status == "ACTIVE",
+            not_expired(),
+        )
         .order_by(models.Listing.created_at.desc())
         .all()
     )
