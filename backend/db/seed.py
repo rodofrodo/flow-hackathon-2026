@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,35 @@ SCHEMA_UPGRADE_STATEMENTS = [
     "ALTER TABLE matches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
 ]
 
+SQLITE_COLUMN_UPGRADES: list[tuple[str, str, str]] = [
+    ("users", "username", "VARCHAR"),
+    ("users", "bio", "VARCHAR NOT NULL DEFAULT ''"),
+    ("users", "avatar_url", "VARCHAR NOT NULL DEFAULT ''"),
+    ("users", "location_lat", "REAL NOT NULL DEFAULT 50.2945"),
+    ("users", "location_lng", "REAL NOT NULL DEFAULT 18.6714"),
+    ("users", "reputation_score", "REAL NOT NULL DEFAULT 5.0"),
+    ("users", "xp", "INTEGER NOT NULL DEFAULT 0"),
+    ("catalog_items", "type", "VARCHAR NOT NULL DEFAULT 'PRODUCT'"),
+    ("catalog_items", "default_unit", "VARCHAR NOT NULL DEFAULT 'szt.'"),
+    ("catalog_items", "base_market_points", "INTEGER NOT NULL DEFAULT 50"),
+    ("user_skills", "proficiency_level", "INTEGER NOT NULL DEFAULT 3"),
+    ("user_skills", "is_active", "BOOLEAN NOT NULL DEFAULT 1"),
+    ("listings", "pillar", "VARCHAR NOT NULL DEFAULT 'przedmioty'"),
+    ("listings", "location_label", "VARCHAR NOT NULL DEFAULT 'Gliwice'"),
+    ("listings", "location_lat", "REAL NOT NULL DEFAULT 50.2945"),
+    ("listings", "location_lng", "REAL NOT NULL DEFAULT 18.6714"),
+    ("listings", "status", "VARCHAR NOT NULL DEFAULT 'ACTIVE'"),
+    ("listings", "completion_xp_awarded", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("listing_items", "quantity", "REAL NOT NULL DEFAULT 1.0"),
+    ("listing_items", "unit", "VARCHAR"),
+    ("listing_items", "weight", "REAL NOT NULL DEFAULT 1.0"),
+    ("matches", "listing_id", "INTEGER REFERENCES listings(id)"),
+    ("matches", "candidate_user_id", "INTEGER REFERENCES users(id)"),
+    ("matches", "note", "VARCHAR NOT NULL DEFAULT ''"),
+    ("matches", "match_score", "INTEGER NOT NULL DEFAULT 0"),
+    ("matches", "updated_at", "DATETIME"),
+]
+
 INITIAL_CATALOG_ITEMS = [
     {"id": 201, "name": "Serwis elektryki / drobne naprawy", "kind": "service", "type": "SKILL", "default_unit": "godz.", "base_market_points": 60},
     {"id": 202, "name": "Transport busem", "kind": "service", "type": "SKILL", "default_unit": "kurs", "base_market_points": 80},
@@ -64,28 +93,47 @@ SEED_USER_XP = {
 }
 
 
-def ensure_schema_columns(db_engine: Engine) -> None:
-    """Idempotently add new columns to existing PostgreSQL tables."""
-    if db_engine.dialect.name != "postgresql":
-        return
-    with db_engine.begin() as conn:
-        xp_existed = (
-            conn.execute(
-                text(
-                    "SELECT 1 FROM information_schema.columns "
-                    "WHERE table_name = 'users' AND column_name = 'xp'"
-                )
-            ).scalar()
-            is not None
+def _seed_missing_user_xp(conn) -> None:
+    for email, initial_xp in SEED_USER_XP.items():
+        conn.execute(
+            text("UPDATE users SET xp = :xp WHERE email = :email AND xp = 0"),
+            {"xp": initial_xp, "email": email},
         )
-        for stmt in SCHEMA_UPGRADE_STATEMENTS:
-            conn.execute(text(stmt))
-        if not xp_existed:
-            for email, initial_xp in SEED_USER_XP.items():
+
+
+def ensure_schema_columns(db_engine: Engine) -> None:
+    """Idempotently add new columns to existing PostgreSQL and SQLite tables."""
+    if db_engine.dialect.name == "postgresql":
+        with db_engine.begin() as conn:
+            xp_existed = (
                 conn.execute(
-                    text("UPDATE users SET xp = :xp WHERE email = :email AND xp = 0"),
-                    {"xp": initial_xp, "email": email},
-                )
+                    text(
+                        "SELECT 1 FROM information_schema.columns "
+                        "WHERE table_name = 'users' AND column_name = 'xp'"
+                    )
+                ).scalar()
+                is not None
+            )
+            for stmt in SCHEMA_UPGRADE_STATEMENTS:
+                conn.execute(text(stmt))
+            if not xp_existed:
+                _seed_missing_user_xp(conn)
+        return
+
+    if db_engine.dialect.name == "sqlite":
+        with db_engine.begin() as conn:
+            inspector = inspect(conn)
+            cols_by_table = {
+                tbl: {c["name"] for c in inspector.get_columns(tbl)}
+                for tbl in inspector.get_table_names()
+            }
+            xp_existed = "xp" in cols_by_table.get("users", set())
+            for table, col, col_def in SQLITE_COLUMN_UPGRADES:
+                if table in cols_by_table and col not in cols_by_table[table]:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}"))
+                    cols_by_table[table].add(col)
+            if "users" in cols_by_table and not xp_existed:
+                _seed_missing_user_xp(conn)
 
 
 def seed_initial_data(db: Session) -> None:
