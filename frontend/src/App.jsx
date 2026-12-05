@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { mockListings } from "./mockListings";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import "./styles/app.css";
+import CreateListingForm from "./components/CreateListingForm";
 import ListingCard from "./components/ListingCard";
+import MatchesList from "./components/MatchesList";
+import ProfileView from "./components/ProfileView";
+import ProposeExchangeModal from "./components/ProposeExchangeModal";
+import TopNav from "./components/TopNav";
+import { authApi, listingsApi, matchesApi } from "./services/api";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -19,12 +25,85 @@ const NAV_TABS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("feed");
+  const [user, setUser] = useState(null);
   const [listings, setListings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
+  const [matches, setMatches] = useState([]);
+  const [loadingFeed, setLoadingFeed] = useState(true);
+  const [feedError, setFeedError] = useState("");
 
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [onlyFarmers, setOnlyFarmers] = useState(false);
+  const [proposalTarget, setProposalTarget] = useState(null);
+  const [feedNotice, setFeedNotice] = useState("");
+
+  const loadWorkspaceData = useCallback(async () => {
+    try {
+      const [meResult, feedResult] = await Promise.allSettled([
+        authApi.getMe(),
+        listingsApi.getFeed(),
+      ]);
+
+      const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
+      setUser(currentUser);
+
+      if (feedResult.status === "fulfilled") {
+        setListings(Array.isArray(feedResult.value) ? feedResult.value : []);
+        setFeedError("");
+      } else {
+        setFeedError(feedResult.reason?.message || "Nie udało się pobrać feedu ogłoszeń.");
+      }
+
+      if (currentUser) {
+        const myMatches = await matchesApi.listMatches().catch(() => []);
+        setMatches(Array.isArray(myMatches) ? myMatches : []);
+      } else {
+        setMatches([]);
+      }
+    } finally {
+      setLoadingFeed(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([authApi.getMe(), listingsApi.getFeed()]).then(
+      async ([meResult, feedResult]) => {
+        if (!active) return;
+        const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
+        setUser(currentUser);
+
+        if (feedResult.status === "fulfilled") {
+          setListings(Array.isArray(feedResult.value) ? feedResult.value : []);
+          setFeedError("");
+        } else {
+          setFeedError(feedResult.reason?.message || "Nie udało się pobrać feedu ogłoszeń.");
+        }
+
+        if (currentUser) {
+          const myMatches = await matchesApi.listMatches().catch(() => []);
+          if (active) setMatches(Array.isArray(myMatches) ? myMatches : []);
+        } else {
+          setMatches([]);
+        }
+        if (active) setLoadingFeed(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleLogout() {
+    await authApi.logout().catch(() => null);
+    setUser(null);
+    setMatches([]);
+    await loadWorkspaceData();
+  }
+
+  async function handleAuthSuccess(loggedUser) {
+    setUser(loggedUser);
+    await loadWorkspaceData();
+  }
 
   useEffect(() => {
     let isMounted = true;
@@ -75,127 +154,33 @@ export default function App() {
         const matchesFarmer = !onlyFarmers || item.author?.is_verified_farmer;
         return matchesPillar && matchesFarmer;
       })
-      .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0));
+      .sort((a, b) => b.match_score - a.match_score);
   }, [listings, selectedPillar, onlyFarmers]);
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        backgroundColor: "#f8fafc",
-        fontFamily: "system-ui, -apple-system, sans-serif",
-        color: "#0f172a",
-      }}
-    >
-      {/* Górny pasek nawigacji */}
-      <nav
-        style={{
-          backgroundColor: "#ffffff",
-          borderBottom: "1px solid #e2e8f0",
-          padding: "12px 16px",
-          position: "sticky",
-          top: 0,
-          zIndex: 10,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: "860px",
-            margin: "0 auto",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-          }}
-        >
-          <div style={{ fontWeight: 800, fontSize: "18px" }}>
-            Lokalna Wymiana
+    <div className="app-shell">
+      <div className="app-container">
+        <header className="app-header">
+          <div>
+            <h1 className="app-title">Lokalna Wymiana &amp; Barter</h1>
+            <p className="app-subtitle">
+              Ogłoszenia posortowane według Twojego dopasowania (z uwzględnieniem wbudowanych
+              umiejętności).
+            </p>
           </div>
+        </header>
 
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {NAV_TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  style={{
-                    padding: "8px 14px",
-                    borderRadius: "8px",
-                    border: "none",
-                    backgroundColor: isActive ? "#0f172a" : "#f1f5f9",
-                    color: isActive ? "#ffffff" : "#334155",
-                    fontWeight: 600,
-                    fontSize: "14px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
+        <TopNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          user={user}
+          matchesCount={matches.length}
+          onLogout={handleLogout}
+        />
 
-      {/* Główna zawartość */}
-      <div style={{ maxWidth: "860px", margin: "0 auto", padding: "24px 16px" }}>
         {activeTab === "feed" && (
           <>
-            <header
-              style={{
-                marginBottom: "20px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                flexWrap: "wrap",
-                gap: "10px",
-              }}
-            >
-              <div>
-                <h1 style={{ margin: "0 0 6px 0", fontSize: "26px" }}>
-                  Feed dopasowań
-                </h1>
-                <p style={{ margin: 0, color: "#475569", fontSize: "14px" }}>
-                  Ogłoszenia posortowane według Twojego wyniku dopasowania.
-                </p>
-              </div>
-
-              <span
-                style={{
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  padding: "4px 10px",
-                  borderRadius: "999px",
-                  backgroundColor: usingMock ? "#fef3c7" : "#dcfce7",
-                  color: usingMock ? "#92400e" : "#166534",
-                }}
-              >
-                {loading
-                  ? "Łączenie z API..."
-                  : usingMock
-                  ? "Tryb demo (mockListings)"
-                  : "Połączono z API"}
-              </span>
-            </header>
-
-            {/* Pasek filtrów */}
-            <section
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "12px",
-                marginBottom: "20px",
-                backgroundColor: "#ffffff",
-                padding: "12px 16px",
-                borderRadius: "12px",
-                border: "1px solid #e2e8f0",
-              }}
-            >
+            <section className="top-nav">
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 {PILLARS.map((pillar) => {
                   const isActive = selectedPillar === pillar.id;
@@ -204,17 +189,7 @@ export default function App() {
                       key={pillar.id}
                       type="button"
                       onClick={() => setSelectedPillar(pillar.id)}
-                      style={{
-                        padding: "8px 14px",
-                        borderRadius: "8px",
-                        border: "1px solid",
-                        borderColor: isActive ? "#0f172a" : "#cbd5e1",
-                        backgroundColor: isActive ? "#0f172a" : "#ffffff",
-                        color: isActive ? "#ffffff" : "#334155",
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        cursor: "pointer",
-                      }}
+                      className={`nav-tab ${isActive ? "active" : ""}`}
                     >
                       {pillar.label}
                     </button>
@@ -244,78 +219,91 @@ export default function App() {
               </label>
             </section>
 
-            {/* Lista ogłoszeń */}
+            {feedNotice && <div className="alert-box alert-success">{feedNotice}</div>}
+            {feedError && <div className="alert-box alert-error">{feedError}</div>}
+
             <main style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              {loading ? (
-                <div
-                  style={{
-                    textAlign: "center",
-                    padding: "40px 20px",
-                    backgroundColor: "#ffffff",
-                    borderRadius: "12px",
-                    border: "1px solid #e2e8f0",
-                    color: "#64748b",
-                  }}
-                >
-                  Ładowanie ogłoszeń...
-                </div>
+              {loadingFeed ? (
+                <div className="panel-card">Ładowanie ogłoszeń...</div>
               ) : filteredListings.length === 0 ? (
                 <div
-                  style={{
-                    textAlign: "center",
-                    padding: "40px 20px",
-                    backgroundColor: "#ffffff",
-                    borderRadius: "12px",
-                    border: "1px solid #e2e8f0",
-                    color: "#64748b",
-                  }}
+                  className="panel-card"
+                  style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}
                 >
                   Brak ogłoszeń spełniających wybrane filtry.
                 </div>
               ) : (
-                filteredListings.map((listing) => (
-                  <ListingCard key={listing.id} listing={listing} />
-                ))
+                filteredListings.map((listing) => {
+                  const existingProposal = matches.find((m) => m.listing_id === listing.id);
+                  const isOwnListing = Boolean(user && listing.author?.id === user.id);
+                  return (
+                    <ListingCard
+                      key={listing.id}
+                      listing={listing}
+                      isOwnListing={isOwnListing}
+                      existingProposal={existingProposal}
+                      onPropose={(target) => {
+                        setFeedNotice("");
+                        setProposalTarget(target);
+                      }}
+                    />
+                  );
+                })
               )}
             </main>
           </>
         )}
 
-        {/* Miejsce na formularz Kolegi 1 */}
-        {activeTab === "create" && (
-          <section
-            style={{
-              backgroundColor: "#ffffff",
-              padding: "32px 20px",
-              borderRadius: "12px",
-              border: "1px solid #e2e8f0",
-              textAlign: "center",
-            }}
-          >
-            <h2 style={{ margin: "0 0 8px 0" }}>Dodaj ogłoszenie</h2>
-            <p style={{ margin: 0, color: "#64748b" }}>
-              Miejsce na komponent formularza (POST /api/v1/listings) od Kolegi 1.
-            </p>
-          </section>
+        {activeTab === "profile" && (
+          <ProfileView
+            user={user}
+            onAuthSuccess={handleAuthSuccess}
+            onLogout={handleLogout}
+            onSkillsSaved={loadWorkspaceData}
+          />
         )}
 
-        {/* Miejsce na profil i umiejętności Kolegi 1 */}
-        {activeTab === "profile" && (
-          <section
-            style={{
-              backgroundColor: "#ffffff",
-              padding: "32px 20px",
-              borderRadius: "12px",
-              border: "1px solid #e2e8f0",
-              textAlign: "center",
+        {activeTab === "create" && (
+          <CreateListingForm
+            user={user}
+            onRequireAuth={() => setActiveTab("profile")}
+            onListingCreated={async () => {
+              await loadWorkspaceData();
+              setActiveTab("feed");
             }}
-          >
-            <h2 style={{ margin: "0 0 8px 0" }}>Mój profil i umiejętności</h2>
-            <p style={{ margin: 0, color: "#64748b" }}>
-              Miejsce na panel rejestracji i wbudowanych umiejętności (GET/PUT
-              /api/v1/users/me/skills) od Kolegi 1.
-            </p>
-          </section>
+          />
+        )}
+
+        {activeTab === "matches" && (
+          <MatchesList
+            user={user}
+            matches={matches}
+            onGoToFeed={() => setActiveTab("feed")}
+            onRequireAuth={() => setActiveTab("profile")}
+          />
+        )}
+
+        {proposalTarget && (
+          <ProposeExchangeModal
+            listing={proposalTarget}
+            user={user}
+            onClose={() => setProposalTarget(null)}
+            onRequireAuth={() => {
+              setProposalTarget(null);
+              setActiveTab("profile");
+            }}
+            onGoToSkills={() => {
+              setProposalTarget(null);
+              setActiveTab("profile");
+            }}
+            onProposalSent={async (created) => {
+              setProposalTarget(null);
+              setFeedNotice(
+                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt).`,
+              );
+              await loadWorkspaceData();
+            }}
+          />
         )}
       </div>
     </div>
