@@ -11,6 +11,12 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from database import Base, SessionLocal, engine
+from levels import (
+    XP_REWARD_COMPLETE_LISTING,
+    XP_REWARD_COMPLETE_MATCH,
+    XP_REWARD_CREATE_LISTING,
+    compute_level_info,
+)
 from seed import ensure_schema_columns, seed_initial_data
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -93,6 +99,7 @@ def get_current_user(
 
 
 def _user_to_response(user: models.User) -> schemas.UserResponse:
+    level_info = compute_level_info(user.xp)
     return schemas.UserResponse(
         id=user.id,
         email=user.email,
@@ -108,6 +115,7 @@ def _user_to_response(user: models.User) -> schemas.UserResponse:
             lng=user.location_lng,
         ),
         reputation_score=user.reputation_score,
+        **level_info,
     )
 
 
@@ -191,6 +199,7 @@ def _compute_listing_data(
     viewer_skills: list[schemas.UserSkillResponse],
     active_boosts_by_item: dict[int, models.SponsoredBoost],
     offered_items_override: list[tuple[models.CatalogItem, float]] | None = None,
+    xp_awarded: int = 0,
 ) -> tuple[schemas.ListingFeedResponse, list[schemas.AutoIncludedSkillOutput]]:
     item_rows = (
         db.query(models.ListingItem, models.CatalogItem)
@@ -299,6 +308,8 @@ def _compute_listing_data(
             name=author.name or author.email,
             reputation_score=author.reputation_score,
             distance_km=distance_km,
+            level=author.level,
+            xp=author.xp,
         ),
         availability_mode=listing.time_mode,
         time_mode=listing.time_mode,
@@ -321,6 +332,7 @@ def _compute_listing_data(
             geo_factor=geo_factor,
             matched_skills=matched_skills,
         ),
+        xp_awarded=xp_awarded,
     )
     return listing_out, auto_included_skills
 
@@ -689,6 +701,7 @@ def create_listing(
         )
 
     try:
+        current_user.xp = (current_user.xp or 0) + XP_REWARD_CREATE_LISTING
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -698,6 +711,7 @@ def create_listing(
         )
 
     db.refresh(listing)
+    db.refresh(current_user)
     viewer_skills = _get_user_skills_list(db, current_user.id)
     active_boosts = _get_active_boosts_map(db)
     listing_out, _ = _compute_listing_data(
@@ -707,6 +721,7 @@ def create_listing(
         viewer=current_user,
         viewer_skills=viewer_skills,
         active_boosts_by_item=active_boosts,
+        xp_awarded=XP_REWARD_CREATE_LISTING,
     )
     return listing_out
 
@@ -797,6 +812,12 @@ def update_listing(
                 )
             )
 
+    xp_awarded = 0
+    if listing.status == "CLOSED" and not listing.completion_xp_awarded:
+        listing.completion_xp_awarded = True
+        current_user.xp = (current_user.xp or 0) + XP_REWARD_COMPLETE_LISTING
+        xp_awarded = XP_REWARD_COMPLETE_LISTING
+
     try:
         db.commit()
     except IntegrityError:
@@ -807,6 +828,7 @@ def update_listing(
         )
 
     db.refresh(listing)
+    db.refresh(current_user)
     viewer_skills = _get_user_skills_list(db, current_user.id)
     active_boosts = _get_active_boosts_map(db)
     return _compute_listing_data(
@@ -816,6 +838,7 @@ def update_listing(
         viewer=current_user,
         viewer_skills=viewer_skills,
         active_boosts_by_item=active_boosts,
+        xp_awarded=xp_awarded,
     )[0]
 
 
@@ -877,6 +900,7 @@ def _build_match_response(
     candidate: models.User,
     candidate_skills: list[schemas.UserSkillResponse],
     active_boosts: dict[int, models.SponsoredBoost],
+    xp_awarded: int = 0,
 ) -> schemas.MatchResponse:
     offered_rows = (
         db.query(models.MatchOfferedItem, models.CatalogItem)
@@ -929,6 +953,7 @@ def _build_match_response(
         candidate_name=candidate.name or candidate.email,
         candidate_reputation=candidate.reputation_score,
         candidate_distance_km=listing_out.author.distance_km,
+        candidate_level=candidate.level,
         offered_items=offered_out,
         auto_included_skills=auto_skills,
         note=match.note or "",
@@ -938,6 +963,7 @@ def _build_match_response(
         status=match.status,
         created_at=match.created_at,
         updated_at=match.updated_at,
+        xp_awarded=xp_awarded,
     )
 
 
@@ -1329,7 +1355,10 @@ def complete_match(
 
     match.status = "COMPLETED"
     match.updated_at = datetime.now(timezone.utc)
+    author.xp = (author.xp or 0) + XP_REWARD_COMPLETE_MATCH
+    candidate.xp = (candidate.xp or 0) + XP_REWARD_COMPLETE_MATCH
     db.commit()
+    db.refresh(candidate)
     return _build_match_response(
         db=db,
         match=match,
@@ -1338,6 +1367,7 @@ def complete_match(
         candidate=candidate,
         candidate_skills=_get_user_skills_list(db, candidate.id),
         active_boosts=_get_active_boosts_map(db),
+        xp_awarded=XP_REWARD_COMPLETE_MATCH,
     )
 
 
@@ -1356,6 +1386,7 @@ def respond_to_match(
         )
 
     clean_msg = data.message.strip()
+    xp_awarded = 0
     if data.action == "REPLY":
         if not clean_msg:
             raise HTTPException(
@@ -1389,6 +1420,9 @@ def respond_to_match(
                 detail="Można zakończyć tylko zaakceptowaną wymianę.",
             )
         match.status = "COMPLETED"
+        author.xp = (author.xp or 0) + XP_REWARD_COMPLETE_MATCH
+        candidate.xp = (candidate.xp or 0) + XP_REWARD_COMPLETE_MATCH
+        xp_awarded = XP_REWARD_COMPLETE_MATCH
 
     if clean_msg:
         db.add(
@@ -1403,6 +1437,7 @@ def respond_to_match(
 
     match.updated_at = datetime.now(timezone.utc)
     db.commit()
+    db.refresh(author)
     return _build_match_response(
         db=db,
         match=match,
@@ -1411,6 +1446,7 @@ def respond_to_match(
         candidate=candidate,
         candidate_skills=_get_user_skills_list(db, candidate.id),
         active_boosts=_get_active_boosts_map(db),
+        xp_awarded=xp_awarded,
     )
 
 

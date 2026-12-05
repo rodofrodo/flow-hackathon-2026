@@ -94,9 +94,14 @@ export default function ListingCard({
 
       {/* Stopka: autor + akcje */}
       <div className="listing-footer">
-        <div>
-          👤 <strong>{listing.author?.name}</strong> • ★ {listing.author?.reputation_score} • 📍{" "}
-          {listing.author?.distance_km} km
+        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+          <span>
+            👤 <strong>{listing.author?.name}</strong>
+          </span>
+          <span className="level-badge level-badge-sm">Lvl {listing.author?.level ?? 1}</span>
+          <span>
+            • ★ {listing.author?.reputation_score} • 📍 {listing.author?.distance_km} km
+          </span>
         </div>
 
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>

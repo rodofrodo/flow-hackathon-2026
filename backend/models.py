@@ -2,6 +2,7 @@ from datetime import datetime
 from sqlalchemy import ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
+from levels import compute_level_info
 
 
 class User(Base):
@@ -18,8 +19,17 @@ class User(Base):
     location_lat: Mapped[float] = mapped_column(default=50.2945)
     location_lng: Mapped[float] = mapped_column(default=18.6714)
     reputation_score: Mapped[float] = mapped_column(default=5.0)
+    xp: Mapped[int] = mapped_column(default=0)
     is_producer: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    @property
+    def points(self) -> int:
+        return self.xp
+
+    @property
+    def level(self) -> int:
+        return compute_level_info(self.xp)["level"]
 
 
 class CatalogItem(Base):  # Słownik rzeczy i usług
@@ -60,6 +70,7 @@ class Listing(Base):
     location_lat: Mapped[float] = mapped_column(default=50.2945)
     location_lng: Mapped[float] = mapped_column(default=18.6714)
     active: Mapped[bool] = mapped_column(default=True)
+    completion_xp_awarded: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
