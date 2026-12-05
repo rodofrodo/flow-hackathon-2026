@@ -120,6 +120,9 @@ export default function ProfileView({
             <div>
               <div className="profile-name-row">
                 <h2 className="profile-name">{user.name || "Użytkownik"}</h2>
+                <span className="level-badge" title={`Łącznie ${user.xp ?? user.points ?? 0} XP`}>
+                  Lvl {user.level ?? 1}
+                </span>
                 {user.username && <span className="profile-handle">@{user.username}</span>}
               </div>
 
@@ -128,6 +131,7 @@ export default function ProfileView({
                   📍 {user.location?.label || "Lokalizacja ustawiona"}
                 </span>
                 <span className="profile-meta-pill">★ {user.reputation_score ?? 5.0}</span>
+                <span className="profile-meta-pill">🏆 {user.xp ?? user.points ?? 0} XP</span>
                 <span className="profile-meta-pill">✉ {user.email}</span>
               </div>
             </div>
@@ -147,6 +151,48 @@ export default function ProfileView({
             <button type="button" className="btn btn-sm" onClick={onLogout}>
               Wyloguj
             </button>
+          </div>
+        </div>
+
+        <div className="level-progress-card">
+          <div className="level-progress-header">
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <span className="level-badge">Lvl {user.level ?? 1}</span>
+              <strong style={{ fontSize: "14px", color: "#0f172a" }}>
+                Postęp do poziomu {(user.level ?? 1) + 1}
+              </strong>
+            </div>
+            <span className="pill-badge pill-blue">
+              {user.xp_in_level ?? 0} / {user.xp_needed_for_next ?? 100} XP (
+              {user.level_progress_percent ?? 0}%)
+            </span>
+          </div>
+          <div
+            className="level-progress-track"
+            role="progressbar"
+            aria-valuenow={user.level_progress_percent ?? 0}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Postęp poziomu konta"
+          >
+            <div
+              className="level-progress-fill"
+              style={{ width: `${user.level_progress_percent ?? 0}%` }}
+            />
+          </div>
+          <div className="level-progress-meta">
+            <span>
+              Brakuje{" "}
+              <strong>
+                {Math.max(
+                  0,
+                  (user.xp_needed_for_next ?? 100) - (user.xp_in_level ?? 0),
+                )}{" "}
+                XP
+              </strong>{" "}
+              do kolejnego poziomu (każdy kolejny poziom wymaga +50 XP więcej).
+            </span>
+            <span>+25 XP ogłoszenie · +50 XP zakończenie · +75 XP wymiana</span>
           </div>
         </div>
 

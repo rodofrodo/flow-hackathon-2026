@@ -180,13 +180,16 @@ export default function MyListingsView({
     setNotice("");
     setBusyListingId(listing.id);
     try {
-      await listingsApi.updateListing(listing.id, { status: nextStatus });
+      const updated = await listingsApi.updateListing(listing.id, { status: nextStatus });
       const labels = {
         ACTIVE: "wznowiono publikację",
         PAUSED: "wstrzymano",
         CLOSED: "oznaczono jako zakończone",
       };
-      setNotice(`Ogłoszenie „${listing.title}” — ${labels[nextStatus] || "zaktualizowano"}.`);
+      const xpNote = updated?.xp_awarded > 0 ? ` (+${updated.xp_awarded} XP!)` : "";
+      setNotice(
+        `Ogłoszenie „${listing.title}” — ${labels[nextStatus] || "zaktualizowano"}.${xpNote}`,
+      );
       if (onDataChanged) await onDataChanged();
     } catch (err) {
       setError(err.message || "Nie udało się zmienić statusu ogłoszenia.");
@@ -557,8 +560,21 @@ export default function MyListingsView({
                                       {getInitials(candidateName)}
                                     </span>
                                     <div>
-                                      <div style={{ fontWeight: 700, fontSize: "15px", color: "#0f172a" }}>
-                                        {candidateName}
+                                      <div
+                                        style={{
+                                          display: "flex",
+                                          alignItems: "center",
+                                          gap: "6px",
+                                          flexWrap: "wrap",
+                                          fontWeight: 700,
+                                          fontSize: "15px",
+                                          color: "#0f172a",
+                                        }}
+                                      >
+                                        <span>{candidateName}</span>
+                                        <span className="level-badge level-badge-sm">
+                                          Lvl {match.candidate_level ?? 1}
+                                        </span>
                                       </div>
                                       <div style={{ fontSize: "12px", color: "#475569" }}>
                                         ★ {match.candidate_reputation ?? 4.8}

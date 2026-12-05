@@ -57,6 +57,14 @@ class UserResponse(BaseModel):
     is_producer: bool
     location: LocationPayload
     reputation_score: float = 5.0
+    xp: int = 0
+    points: int = 0
+    level: int = 1
+    level_xp_start: int = 0
+    next_level_xp: int = 100
+    xp_in_level: int = 0
+    xp_needed_for_next: int = 100
+    level_progress_percent: int = 0
 
 
 class AuthResponse(UserResponse):
@@ -182,6 +190,8 @@ class ListingAuthorResponse(BaseModel):
     name: str
     reputation_score: float
     distance_km: float
+    level: int = 1
+    xp: int = 0
 
 
 class ListingItemOutput(BaseModel):
@@ -233,6 +243,7 @@ class ListingFeedResponse(BaseModel):
     partner_boost: PartnerBoostResponse | None
     match_score: int
     score_breakdown: ScoreBreakdownResponse
+    xp_awarded: int = 0
 
 
 # --- MATCHES ---
@@ -291,15 +302,18 @@ class MatchResponse(BaseModel):
     candidate_name: str
     candidate_reputation: float
     candidate_distance_km: float
+    candidate_level: int = 1
     offered_items: list[MatchOfferedItemOutput]
     auto_included_skills: list[AutoIncludedSkillOutput]
     note: str
     messages: list[MatchMessageOutput] = Field(default_factory=list)
     match_score: int
     score_breakdown: ScoreBreakdownResponse
+    xp_awarded: int = 0
     status: str
     created_at: datetime
     updated_at: datetime | None = None
+    xp_awarded: int = 0
 
 
 # --- ADMIN BOOSTS ---
