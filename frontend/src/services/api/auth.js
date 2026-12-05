@@ -1,0 +1,42 @@
+import { apiRequest, clearAuthToken, setAuthToken } from "../httpClient.js";
+
+export const authApi = {
+  async login(payload) {
+    const data = await apiRequest("/api/v1/auth/login", {
+      method: "POST",
+      body: payload,
+    });
+    if (data?.access_token) {
+      setAuthToken(data.access_token);
+    }
+    return data;
+  },
+  async register(payload) {
+    const data = await apiRequest("/api/v1/auth/register", {
+      method: "POST",
+      body: payload,
+    });
+    if (data?.access_token) {
+      setAuthToken(data.access_token);
+    }
+    return data;
+  },
+  async logout() {
+    try {
+      return await apiRequest("/api/v1/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      clearAuthToken();
+    }
+  },
+  getMe() {
+    return apiRequest("/api/v1/users/me");
+  },
+  updateProfile(payload) {
+    return apiRequest("/api/v1/users/me", {
+      method: "PUT",
+      body: payload,
+    });
+  },
+};
