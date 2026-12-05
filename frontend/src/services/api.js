@@ -1,5 +1,12 @@
 import { apiRequest } from "./apiClient";
 
+function unwrapList(data, key) {
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data[key])) return data[key];
+  if (data && Array.isArray(data.items)) return data.items;
+  return [];
+}
+
 export const authApi = {
   login(payload) {
     return apiRequest("/api/v1/auth/login", {
@@ -24,30 +31,34 @@ export const authApi = {
 };
 
 export const skillsApi = {
-  getMySkills() {
-    return apiRequest("/api/v1/users/me/skills");
+  async getMySkills() {
+    const data = await apiRequest("/api/v1/users/me/skills");
+    return unwrapList(data, "skills");
   },
-  updateMySkills(skills) {
-    return apiRequest("/api/v1/users/me/skills", {
+  async updateMySkills(skills) {
+    const data = await apiRequest("/api/v1/users/me/skills", {
       method: "PUT",
       body: { skills },
     });
+    return unwrapList(data, "skills");
   },
 };
 
 export const catalogApi = {
-  listItems({ type, q } = {}) {
+  async listItems({ type, q } = {}) {
     const params = new URLSearchParams();
     if (type) params.set("type", type);
     if (q) params.set("q", q);
     const qs = params.toString();
-    return apiRequest(qs ? `/api/v1/catalog-items?${qs}` : "/api/v1/catalog-items");
+    const data = await apiRequest(qs ? `/api/v1/catalog-items?${qs}` : "/api/v1/catalog-items");
+    return unwrapList(data, "items");
   },
 };
 
 export const listingsApi = {
-  getFeed() {
-    return apiRequest("/api/v1/listings/feed");
+  async getFeed() {
+    const data = await apiRequest("/api/v1/listings/feed");
+    return unwrapList(data, "items");
   },
   createListing(payload) {
     return apiRequest("/api/v1/listings", {
@@ -58,8 +69,9 @@ export const listingsApi = {
 };
 
 export const matchesApi = {
-  listMatches() {
-    return apiRequest("/api/v1/matches");
+  async listMatches() {
+    const data = await apiRequest("/api/v1/matches");
+    return unwrapList(data, "matches");
   },
   proposeMatch(listingId, payload) {
     return apiRequest(`/api/v1/matches/${listingId}/propose`, {

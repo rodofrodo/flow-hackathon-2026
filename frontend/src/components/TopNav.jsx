@@ -1,4 +1,8 @@
-import { IS_MOCK_MODE } from "../services/apiClient";
+const MODE_BADGE = {
+  mock: { label: "Tryb mock API", className: "pill-amber" },
+  "fallback-mock": { label: "Tryb demo (brak backendu)", className: "pill-amber" },
+  live: { label: "Live API", className: "pill-green" },
+};
 
 export default function TopNav({
   activeTab,
@@ -6,6 +10,8 @@ export default function TopNav({
   user,
   matchesCount,
   onLogout,
+  apiMode = "mock",
+  onResetDemo,
 }) {
   const tabs = [
     { id: "feed", label: "Feed i dopasowania" },
@@ -13,6 +19,8 @@ export default function TopNav({
     { id: "profile", label: "Profil i umiejętności" },
     { id: "matches", label: `Moje propozycje (${matchesCount})` },
   ];
+
+  const badge = MODE_BADGE[apiMode] || MODE_BADGE.mock;
 
   return (
     <nav className="top-nav" aria-label="Nawigacja główna">
@@ -30,7 +38,17 @@ export default function TopNav({
       </div>
 
       <div className="top-nav-user">
-        {IS_MOCK_MODE && <span className="pill-badge pill-amber">Tryb mock API</span>}
+        <span className={`pill-badge ${badge.className}`}>{badge.label}</span>
+        {apiMode !== "live" && onResetDemo && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            title="Przywróć domyślne dane demonstracyjne"
+            onClick={onResetDemo}
+          >
+            Reset demo
+          </button>
+        )}
         {user ? (
           <>
             <span>
