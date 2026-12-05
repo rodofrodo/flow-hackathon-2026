@@ -1992,6 +1992,228 @@
   color: #475569;
 }
 
+/* --- My Listings & Incoming Proposals Management --- */
+.modal-content.modal-wide {
+  max-width: 720px;
+}
+
+.nav-badge-alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: #f59e0b;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.my-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.my-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.my-stat-card.accent-amber {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+}
+
+.my-stat-card.accent-green {
+  border-color: #bbf7d0;
+  background-color: #f4fbf7;
+}
+
+.my-stat-card.accent-blue {
+  border-color: #bfdbfe;
+  background-color: #f5f9ff;
+}
+
+.my-stat-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.my-stat-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.my-listing-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+  animation: skillCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.my-listing-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+}
+
+.my-listing-card.paused {
+  background-color: #fcfcfd;
+  border-style: dashed;
+}
+
+.my-listing-card.closed {
+  background-color: #f8fafc;
+  opacity: 0.84;
+}
+
+.my-listing-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.incoming-section-toggle {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.incoming-section-toggle:hover {
+  border-color: #0f172a;
+}
+
+.incoming-section-toggle.open {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.incoming-section {
+  padding-top: 12px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.incoming-empty {
+  padding: 16px;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
+}
+
+.incoming-proposal-card {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 14px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.incoming-proposal-card.status-pending {
+  background-color: #ffffff;
+  border-left-color: #f59e0b;
+}
+
+.incoming-proposal-card.status-accepted {
+  background-color: #f8fdf9;
+  border-left-color: #166534;
+}
+
+.incoming-proposal-card.status-rejected {
+  opacity: 0.72;
+  border-left-color: #dc2626;
+}
+
+.incoming-proposal-card.status-completed {
+  background-color: #f8fbff;
+  border-left-color: #1e40af;
+}
+
+.proposal-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.thread-msg {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  font-size: 13px;
+  color: #1e293b;
+  line-height: 1.45;
+}
+
+.thread-msg.mine {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.thread-msg-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 3px;
+}
+
+.proposal-reply-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.proposal-reply-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.proposal-decision-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .my-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 540px) {
   .auth-grid-2,
   .completeness-list,
@@ -2031,7 +2253,8 @@
   .skill-card,
   .selected-resource-card,
   .match-card,
-  .listing-card {
+  .listing-card,
+  .my-listing-card {
     animation: none !important;
   }
 

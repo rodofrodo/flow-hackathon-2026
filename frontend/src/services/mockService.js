@@ -1,7 +1,7 @@
 import { CATALOG_ITEMS } from "../data/catalogItems";
 import { mockListings } from "../mockListings";
 
-const STORAGE_KEY = "barter_frontend_state_v1";
+const STORAGE_KEY = "barter_frontend_state_v2";
 const SKILL_WEIGHT_ALPHA = 0.22;
 
 const DEFAULT_USER = {
@@ -30,20 +30,153 @@ const catalogMap = new Map(CATALOG_ITEMS.map((item) => [item.id, item]));
 let memoryState = null;
 
 function buildDefaultState() {
+  const now = Date.now();
+  const strictStartIso = new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  const strictEndIso = new Date(now + 28 * 60 * 60 * 1000).toISOString();
+
+  const seededFeedListings = mockListings.map((listing, idx) => ({
+    ...listing,
+    status: "ACTIVE",
+    location: listing.location || { label: "Gliwice" },
+    author: {
+      ...listing.author,
+      id: listing.author?.id ?? 100 + idx,
+    },
+    offering: listing.offering.map((item) => ({ ...item })),
+    wanting: listing.wanting.map((item) => ({ ...item })),
+    partner_boost: listing.partner_boost ? { ...listing.partner_boost } : null,
+    score_breakdown: listing.score_breakdown ? { ...listing.score_breakdown } : null,
+  }));
+
+  const ownSeedListings = [
+    {
+      id: 1001,
+      title: "Naprawa drobnej elektryki i montaż gniazdek",
+      description:
+        "Pomogę w podłączeniu gniazdek, lamp, włączników lub drobnych naprawach w mieszkaniu na terenie Gliwic.",
+      pillar: "uslugi",
+      status: "ACTIVE",
+      location: { lat: 50.2945, lng: 18.6714, label: "Gliwice" },
+      author: {
+        id: DEFAULT_USER.id,
+        name: DEFAULT_USER.name,
+        reputation_score: DEFAULT_USER.reputation_score,
+        distance_km: 0.2,
+      },
+      availability_mode: "FLEXIBLE",
+      available_from: null,
+      available_until: null,
+      available_from_iso: null,
+      available_until_iso: null,
+      offering: [
+        {
+          id: 201,
+          name: "Serwis elektryki / drobne naprawy",
+          quantity: "2 godz.",
+          quantity_value: 2,
+          unit: "godz.",
+          type: "SKILL",
+          weight: 1.0,
+        },
+      ],
+      wanting: [
+        {
+          id: 211,
+          name: "Miód lipowy",
+          quantity: "2 słoik",
+          quantity_value: 2,
+          unit: "słoik",
+          type: "PRODUCE",
+          weight: 1.5,
+        },
+        {
+          id: 101,
+          name: "Świeże maliny",
+          quantity: "4 kg",
+          quantity_value: 4,
+          unit: "kg",
+          type: "PRODUCE",
+          weight: 1.0,
+        },
+      ],
+      partner_boost: null,
+      match_score: 88,
+      score_breakdown: {
+        items_points: 48,
+        passive_skills_points: 40,
+        sponsor_bonus: 0,
+        time_factor: 1.0,
+        geo_factor: 1.0,
+        matched_skills: [],
+      },
+    },
+    {
+      id: 1002,
+      title: "Wiertarko-wkrętarka 18V na weekendowy remont",
+      description:
+        "Udostępnię sprawną wkrętarkę z dwoma akumulatorami i walizką bitów na czas prac weekendowych.",
+      pillar: "przedmioty",
+      status: "ACTIVE",
+      location: { lat: 50.2945, lng: 18.6714, label: "Gliwice" },
+      author: {
+        id: DEFAULT_USER.id,
+        name: DEFAULT_USER.name,
+        reputation_score: DEFAULT_USER.reputation_score,
+        distance_km: 0.2,
+      },
+      availability_mode: "STRICT",
+      available_from: formatStrictWindowLabel(strictStartIso),
+      available_until: formatStrictWindowLabel(strictEndIso),
+      available_from_iso: strictStartIso,
+      available_until_iso: strictEndIso,
+      offering: [
+        {
+          id: 102,
+          name: "Wiertarko-wkrętarka 18V",
+          quantity: "1 szt.",
+          quantity_value: 1,
+          unit: "szt.",
+          type: "PRODUCT",
+          weight: 1.0,
+        },
+      ],
+      wanting: [
+        {
+          id: 205,
+          name: "Prace ogrodowe",
+          quantity: "3 godz.",
+          quantity_value: 3,
+          unit: "godz.",
+          type: "SKILL",
+          weight: 1.5,
+        },
+        {
+          id: 206,
+          name: "Ziemniaki lub warzywa sezonowe",
+          quantity: "10 kg",
+          quantity_value: 10,
+          unit: "kg",
+          type: "PRODUCE",
+          weight: 1.0,
+        },
+      ],
+      partner_boost: null,
+      match_score: 82,
+      score_breakdown: {
+        items_points: 42,
+        passive_skills_points: 40,
+        sponsor_bonus: 0,
+        time_factor: 0.95,
+        geo_factor: 1.0,
+        matched_skills: [],
+      },
+    },
+  ];
+
   return {
     currentUser: { ...DEFAULT_USER },
     userSkills: DEFAULT_SKILLS.map((skill) => ({ ...skill })),
-    listings: mockListings.map((listing, idx) => ({
-      ...listing,
-      author: {
-        ...listing.author,
-        id: listing.author?.id ?? 100 + idx,
-      },
-      offering: listing.offering.map((item) => ({ ...item })),
-      wanting: listing.wanting.map((item) => ({ ...item })),
-      partner_boost: listing.partner_boost ? { ...listing.partner_boost } : null,
-      score_breakdown: listing.score_breakdown ? { ...listing.score_breakdown } : null,
-    })),
+    listings: [...ownSeedListings, ...seededFeedListings],
     matches: [
       {
         id: 501,
@@ -68,6 +201,7 @@ function buildDefaultState() {
           },
         ],
         note: "Mogę pomóc z pracami w ogrodzie w ten weekend i dorzucić warzywa.",
+        messages: [],
         match_score: 75,
         score_breakdown: {
           items_points: 50,
@@ -78,7 +212,144 @@ function buildDefaultState() {
           matched_skills: ["Prace ogrodowe (poziom 3/5)"],
         },
         status: "PENDING",
-        created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+        created_at: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: 601,
+        listing_id: 1001,
+        listing_title: "Naprawa drobnej elektryki i montaż gniazdek",
+        author_name: DEFAULT_USER.name,
+        candidate_user_id: 201,
+        candidate_name: "Karolina Wiśniewska",
+        candidate_reputation: 4.9,
+        candidate_distance_km: 2.3,
+        offered_items: [
+          {
+            catalog_item_id: 211,
+            name: "Miód lipowy",
+            quantity: 2,
+            unit: "słoik",
+          },
+          {
+            catalog_item_id: 101,
+            name: "Świeże maliny",
+            quantity: 3,
+            unit: "kg",
+          },
+        ],
+        auto_included_skills: [
+          {
+            catalog_item_id: 205,
+            name: "Prace ogrodowe",
+            proficiency_level: 4,
+            points: 40,
+          },
+        ],
+        note: "Cześć! Mam świeży miód lipowy i maliny z własnego ogrodu. Potrzebuję podłączyć 3 gniazdka w kuchni.",
+        messages: [],
+        match_score: 91,
+        score_breakdown: {
+          items_points: 55,
+          passive_skills_points: 40,
+          sponsor_bonus: 0,
+          time_factor: 1.0,
+          geo_factor: 0.96,
+          matched_skills: ["Prace ogrodowe (poziom 4/5)"],
+        },
+        status: "PENDING",
+        created_at: new Date(now - 45 * 60 * 1000).toISOString(),
+      },
+      {
+        id: 602,
+        listing_id: 1001,
+        listing_title: "Naprawa drobnej elektryki i montaż gniazdek",
+        author_name: DEFAULT_USER.name,
+        candidate_user_id: 202,
+        candidate_name: "Tomasz Lewandowski",
+        candidate_reputation: 4.6,
+        candidate_distance_km: 4.8,
+        offered_items: [
+          {
+            catalog_item_id: 210,
+            name: "Jaja wiejskie",
+            quantity: 30,
+            unit: "szt.",
+          },
+          {
+            catalog_item_id: 211,
+            name: "Miód lipowy",
+            quantity: 1,
+            unit: "słoik",
+          },
+        ],
+        auto_included_skills: [],
+        note: "Mogę podjechać w piątek po południu, zależy mi na sprawdzeniu bezpiecznika.",
+        messages: [],
+        match_score: 78,
+        score_breakdown: {
+          items_points: 82,
+          passive_skills_points: 0,
+          sponsor_bonus: 0,
+          time_factor: 1.0,
+          geo_factor: 0.95,
+          matched_skills: [],
+        },
+        status: "PENDING",
+        created_at: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: 603,
+        listing_id: 1002,
+        listing_title: "Wiertarko-wkrętarka 18V na weekendowy remont",
+        author_name: DEFAULT_USER.name,
+        candidate_user_id: 203,
+        candidate_name: "Piotr Majewski",
+        candidate_reputation: 4.8,
+        candidate_distance_km: 1.9,
+        offered_items: [
+          {
+            catalog_item_id: 206,
+            name: "Ziemniaki lub warzywa sezonowe",
+            quantity: 10,
+            unit: "kg",
+          },
+        ],
+        auto_included_skills: [
+          {
+            catalog_item_id: 205,
+            name: "Prace ogrodowe",
+            proficiency_level: 4,
+            points: 40,
+          },
+        ],
+        note: "Chętnie pomogę w ogrodzie w sobotę rano w zamian za pożyczenie wkrętarki.",
+        messages: [
+          {
+            id: 6031,
+            sender: "author",
+            sender_name: DEFAULT_USER.name,
+            text: "Świetnie, w sobotę od 9:00 jestem na miejscu. Zapraszam!",
+            created_at: new Date(now - 5 * 60 * 60 * 1000).toISOString(),
+          },
+          {
+            id: 6032,
+            sender: "candidate",
+            sender_name: "Piotr Majewski",
+            text: "Super, potwierdzam sobotę na 9:00.",
+            created_at: new Date(now - 4 * 60 * 60 * 1000).toISOString(),
+          },
+        ],
+        match_score: 86,
+        score_breakdown: {
+          items_points: 50,
+          passive_skills_points: 40,
+          sponsor_bonus: 0,
+          time_factor: 0.98,
+          geo_factor: 0.98,
+          matched_skills: ["Prace ogrodowe (poziom 4/5)"],
+        },
+        status: "ACCEPTED",
+        created_at: new Date(now - 6 * 60 * 60 * 1000).toISOString(),
       },
     ],
   };
@@ -375,6 +646,7 @@ export async function handleMockRequest(path, options = {}) {
   if (pathname === "/api/v1/listings/feed" && method === "GET") {
     const skills = state.currentUser ? state.userSkills : [];
     return state.listings
+      .filter((listing) => (listing.status || "ACTIVE") === "ACTIVE")
       .map((listing) => {
         const computed = recalculateListingScore(listing, skills);
         return {
@@ -384,6 +656,15 @@ export async function handleMockRequest(path, options = {}) {
         };
       })
       .sort((a, b) => b.match_score - a.match_score);
+  }
+
+  if (pathname === "/api/v1/listings/mine" && method === "GET") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby wyświetlić swoje ogłoszenia.");
+    }
+    return state.listings
+      .filter((listing) => listing.author?.id === state.currentUser.id)
+      .sort((a, b) => b.id - a.id);
   }
 
   if (pathname === "/api/v1/listings" && method === "POST") {
@@ -413,10 +694,10 @@ export async function handleMockRequest(path, options = {}) {
       const fromDate = body.available_from ? new Date(body.available_from) : null;
       const untilDate = body.available_until ? new Date(body.available_until) : null;
       if (!fromDate || !untilDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
-        throw createError(422, "W trybie STRICT podaj poprawne daty początku i końca okna.");
+        throw createError(422, "Podaj poprawne daty początku i końca okna czasowego.");
       }
       if (fromDate.getTime() < Date.now() - 60_000) {
-        throw createError(422, "Okno czasowe w trybie STRICT nie może zaczynać się w przeszłości.");
+        throw createError(422, "Okno czasowe nie może zaczynać się w przeszłości.");
       }
       if (untilDate.getTime() <= fromDate.getTime()) {
         throw createError(422, "Data końca okna musi być późniejsza niż data rozpoczęcia.");
@@ -428,10 +709,13 @@ export async function handleMockRequest(path, options = {}) {
     const mapToCardItem = (entry) => {
       const cat = catalogMap.get(Number(entry.catalog_item_id));
       const unit = entry.unit || cat?.defaultUnit || "szt.";
+      const qtyVal = Math.max(1, Number(entry.quantity) || 1);
       return {
         id: Number(entry.catalog_item_id),
         name: cat?.name || `Zasób #${entry.catalog_item_id}`,
-        quantity: `${Number(entry.quantity) || 1} ${unit}`,
+        quantity: `${qtyVal} ${unit}`,
+        quantity_value: qtyVal,
+        unit,
         type: cat?.type || "PRODUCT",
         weight: Number(entry.weight) || 1.0,
       };
@@ -442,6 +726,8 @@ export async function handleMockRequest(path, options = {}) {
       title: body.title.trim(),
       description: body.description?.trim() || "Ogłoszenie dodane przez użytkownika.",
       pillar: body.pillar || "przedmioty",
+      status: "ACTIVE",
+      location: body.location?.label ? body.location : state.currentUser.location,
       author: {
         id: state.currentUser.id,
         name: state.currentUser.name || state.currentUser.email,
@@ -476,11 +762,242 @@ export async function handleMockRequest(path, options = {}) {
     return newListing;
   }
 
+  const listingIdRegex = pathname.match(/^\/api\/v1\/listings\/(\d+)$/);
+  if (listingIdRegex && method === "PUT") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby edytować ogłoszenie.");
+    }
+    const listingId = Number(listingIdRegex[1]);
+    const idx = state.listings.findIndex((item) => item.id === listingId);
+    if (idx === -1) {
+      throw createError(404, "Nie znaleziono ogłoszenia.");
+    }
+    const existing = state.listings[idx];
+    if (existing.author?.id !== state.currentUser.id) {
+      throw createError(403, "Możesz edytować tylko własne ogłoszenia.");
+    }
+
+    const body = parseBody(options);
+    const allowedStatuses = new Set(["ACTIVE", "PAUSED", "CLOSED"]);
+    const nextStatus = allowedStatuses.has(body.status) ? body.status : existing.status || "ACTIVE";
+
+    const nextTitle =
+      typeof body.title === "string" ? body.title.trim() : existing.title;
+    if (!nextTitle || nextTitle.length < 4) {
+      throw createError(422, "Tytuł ogłoszenia musi mieć co najmniej 4 znaki.");
+    }
+
+    const nextDescription =
+      typeof body.description === "string" ? body.description.trim() : existing.description;
+    const nextPillar = body.pillar || existing.pillar;
+    const nextLocation = body.location?.label ? body.location : existing.location;
+
+    let nextOffering = existing.offering;
+    let nextWanting = existing.wanting;
+    if (Array.isArray(body.items)) {
+      const offeringItems = body.items.filter((item) => item.direction === "OFFERING");
+      const wantingItems = body.items.filter((item) => item.direction === "WANTING");
+      if (offeringItems.length === 0 || wantingItems.length === 0) {
+        throw createError(
+          422,
+          "Dodaj co najmniej jedną pozycję w sekcji „Co oferujesz” oraz „Czego oczekujesz”.",
+        );
+      }
+      const mapToCardItem = (entry) => {
+        const cat = catalogMap.get(Number(entry.catalog_item_id));
+        const unit = entry.unit || cat?.defaultUnit || "szt.";
+        const qtyVal = Math.max(1, Number(entry.quantity) || 1);
+        return {
+          id: Number(entry.catalog_item_id),
+          name: cat?.name || `Zasób #${entry.catalog_item_id}`,
+          quantity: `${qtyVal} ${unit}`,
+          quantity_value: qtyVal,
+          unit,
+          type: cat?.type || "PRODUCT",
+          weight: Number(entry.weight) || 1.0,
+        };
+      };
+      nextOffering = offeringItems.map(mapToCardItem);
+      nextWanting = wantingItems.map(mapToCardItem);
+    }
+
+    const nextMode =
+      body.availability_mode !== undefined
+        ? body.availability_mode === "STRICT"
+          ? "STRICT"
+          : "FLEXIBLE"
+        : existing.availability_mode;
+
+    let availableFromLabel = existing.available_from;
+    let availableUntilLabel = existing.available_until;
+    let availableFromIso = existing.available_from_iso || null;
+    let availableUntilIso = existing.available_until_iso || null;
+
+    if (nextMode === "FLEXIBLE") {
+      availableFromLabel = null;
+      availableUntilLabel = null;
+      availableFromIso = null;
+      availableUntilIso = null;
+    } else if (body.available_from !== undefined || body.available_until !== undefined) {
+      const fromDate = body.available_from ? new Date(body.available_from) : null;
+      const untilDate = body.available_until ? new Date(body.available_until) : null;
+      if (!fromDate || !untilDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
+        throw createError(422, "Podaj poprawne daty początku i końca okna czasowego.");
+      }
+      if (fromDate.getTime() < Date.now() - 60_000) {
+        throw createError(422, "Okno czasowe nie może zaczynać się w przeszłości.");
+      }
+      if (untilDate.getTime() <= fromDate.getTime()) {
+        throw createError(422, "Data końca okna musi być późniejsza niż data rozpoczęcia.");
+      }
+      availableFromLabel = formatStrictWindowLabel(body.available_from);
+      availableUntilLabel = formatStrictWindowLabel(body.available_until);
+      availableFromIso = body.available_from;
+      availableUntilIso = body.available_until;
+    }
+
+    const updatedListing = {
+      ...existing,
+      title: nextTitle,
+      description: nextDescription || "Ogłoszenie zaktualizowane przez użytkownika.",
+      pillar: nextPillar,
+      status: nextStatus,
+      location: nextLocation,
+      availability_mode: nextMode,
+      available_from: availableFromLabel,
+      available_until: availableUntilLabel,
+      available_from_iso: availableFromIso,
+      available_until_iso: availableUntilIso,
+      offering: nextOffering,
+      wanting: nextWanting,
+    };
+
+    const computed = recalculateListingScore(updatedListing, state.userSkills);
+    updatedListing.match_score = computed.match_score;
+    updatedListing.score_breakdown = computed.score_breakdown;
+
+    state.listings[idx] = updatedListing;
+    state.matches = state.matches.map((match) =>
+      match.listing_id === listingId ? { ...match, listing_title: nextTitle } : match,
+    );
+    saveState(state);
+    return updatedListing;
+  }
+
+  if (listingIdRegex && method === "DELETE") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby usunąć ogłoszenie.");
+    }
+    const listingId = Number(listingIdRegex[1]);
+    const existing = state.listings.find((item) => item.id === listingId);
+    if (!existing) {
+      throw createError(404, "Nie znaleziono ogłoszenia.");
+    }
+    if (existing.author?.id !== state.currentUser.id) {
+      throw createError(403, "Możesz usunąć tylko własne ogłoszenie.");
+    }
+
+    state.listings = state.listings.filter((item) => item.id !== listingId);
+    state.matches = state.matches.filter((match) => match.listing_id !== listingId);
+    saveState(state);
+    return { status: "deleted", id: listingId };
+  }
+
   if (pathname === "/api/v1/matches" && method === "GET") {
     if (!state.currentUser) {
       throw createError(401, "Zaloguj się, aby wyświetlić swoje propozycje.");
     }
     return state.matches.filter((match) => match.candidate_user_id === state.currentUser.id);
+  }
+
+  if (pathname === "/api/v1/matches/incoming" && method === "GET") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby zobaczyć otrzymane propozycje.");
+    }
+    const myListingIds = new Set(
+      state.listings
+        .filter((listing) => listing.author?.id === state.currentUser.id)
+        .map((listing) => listing.id),
+    );
+    const statusPriority = { PENDING: 0, ACCEPTED: 1, COMPLETED: 2, REJECTED: 3 };
+    return state.matches
+      .filter(
+        (match) =>
+          myListingIds.has(match.listing_id) && match.candidate_user_id !== state.currentUser.id,
+      )
+      .sort((a, b) => {
+        const diff = (statusPriority[a.status] ?? 9) - (statusPriority[b.status] ?? 9);
+        if (diff !== 0) return diff;
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+  }
+
+  const respondRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)\/respond$/);
+  if (respondRegex && method === "POST") {
+    if (!state.currentUser) {
+      throw createError(401, "Zaloguj się, aby odpowiedzieć na propozycję.");
+    }
+    const matchId = Number(respondRegex[1]);
+    const matchIdx = state.matches.findIndex((item) => item.id === matchId);
+    if (matchIdx === -1) {
+      throw createError(404, "Nie znaleziono propozycji wymiany.");
+    }
+    const match = state.matches[matchIdx];
+    const listing = state.listings.find((item) => item.id === match.listing_id);
+    if (!listing || listing.author?.id !== state.currentUser.id) {
+      throw createError(403, "Tylko autor ogłoszenia może odpowiadać na tę propozycję.");
+    }
+
+    const body = parseBody(options);
+    const action = String(body.action || "").toUpperCase();
+    const textMessage = typeof body.message === "string" ? body.message.trim().slice(0, 500) : "";
+
+    let nextStatus = match.status;
+    if (action === "ACCEPT") {
+      if (match.status !== "PENDING") {
+        throw createError(422, "Można zaakceptować tylko oczekującą propozycję.");
+      }
+      nextStatus = "ACCEPTED";
+    } else if (action === "REJECT") {
+      if (match.status !== "PENDING" && match.status !== "ACCEPTED") {
+        throw createError(422, "Nie można odrzucić tej propozycji na obecnym etapie.");
+      }
+      nextStatus = "REJECTED";
+    } else if (action === "COMPLETE") {
+      if (match.status !== "ACCEPTED") {
+        throw createError(422, "Najpierw zaakceptuj propozycję, zanim oznaczysz ją jako zakończoną.");
+      }
+      nextStatus = "COMPLETED";
+    } else if (action === "REPLY") {
+      if (!textMessage) {
+        throw createError(422, "Wpisz treść wiadomości przed wysłaniem odpowiedzi.");
+      }
+    } else {
+      throw createError(422, "Nieznana akcja dla propozycji wymiany.");
+    }
+
+    const existingMessages = Array.isArray(match.messages) ? match.messages : [];
+    const nextMessages = textMessage
+      ? [
+          ...existingMessages,
+          {
+            id: Date.now(),
+            sender: "author",
+            sender_name: state.currentUser.name || "Autor ogłoszenia",
+            text: textMessage,
+            created_at: new Date().toISOString(),
+          },
+        ]
+      : existingMessages;
+
+    const updatedMatch = {
+      ...match,
+      status: nextStatus,
+      messages: nextMessages,
+    };
+    state.matches[matchIdx] = updatedMatch;
+    saveState(state);
+    return updatedMatch;
   }
 
   const proposeRegex = pathname.match(/^\/api\/v1\/matches\/(\d+)\/propose$/);
@@ -536,6 +1053,7 @@ export async function handleMockRequest(path, options = {}) {
       offered_items: offeredItems,
       auto_included_skills: computed.auto_included_skills,
       note: body.note?.trim() || "",
+      messages: [],
       match_score: computed.match_score,
       score_breakdown: computed.score_breakdown,
       status: "PENDING",

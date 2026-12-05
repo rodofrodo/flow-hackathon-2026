@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 const STATUS_BADGE = {
   PENDING: { label: "Oczekuje na odpowiedź", className: "pill-amber" },
   ACCEPTED: { label: "Zaakceptowana", className: "pill-green" },
+  REJECTED: { label: "Odrzucona", className: "pill-red" },
   COMPLETED: { label: "Zakończona", className: "pill-blue" },
 };
 
@@ -10,6 +11,7 @@ const FILTER_TABS = [
   { id: "ALL", label: "Wszystkie" },
   { id: "PENDING", label: "Oczekujące" },
   { id: "ACCEPTED", label: "Zaakceptowane" },
+  { id: "REJECTED", label: "Odrzucone" },
   { id: "COMPLETED", label: "Zakończone" },
 ];
 
@@ -30,7 +32,7 @@ export default function MatchesList({ user, matches, onGoToFeed, onRequireAuth }
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const statusCounts = useMemo(() => {
-    const counts = { ALL: matches.length, PENDING: 0, ACCEPTED: 0, COMPLETED: 0 };
+    const counts = { ALL: matches.length, PENDING: 0, ACCEPTED: 0, REJECTED: 0, COMPLETED: 0 };
     for (const match of matches) {
       if (counts[match.status] !== undefined) {
         counts[match.status] += 1;
@@ -219,6 +221,22 @@ export default function MatchesList({ user, matches, onGoToFeed, onRequireAuth }
                 </div>
 
                 {match.note && <blockquote className="match-note-quote">💬 „{match.note}”</blockquote>}
+
+                {Array.isArray(match.messages) && match.messages.length > 0 && (
+                  <div className="proposal-thread" style={{ marginTop: "10px" }}>
+                    {match.messages.map((msg) => (
+                      <div key={msg.id} className="thread-msg mine">
+                        <div className="thread-msg-meta">
+                          <strong>{msg.sender_name || match.author_name || "Autor"}</strong>
+                          {formatProposalDate(msg.created_at)
+                            ? ` • ${formatProposalDate(msg.created_at)}`
+                            : ""}
+                        </div>
+                        <div>{msg.text}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {match.score_breakdown && (
                   <div style={{ marginTop: "12px" }}>

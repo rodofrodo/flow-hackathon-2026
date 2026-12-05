@@ -15,6 +15,7 @@ const PROPOSAL_STATUS_LABELS = {
 export default function ListingCard({
   listing,
   onPropose,
+  onManageListing,
   existingProposal,
   isOwnListing = false,
 }) {
@@ -107,7 +108,13 @@ export default function ListingCard({
           </button>
 
           {isOwnListing ? (
-            <span className="pill-badge pill-gray">Twoje ogłoszenie</span>
+            onManageListing ? (
+              <button type="button" className="btn btn-sm" onClick={onManageListing}>
+                Zarządzaj ogłoszeniem →
+              </button>
+            ) : (
+              <span className="pill-badge pill-gray">Twoje ogłoszenie</span>
+            )
           ) : existingProposal ? (
             <span className="pill-badge pill-green">
               {PROPOSAL_STATUS_LABELS[existingProposal.status] || "✓ Propozycja wysłana"}

@@ -66,10 +66,25 @@ export const listingsApi = {
     const data = await apiRequest("/api/v1/listings/feed");
     return unwrapList(data, "items");
   },
+  async getMyListings() {
+    const data = await apiRequest("/api/v1/listings/mine");
+    return unwrapList(data, "items");
+  },
   createListing(payload) {
     return apiRequest("/api/v1/listings", {
       method: "POST",
       body: payload,
+    });
+  },
+  updateListing(listingId, payload) {
+    return apiRequest(`/api/v1/listings/${listingId}`, {
+      method: "PUT",
+      body: payload,
+    });
+  },
+  deleteListing(listingId) {
+    return apiRequest(`/api/v1/listings/${listingId}`, {
+      method: "DELETE",
     });
   },
 };
@@ -79,8 +94,18 @@ export const matchesApi = {
     const data = await apiRequest("/api/v1/matches");
     return unwrapList(data, "matches");
   },
+  async listIncomingMatches() {
+    const data = await apiRequest("/api/v1/matches/incoming");
+    return unwrapList(data, "matches");
+  },
   proposeMatch(listingId, payload) {
     return apiRequest(`/api/v1/matches/${listingId}/propose`, {
+      method: "POST",
+      body: payload,
+    });
+  },
+  respondToMatch(matchId, payload) {
+    return apiRequest(`/api/v1/matches/${matchId}/respond`, {
       method: "POST",
       body: payload,
     });
