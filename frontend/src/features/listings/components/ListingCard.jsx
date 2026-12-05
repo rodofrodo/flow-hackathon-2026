@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PILLAR_LABELS, PROPOSAL_STATUS_META } from "../../../config/constants.js";
+import { ConfirmActionButton } from "../../../shared/ui/index.js";
 import ListingItemsColumns from "./ListingItemsColumns.jsx";
 import ScoreBreakdown from "./ScoreBreakdown.jsx";
 
@@ -8,6 +9,8 @@ export default function ListingCard({
   onPropose,
   onManageListing,
   onOpenProposal,
+  onDelete,
+  deleting = false,
   existingProposal,
   isOwnListing = false,
 }) {
@@ -74,6 +77,16 @@ export default function ListingCard({
           >
             {showBreakdown ? "Ukryj punktację ▲" : "Dlaczego tyle punktów? ▼"}
           </button>
+
+          {isOwnListing && onDelete && (
+            <ConfirmActionButton
+              label="🗑 Usuń ogłoszenie"
+              confirmLabel="Potwierdź usunięcie"
+              busyLabel="Usuwanie..."
+              busy={deleting}
+              onConfirm={() => onDelete(listing)}
+            />
+          )}
 
           {isOwnListing ? (
             onManageListing ? (

@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Literal
 from sqlalchemy.orm import Session
+from services.listing_service import not_expired
 
 from core.config import settings
 from core.exceptions import forbidden, not_found, unprocessable
@@ -313,7 +314,11 @@ def propose_match(
     listing_row = (
         db.query(models.Listing, models.User)
         .join(models.User, models.Listing.user_id == models.User.id)
-        .filter(models.Listing.id == listing_id, models.Listing.active.is_(True))
+        .filter(
+            models.Listing.id == listing_id,
+            models.Listing.active.is_(True),
+            not_expired(),
+        )
         .first()
     )
     if not listing_row:
