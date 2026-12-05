@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { CATALOG_TYPE_LABELS } from "../data/catalogItems";
 
 const WEIGHT_OPTIONS = [
-  { value: 1.0, label: "Standardowy (×1.0)" },
-  { value: 1.25, label: "Ważny (×1.25)" },
-  { value: 1.5, label: "Kluczowy (×1.5)" },
+  { value: 1.0, label: "Standardowy" },
+  { value: 1.25, label: "Ważny" },
+  { value: 1.5, label: "Kluczowy" },
 ];
 
 export default function CatalogItemSelector({
@@ -17,9 +17,6 @@ export default function CatalogItemSelector({
 }) {
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedId, setSelectedId] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [weight, setWeight] = useState(1.0);
 
   const filteredCatalog = useMemo(() => {
     const chosenIds = new Set(selectedItems.map((item) => Number(item.catalog_item_id)));
@@ -32,20 +29,7 @@ export default function CatalogItemSelector({
     });
   }, [catalogItems, selectedItems, typeFilter, searchQuery]);
 
-  const effectiveSelectedId = useMemo(() => {
-    if (filteredCatalog.some((item) => String(item.id) === selectedId)) {
-      return selectedId;
-    }
-    return filteredCatalog.length > 0 ? String(filteredCatalog[0].id) : "";
-  }, [filteredCatalog, selectedId]);
-
-  function handleAdd() {
-    const id = Number(effectiveSelectedId);
-    if (!id) return;
-    const item = catalogItems.find((entry) => entry.id === id);
-    if (!item) return;
-
-    const safeQty = Math.max(1, Number(quantity) || 1);
+  function handleAddChip(item) {
     onChange([
       ...selectedItems,
       {
@@ -53,11 +37,10 @@ export default function CatalogItemSelector({
         name: item.name,
         type: item.type,
         unit: item.defaultUnit || "szt.",
-        quantity: safeQty,
-        weight: Number(weight) || 1.0,
+        quantity: 1,
+        weight: 1.0,
       },
     ]);
-    setQuantity(1);
   }
 
   function handleItemFieldChange(catalogItemId, field, value) {
@@ -73,24 +56,18 @@ export default function CatalogItemSelector({
   }
 
   const isOffering = variant === "offering";
-  const headingColor = isOffering ? "#166534" : "#1e40af";
 
   return (
-    <div className={`selector-box ${isOffering ? "offering" : "wanting"}`}>
-      <div
-        style={{
-          fontSize: "12px",
-          fontWeight: 700,
-          color: headingColor,
-          textTransform: "uppercase",
-          marginBottom: "10px",
-        }}
-      >
-        {title}
+    <div className={`resource-picker ${isOffering ? "offering" : "wanting"}`}>
+      <div className="resource-picker-header">
+        <span className="resource-picker-title">{title}</span>
+        <span className={`pill-badge ${isOffering ? "pill-green" : "pill-blue"}`}>
+          Wybrano: {selectedItems.length}
+        </span>
       </div>
 
       {/* Filtry typu + wyszukiwarka */}
-      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+      <div className="resource-filter-row">
         {[
           { id: "ALL", label: "Wszystkie" },
           { id: "SKILL", label: "Umiejętności" },
@@ -109,125 +86,124 @@ export default function CatalogItemSelector({
 
         <input
           type="text"
-          className="field-input"
-          style={{ flex: "1 1 160px", padding: "6px 10px" }}
-          placeholder="Filtruj po nazwie..."
+          className="auth-input"
+          style={{ flex: "1 1 180px", height: "34px", fontSize: "13px" }}
+          placeholder="Szukaj zasobu lub usługi..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
 
-      {/* Dodawanie nowego zasobu */}
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-        <select
-          className="field-select"
-          style={{ flex: "2 1 220px" }}
-          value={effectiveSelectedId}
-          onChange={(e) => setSelectedId(e.target.value)}
-          disabled={filteredCatalog.length === 0}
-        >
-          {filteredCatalog.length === 0 ? (
-            <option value="">Brak dostępnych pozycji w tym filtrze</option>
-          ) : (
-            filteredCatalog.map((item) => (
-              <option key={item.id} value={item.id}>
-                [{CATALOG_TYPE_LABELS[item.type] || item.type}] {item.name} ({item.defaultUnit})
-              </option>
-            ))
-          )}
-        </select>
-
-        <input
-          type="number"
-          min="1"
-          step="1"
-          className="field-input"
-          style={{ width: "90px" }}
-          title="Ilość"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-        />
-
-        {showWeight && (
-          <select
-            className="field-select"
-            style={{ width: "165px" }}
-            title="Priorytet dla ogłoszenia"
-            value={weight}
-            onChange={(e) => setWeight(Number(e.target.value))}
-          >
-            {WEIGHT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <button
-          type="button"
-          className={`btn ${isOffering ? "btn-success" : "btn-primary"}`}
-          disabled={!effectiveSelectedId}
-          onClick={handleAdd}
-        >
-          + Dodaj
-        </button>
-      </div>
-
-      {/* Lista wybranych pozycji */}
-      {selectedItems.length === 0 ? (
-        <p style={{ margin: "10px 0 0 0", fontSize: "13px", color: "#475569" }}>
-          Nie wybrano jeszcze żadnych pozycji z katalogu.
+      {/* Klikalne chipy zasobów */}
+      {filteredCatalog.length === 0 ? (
+        <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "#64748b" }}>
+          Brak pasujących pozycji w tym filtrze.
         </p>
       ) : (
-        <div>
+        <div className="catalog-chip-list">
+          {filteredCatalog.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="catalog-chip"
+              onClick={() => handleAddChip(item)}
+            >
+              + {item.name} · {item.defaultUnit}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Wybrane pozycje */}
+      {selectedItems.length === 0 ? (
+        <div
+          style={{
+            padding: "10px 12px",
+            borderRadius: "8px",
+            border: "1px dashed #cbd5e1",
+            backgroundColor: "#ffffff",
+            fontSize: "13px",
+            color: "#64748b",
+            textAlign: "center",
+          }}
+        >
+          Kliknij dowolną pozycję powyżej, aby dodać ją do listy.
+        </div>
+      ) : (
+        <div className="selected-resource-list">
           {selectedItems.map((item) => (
-            <div key={item.catalog_item_id} className="selector-item-row">
+            <div key={item.catalog_item_id} className="selected-resource-card">
               <div style={{ flex: "1 1 180px" }}>
-                <strong>{item.name}</strong>{" "}
-                <span className="pill-badge pill-gray">
+                <div style={{ fontWeight: 700, fontSize: "14px", color: "#0f172a" }}>
+                  {item.name}
+                </div>
+                <span className="pill-badge pill-gray" style={{ marginTop: "4px" }}>
                   {CATALOG_TYPE_LABELS[item.type] || item.type}
                 </span>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                <label style={{ fontSize: "12px", color: "#475569" }}>
-                  Ilość ({item.unit}):
-                  <input
-                    type="number"
-                    min="1"
-                    className="field-input"
-                    style={{ width: "76px", marginLeft: "6px", padding: "4px 8px" }}
-                    value={item.quantity}
-                    onChange={(e) =>
-                      handleItemFieldChange(
-                        item.catalog_item_id,
-                        "quantity",
-                        Math.max(1, Number(e.target.value) || 1),
-                      )
-                    }
-                  />
-                </label>
+              <div className="selected-resource-controls">
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <div className="qty-stepper">
+                    <button
+                      type="button"
+                      className="qty-stepper-btn"
+                      aria-label={`Zmniejsz ilość dla ${item.name}`}
+                      onClick={() =>
+                        handleItemFieldChange(
+                          item.catalog_item_id,
+                          "quantity",
+                          Math.max(1, Number(item.quantity) - 1),
+                        )
+                      }
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      className="qty-stepper-input"
+                      aria-label={`Ilość dla ${item.name}`}
+                      value={item.quantity}
+                      onChange={(e) =>
+                        handleItemFieldChange(
+                          item.catalog_item_id,
+                          "quantity",
+                          Math.max(1, Number(e.target.value) || 1),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="qty-stepper-btn"
+                      aria-label={`Zwiększ ilość dla ${item.name}`}
+                      onClick={() =>
+                        handleItemFieldChange(
+                          item.catalog_item_id,
+                          "quantity",
+                          (Number(item.quantity) || 1) + 1,
+                        )
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="qty-unit">{item.unit}</span>
+                </div>
 
                 {showWeight && (
-                  <select
-                    className="field-select"
-                    style={{ width: "155px", padding: "4px 8px" }}
-                    value={item.weight}
-                    onChange={(e) =>
-                      handleItemFieldChange(
-                        item.catalog_item_id,
-                        "weight",
-                        Number(e.target.value),
-                      )
-                    }
-                  >
+                  <div className="weight-pills" role="group" aria-label={`Priorytet dla ${item.name}`}>
                     {WEIGHT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`weight-pill ${item.weight === opt.value ? "active" : ""}`}
+                        onClick={() => handleItemFieldChange(item.catalog_item_id, "weight", opt.value)}
+                      >
                         {opt.label}
-                      </option>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 )}
 
                 <button

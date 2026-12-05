@@ -108,26 +108,32 @@ export default function ProfileView({
 
   return (
     <div>
-      <section className="panel-card">
-        <div className="panel-card-header">
-          <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+      <section className="profile-card">
+        <div className="profile-hero">
+          <div className="profile-identity">
             {user.avatar_url ? (
-              <img src={user.avatar_url} alt={user.name} className="avatar-circle-sm" />
+              <img src={user.avatar_url} alt={user.name} className="avatar-circle-md" />
             ) : (
-              <div className="avatar-circle-sm avatar-initials">{initials}</div>
+              <div className="avatar-circle-md avatar-initials">{initials}</div>
             )}
 
             <div>
-              <h2>Profil użytkownika</h2>
-              <p className="app-subtitle">
-                {user.name}
-                {user.username ? ` (@${user.username})` : ""} • {user.email} • 📍{" "}
-                {user.location?.label || "Lokalizacja ustawiona"} • ★ {user.reputation_score ?? 5.0}
-              </p>
+              <div className="profile-name-row">
+                <h2 className="profile-name">{user.name || "Użytkownik"}</h2>
+                {user.username && <span className="profile-handle">@{user.username}</span>}
+              </div>
+
+              <div className="profile-meta-pills">
+                <span className="profile-meta-pill">
+                  📍 {user.location?.label || "Lokalizacja ustawiona"}
+                </span>
+                <span className="profile-meta-pill">★ {user.reputation_score ?? 5.0}</span>
+                <span className="profile-meta-pill">✉ {user.email}</span>
+              </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <div className="profile-actions">
             {!editingProfile && (
               <button type="button" className="btn btn-sm" onClick={openEdit}>
                 Edytuj opis i zdjęcie
@@ -139,128 +145,140 @@ export default function ProfileView({
               </button>
             )}
             <button type="button" className="btn btn-sm" onClick={onLogout}>
-              Wyloguj się
+              Wyloguj
             </button>
           </div>
         </div>
 
-        {!editingProfile ? (
-          <div className="profile-bio-box">
-            {user.bio ? (
-              user.bio
-            ) : (
-              <span style={{ color: "#64748b" }}>
-                Nie dodałeś jeszcze opisu profilu. Kliknij „Edytuj opis i zdjęcie”, aby napisać
-                kilka słów o sobie.
-              </span>
-            )}
-          </div>
-        ) : (
-          <form onSubmit={handleSaveProfile} style={{ marginTop: "12px" }}>
-            {error && <div className="alert-box alert-error">{error}</div>}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: "none" }}
-              onChange={handleAvatarPick}
-            />
-
-            <div
-              className={`avatar-dropzone ${isDragging ? "dragging" : ""}`}
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={handleDrop}
-            >
-              {avatarDraft ? (
-                <img src={avatarDraft} alt="Podgląd awatara" className="avatar-circle" />
+        <div style={{ marginTop: "16px" }}>
+          {!editingProfile && (
+            <div className="profile-bio-box">
+              {user.bio ? (
+                user.bio
               ) : (
-                <div className="avatar-circle avatar-initials">{initials}</div>
+                <span style={{ color: "#64748b" }}>
+                  Nie dodałeś jeszcze opisu profilu. Kliknij „Edytuj opis i zdjęcie”, aby napisać
+                  kilka słów o sobie.
+                </span>
               )}
+            </div>
+          )}
 
-              <div style={{ flex: "1 1 200px" }}>
-                <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
-                  {isDragging
-                    ? "Upuść zdjęcie tutaj..."
-                    : avatarDraft
-                      ? "✓ Zdjęcie profilowe gotowe"
-                      : "Przeciągnij zdjęcie tutaj lub kliknij"}
-                </div>
-                <div style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
-                  PNG, JPG lub WebP do 2 MB
-                </div>
+          <div className={`collapse-reveal ${editingProfile ? "open" : ""}`}>
+            <div className="collapse-reveal-inner">
+              <form onSubmit={handleSaveProfile} style={{ paddingTop: "6px" }}>
+                {error && <div className="alert-box alert-error">{error}</div>}
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={handleAvatarPick}
+                />
+
                 <div
-                  style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
-                  onClick={(e) => e.stopPropagation()}
+                  className={`avatar-dropzone ${isDragging ? "dragging" : ""}`}
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
                 >
+                  {avatarDraft ? (
+                    <img src={avatarDraft} alt="Podgląd awatara" className="avatar-circle" />
+                  ) : (
+                    <div className="avatar-circle avatar-initials">{initials}</div>
+                  )}
+
+                  <div style={{ flex: "1 1 200px" }}>
+                    <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
+                      {isDragging
+                        ? "Upuść zdjęcie tutaj..."
+                        : avatarDraft
+                          ? "✓ Zdjęcie profilowe gotowe"
+                          : "Przeciągnij zdjęcie tutaj lub kliknij"}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
+                      PNG, JPG lub WebP do 2 MB
+                    </div>
+                    <div
+                      style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        📷 {avatarDraft ? "Zmień plik" : "Wybierz z dysku"}
+                      </button>
+                      {avatarDraft && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setAvatarDraft("")}
+                        >
+                          Usuń zdjęcie
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="field-group">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <label className="field-label" htmlFor="profile-bio-edit">
+                      Opis profilu
+                    </label>
+                    <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+                      {bioDraft.length} / 280
+                    </span>
+                  </div>
+                  <textarea
+                    id="profile-bio-edit"
+                    className="field-textarea"
+                    maxLength={280}
+                    placeholder="Napisz czym się zajmujesz i czego szukasz na platformie..."
+                    value={bioDraft}
+                    onChange={(e) => setBioDraft(e.target.value)}
+                  />
+                  <div className="bio-meter-track" aria-hidden="true">
+                    <div
+                      className={`bio-meter-fill ${trimmedDraftLen >= 30 ? "good" : ""}`}
+                      style={{ width: `${bioPercent}%` }}
+                    />
+                  </div>
+                  <div className="field-hint-row">
+                    <span className={`hint-pill hint-${bioStatus.type}`}>{bioStatus.text}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+                    {saving ? "Zapisywanie..." : "Zapisz opis i zdjęcie"}
+                  </button>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => fileInputRef.current?.click()}
+                    disabled={saving}
+                    onClick={() => setEditingProfile(false)}
                   >
-                    📷 {avatarDraft ? "Zmień plik" : "Wybierz z dysku"}
+                    Anuluj
                   </button>
-                  {avatarDraft && (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => setAvatarDraft("")}
-                    >
-                      Usuń zdjęcie
-                    </button>
-                  )}
                 </div>
-              </div>
+              </form>
             </div>
-
-            <div className="field-group">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <label className="field-label" htmlFor="profile-bio-edit">
-                  Opis profilu
-                </label>
-                <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
-                  {bioDraft.length} / 280
-                </span>
-              </div>
-              <textarea
-                id="profile-bio-edit"
-                className="field-textarea"
-                maxLength={280}
-                placeholder="Napisz czym się zajmujesz i czego szukasz na platformie..."
-                value={bioDraft}
-                onChange={(e) => setBioDraft(e.target.value)}
-              />
-              <div className="bio-meter-track" aria-hidden="true">
-                <div
-                  className={`bio-meter-fill ${trimmedDraftLen >= 30 ? "good" : ""}`}
-                  style={{ width: `${bioPercent}%` }}
-                />
-              </div>
-              <div className="field-hint-row">
-                <span className={`hint-pill hint-${bioStatus.type}`}>{bioStatus.text}</span>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-                {saving ? "Zapisywanie..." : "Zapisz opis i zdjęcie"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={saving}
-                onClick={() => setEditingProfile(false)}
-              >
-                Anuluj
-              </button>
-            </div>
-          </form>
-        )}
+          </div>
+        </div>
       </section>
 
       <SkillsManager onSkillsSaved={onSkillsSaved} />

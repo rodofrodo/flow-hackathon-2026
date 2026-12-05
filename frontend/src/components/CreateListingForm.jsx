@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { catalogApi, listingsApi } from "../services/api";
+import { isMockActive } from "../services/apiClient";
 import CatalogItemSelector from "./CatalogItemSelector";
+
+const PILLAR_OPTIONS = [
+  { id: "przedmioty", label: "📦 Przedmioty i plony" },
+  { id: "uslugi", label: "🛠️ Usługi" },
+  { id: "spolecznosc", label: "🤝 Społeczność" },
+];
+
+const QUICK_CITIES = ["Gliwice", "Zabrze", "Katowice", "Bytom", "Rybnik", "Pyskowice"];
 
 function getDefaultStrictRange() {
   const start = new Date(Date.now() + 2 * 60 * 60 * 1000);
@@ -20,6 +29,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
   const [loadingCatalog, setLoadingCatalog] = useState(true);
 
   const [title, setTitle] = useState("");
+  const [titleTouched, setTitleTouched] = useState(false);
   const [description, setDescription] = useState("");
   const [pillar, setPillar] = useState("przedmioty");
   const [locationLabel, setLocationLabel] = useState(user?.location?.label || "Gliwice");
@@ -44,7 +54,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
         if (active) setCatalogItems(Array.isArray(items) ? items : []);
       })
       .catch((err) => {
-        if (active) setError(err.message || "Nie udało się pobrać katalogu zasobów.");
+        if (active) setError(err.message || "Nie udało się pobrać słownika zasobów.");
       })
       .finally(() => {
         if (active) setLoadingCatalog(false);
@@ -56,7 +66,7 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
 
   if (!user) {
     return (
-      <section className="panel-card">
+      <section className="profile-card">
         <div className="panel-card-header">
           <h2>Dodaj nowe ogłoszenie</h2>
         </div>
@@ -64,18 +74,111 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
           Aby wystawić ogłoszenie wymiany, musisz być zalogowany.
         </div>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
-          Przejdź do logowania / rejestracji
+          Przejdź do logowania lub rejestracji
         </button>
       </section>
     );
   }
 
+  function handleResetForm() {
+    setTitle("");
+    setTitleTouched(false);
+    setDescription("");
+    setPillar("przedmioty");
+    setLocationLabel(user?.location?.label || "Gliwice");
+    setOfferingItems([]);
+    setWantingItems([]);
+    setAvailabilityMode("FLEXIBLE");
+    const range = getDefaultStrictRange();
+    setAvailableFrom(range.from);
+    setAvailableUntil(range.until);
+    setError("");
+    setSuccessMsg("");
+  }
+
+  function handleFillExample() {
+    const raspberries = catalogItems.find((i) => i.id === 101) || catalogItems[0];
+    const electrical = catalogItems.find((i) => i.id === 201) || catalogItems[1];
+    const range = getDefaultStrictRange();
+
+    setTitle("8 kg świeżych malin prosto z porannego zbioru");
+    setTitleTouched(true);
+    setDescription(
+      "Odbiór bezpośrednio na miejscu. Szukam pomocy przy drobnych naprawach elektrycznych lub innych pracach.",
+    );
+    setPillar("przedmioty");
+    setLocationLabel("Gliwice");
+    if (raspberries) {
+      setOfferingItems([
+        {
+          catalog_item_id: raspberries.id,
+          name: raspberries.name,
+          type: raspberries.type,
+          unit: raspberries.defaultUnit || "kg",
+          quantity: 8,
+          weight: 1.0,
+        },
+      ]);
+    }
+    if (electrical) {
+      setWantingItems([
+        {
+          catalog_item_id: electrical.id,
+          name: electrical.name,
+          type: electrical.type,
+          unit: electrical.defaultUnit || "godz.",
+          quantity: 2,
+          weight: 1.5,
+        },
+      ]);
+    }
+    setStrictCheckNow(Date.now());
+    setAvailabilityMode("STRICT");
+    setAvailableFrom(range.from);
+    setAvailableUntil(range.until);
+    setError("");
+    setSuccessMsg("");
+  }
+
+  // Ocena okna czasowego w trybie dokładnym
+  let strictValid = true;
+  let strictMessage = { type: "ok", text: "✓ Okno czasowe poprawne" };
+  if (availabilityMode === "STRICT") {
+    const fromDate = availableFrom ? new Date(availableFrom) : null;
+    const untilDate = availableUntil ? new Date(availableUntil) : null;
+    if (!fromDate || !untilDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
+      strictValid = false;
+      strictMessage = { type: "warn", text: "Podaj początek oraz koniec okna czasowego" };
+    } else if (fromDate.getTime() < strictCheckNow - 60_000) {
+      strictValid = false;
+      strictMessage = { type: "error", text: "✕ Początek okna nie może być z przeszłości" };
+    } else if (untilDate.getTime() <= fromDate.getTime()) {
+      strictValid = false;
+      strictMessage = {
+        type: "error",
+        text: "✕ Koniec okna musi być późniejszy niż jego początek",
+      };
+    }
+  }
+
+  const cleanTitle = title.trim();
+  const titleValid = cleanTitle.length >= 4;
+  const descLen = description.trim().length;
+  const descPercent = Math.min(100, Math.round((descLen / 160) * 100));
+
+  const readinessCount =
+    (titleValid ? 1 : 0) +
+    (offeringItems.length > 0 ? 1 : 0) +
+    (wantingItems.length > 0 ? 1 : 0) +
+    (availabilityMode === "FLEXIBLE" || strictValid ? 1 : 0);
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setSuccessMsg("");
+    setTitleTouched(true);
 
-    if (!title.trim()) {
+    if (!cleanTitle) {
       setError("Podaj tytuł ogłoszenia.");
       return;
     }
@@ -92,30 +195,16 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
     let untilIso = null;
 
     if (availabilityMode === "STRICT") {
-      if (!availableFrom || !availableUntil) {
-        setError("W trybie STRICT musisz podać początek oraz koniec okna czasowego.");
+      if (!strictValid) {
+        setError("Popraw daty w wybranym oknie czasowym.");
         return;
       }
-      const fromDate = new Date(availableFrom);
-      const untilDate = new Date(availableUntil);
-      if (Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
-        setError("Podaj poprawne daty dla trybu STRICT.");
-        return;
-      }
-      if (fromDate.getTime() < Date.now() - 60_000) {
-        setError("Data początkowa w trybie STRICT nie może być z przeszłości.");
-        return;
-      }
-      if (untilDate.getTime() <= fromDate.getTime()) {
-        setError("Data końcowa musi być późniejsza niż data początkowa.");
-        return;
-      }
-      fromIso = fromDate.toISOString();
-      untilIso = untilDate.toISOString();
+      fromIso = new Date(availableFrom).toISOString();
+      untilIso = new Date(availableUntil).toISOString();
     }
 
     const payload = {
-      title: title.trim(),
+      title: cleanTitle,
       description: description.trim(),
       pillar,
       availability_mode: availabilityMode,
@@ -145,12 +234,8 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
     setSubmitting(true);
     try {
       const created = await listingsApi.createListing(payload);
-      setSuccessMsg(`Ogłoszenie „${created.title}” zostało opublikowane!`);
-      setTitle("");
-      setDescription("");
-      setOfferingItems([]);
-      setWantingItems([]);
-      setAvailabilityMode("FLEXIBLE");
+      setSuccessMsg(`Ogłoszenie „${created.title}” zostało opublikowane.`);
+      handleResetForm();
       if (onListingCreated) {
         await onListingCreated(created);
       }
@@ -162,14 +247,24 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
   }
 
   return (
-    <section className="panel-card">
+    <section className="profile-card">
       <div className="panel-card-header">
         <div>
           <h2>Dodaj nowe ogłoszenie</h2>
           <p className="app-subtitle">
-            Wybierz zasoby z wystandaryzowanego katalogu (<code>catalog_items</code>) oraz określ
-            tryb dostępności czasowej.
+            Określ, co oferujesz, czego szukasz w zamian oraz kiedy możliwa jest wymiana.
           </p>
+        </div>
+
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <span className={`pill-badge ${readinessCount === 4 ? "pill-green" : "pill-gray"}`}>
+            Gotowe: {readinessCount} / 4
+          </span>
+          {isMockActive() && (
+            <button type="button" className="btn btn-sm" onClick={handleFillExample}>
+              Wypełnij przykład
+            </button>
+          )}
         </div>
       </div>
 
@@ -177,205 +272,259 @@ export default function CreateListingForm({ user, onRequireAuth, onListingCreate
       {successMsg && <div className="alert-box alert-success">{successMsg}</div>}
 
       {loadingCatalog ? (
-        <div>Ładowanie katalogu zasobów...</div>
+        <div className="alert-box alert-info">Ładowanie słownika zasobów...</div>
       ) : (
         <form onSubmit={handleSubmit}>
-          <div className="field-group">
-            <label className="field-label" htmlFor="listing-title">
-              Tytuł ogłoszenia *
-            </label>
-            <input
-              id="listing-title"
-              type="text"
-              className="field-input"
-              placeholder="np. 10 kg świeżych malin prosto z pola"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
+          {/* Sekcja 1: Podstawowe informacje */}
+          <div>
+            <h3 className="listing-section-title">1. Podstawowe informacje</h3>
 
-          <div className="field-group">
-            <label className="field-label" htmlFor="listing-desc">
-              Opis szczegółowy
-            </label>
-            <textarea
-              id="listing-desc"
-              className="field-textarea"
-              placeholder="Opisz stan przedmiotu, miejsce odbioru lub szczegóły usługi..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-
-          <div className="auth-grid-2">
             <div className="field-group">
-              <label className="field-label" htmlFor="listing-pillar">
-                Kategoria widoku (filar)
+              <label className="field-label" htmlFor="listing-title">
+                Tytuł ogłoszenia *
               </label>
-              <select
-                id="listing-pillar"
-                className="field-select"
-                value={pillar}
-                onChange={(e) => setPillar(e.target.value)}
+              <input
+                id="listing-title"
+                type="text"
+                className={`auth-input ${
+                  cleanTitle.length === 0
+                    ? titleTouched
+                      ? "is-invalid"
+                      : ""
+                    : titleValid
+                      ? "is-valid"
+                      : "is-invalid"
+                }`}
+                placeholder="np. 10 kg świeżych malin prosto z pola"
+                value={title}
+                onBlur={() => setTitleTouched(true)}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+              <div
+                className={`collapse-reveal ${
+                  cleanTitle.length > 0 || titleTouched ? "open" : ""
+                }`}
               >
-                <option value="przedmioty">Przedmioty i plony</option>
-                <option value="uslugi">Usługi</option>
-                <option value="spolecznosc">Społeczność</option>
-              </select>
+                <div className="collapse-reveal-inner">
+                  <div className="field-hint-row">
+                    {titleValid ? (
+                      <span className="hint-pill hint-ok">✓ Czytelny tytuł ogłoszenia</span>
+                    ) : (
+                      <span className="hint-pill hint-warn">
+                        Wpisz krótki, konkretny tytuł (min. 4 znaki)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="field-group">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <label className="field-label" htmlFor="listing-desc">
+                  Opis szczegółowy
+                </label>
+                <span className="hint-pill hint-neutral" style={{ fontSize: "12px" }}>
+                  {description.length} / 400
+                </span>
+              </div>
+              <textarea
+                id="listing-desc"
+                className="field-textarea"
+                maxLength={400}
+                placeholder="Opisz stan przedmiotu, miejsce odbioru lub szczegóły usługi..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+              <div className="bio-meter-track" aria-hidden="true">
+                <div
+                  className={`bio-meter-fill ${descLen >= 30 ? "good" : ""}`}
+                  style={{ width: `${descPercent}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="field-group">
+              <span className="field-label">Kategoria ogłoszenia</span>
+              <div className="pillar-radio-grid" role="radiogroup" aria-label="Kategoria ogłoszenia">
+                {PILLAR_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={pillar === opt.id}
+                    className={`pillar-radio-btn ${pillar === opt.id ? "active" : ""}`}
+                    onClick={() => setPillar(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="field-group">
               <label className="field-label" htmlFor="listing-location">
-                Lokalizacja odbioru / wykonania
+                Lokalizacja odbioru lub wykonania
               </label>
               <input
                 id="listing-location"
                 type="text"
-                className="field-input"
+                className={`auth-input ${locationLabel.trim() ? "is-valid" : ""}`}
                 placeholder="np. Gliwice"
                 value={locationLabel}
                 onChange={(e) => setLocationLabel(e.target.value)}
               />
+              <div className="quick-city-row">
+                <span style={{ fontSize: "11px", color: "#64748b" }}>Szybki wybór:</span>
+                {QUICK_CITIES.map((city) => (
+                  <button
+                    key={city}
+                    type="button"
+                    className="quick-city-btn"
+                    onClick={() => setLocationLabel(city)}
+                  >
+                    {city}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Wybór zasobów OFFERING / WANTING */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px", marginBottom: "18px" }}>
-            <CatalogItemSelector
-              title="Co oferujesz (OFFERING) *"
-              variant="offering"
-              catalogItems={catalogItems}
-              selectedItems={offeringItems}
-              onChange={setOfferingItems}
-            />
+          {/* Sekcja 2: Wybór zasobów */}
+          <div className="listing-section">
+            <h3 className="listing-section-title">2. Zasoby wymiany</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <CatalogItemSelector
+                title="Co oferujesz *"
+                variant="offering"
+                catalogItems={catalogItems}
+                selectedItems={offeringItems}
+                onChange={setOfferingItems}
+              />
 
-            <CatalogItemSelector
-              title="Czego oczekujesz w zamian (WANTING) *"
-              variant="wanting"
-              catalogItems={catalogItems}
-              selectedItems={wantingItems}
-              onChange={setWantingItems}
-            />
+              <CatalogItemSelector
+                title="Czego oczekujesz w zamian *"
+                variant="wanting"
+                catalogItems={catalogItems}
+                selectedItems={wantingItems}
+                onChange={setWantingItems}
+              />
+            </div>
           </div>
 
-          {/* Przełącznik trybu czasowego STRICT vs FLEXIBLE */}
-          <div className="field-group">
-            <span className="field-label">Elastyczność czasowa (availability_mode)</span>
+          {/* Sekcja 3: Dostępność czasowa */}
+          <div className="listing-section">
+            <h3 className="listing-section-title">3. Dostępność czasowa</h3>
+
             <div className="mode-toggle-grid">
               <button
                 type="button"
-                className={`mode-option ${availabilityMode === "FLEXIBLE" ? "active-flexible" : ""}`}
+                className={`listing-mode-card ${
+                  availabilityMode === "FLEXIBLE" ? "active-flexible" : ""
+                }`}
                 onClick={() => setAvailabilityMode("FLEXIBLE")}
               >
-                <div style={{ fontWeight: 700, marginBottom: "4px" }}>
-                  🕒 FLEXIBLE (Elastyczny termin)
+                <div style={{ fontWeight: 700, marginBottom: "4px", color: "#0f172a" }}>
+                  🕒 Elastyczny termin
                 </div>
-                <div style={{ fontSize: "13px", color: "#475569" }}>
-                  Wymiana bez presji terminu („dogadamy się w ciągu tygodnia”). Algorytm nie odrzuca
-                  kandydatów z innym grafikiem.
+                <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.45 }}>
+                  Wymiana bez presji godziny — dogadacie się w dogodnym czasie.
                 </div>
               </button>
 
               <button
                 type="button"
-                className={`mode-option ${availabilityMode === "STRICT" ? "active-strict" : ""}`}
+                className={`listing-mode-card ${
+                  availabilityMode === "STRICT" ? "active-strict" : ""
+                }`}
                 onClick={() => {
                   setStrictCheckNow(Date.now());
                   setAvailabilityMode("STRICT");
                 }}
               >
-                <div style={{ fontWeight: 700, marginBottom: "4px" }}>
-                  ⏰ STRICT (Konkretne okno czasowe)
+                <div style={{ fontWeight: 700, marginBottom: "4px", color: "#0f172a" }}>
+                  ⏰ Konkretne okno czasowe
                 </div>
-                <div style={{ fontSize: "13px", color: "#475569" }}>
-                  Sztywne okno odbioru lub wykonania (idealne dla świeżych plonów i pilnych prac).
+                <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.45 }}>
+                  Dokładny dzień i godziny odbioru lub wykonania — idealne dla świeżych plonów i
+                  pilnych spraw.
                 </div>
               </button>
             </div>
 
-            {availabilityMode === "STRICT" && (
-              <div className="strict-window-box">
-                <div className="auth-grid-2">
-                  <div className="field-group" style={{ marginBottom: 0 }}>
-                    <label className="field-label" htmlFor="strict-from">
-                      Okno od (available_from) *
-                    </label>
-                    <input
-                      id="strict-from"
-                      type="datetime-local"
-                      className="field-input"
-                      value={availableFrom}
-                      onChange={(e) => {
-                        setStrictCheckNow(Date.now());
-                        setAvailableFrom(e.target.value);
-                      }}
-                      required
-                    />
+            <div className={`collapse-reveal ${availabilityMode === "STRICT" ? "open" : ""}`}>
+              <div className="collapse-reveal-inner">
+                <div className="strict-window-box">
+                  <div className="auth-grid-2">
+                    <div className="field-group" style={{ marginBottom: 0 }}>
+                      <label className="field-label" htmlFor="strict-from">
+                        Początek okna *
+                      </label>
+                      <input
+                        id="strict-from"
+                        type="datetime-local"
+                        className="auth-input"
+                        value={availableFrom}
+                        onChange={(e) => {
+                          setStrictCheckNow(Date.now());
+                          setAvailableFrom(e.target.value);
+                        }}
+                        required={availabilityMode === "STRICT"}
+                      />
+                    </div>
+
+                    <div className="field-group" style={{ marginBottom: 0 }}>
+                      <label className="field-label" htmlFor="strict-until">
+                        Koniec okna *
+                      </label>
+                      <input
+                        id="strict-until"
+                        type="datetime-local"
+                        className="auth-input"
+                        value={availableUntil}
+                        onChange={(e) => {
+                          setStrictCheckNow(Date.now());
+                          setAvailableUntil(e.target.value);
+                        }}
+                        required={availabilityMode === "STRICT"}
+                      />
+                    </div>
                   </div>
 
-                  <div className="field-group" style={{ marginBottom: 0 }}>
-                    <label className="field-label" htmlFor="strict-until">
-                      Okno do (available_until) *
-                    </label>
-                    <input
-                      id="strict-until"
-                      type="datetime-local"
-                      className="field-input"
-                      value={availableUntil}
-                      onChange={(e) => {
-                        setStrictCheckNow(Date.now());
-                        setAvailableUntil(e.target.value);
-                      }}
-                      required
-                    />
+                  <div className="field-hint-row" style={{ marginTop: "8px" }}>
+                    <span className={`hint-pill hint-${strictMessage.type}`}>
+                      {strictMessage.text}
+                    </span>
                   </div>
                 </div>
-
-                {(() => {
-                  const fromDate = availableFrom ? new Date(availableFrom) : null;
-                  const untilDate = availableUntil ? new Date(availableUntil) : null;
-                  if (!fromDate || !untilDate || Number.isNaN(fromDate.getTime()) || Number.isNaN(untilDate.getTime())) {
-                    return (
-                      <div className="field-hint-row" style={{ marginTop: "8px" }}>
-                        <span className="hint-pill hint-warn">
-                          Podaj obie daty dla okna czasowego STRICT
-                        </span>
-                      </div>
-                    );
-                  }
-                  if (fromDate.getTime() < strictCheckNow - 60_000) {
-                    return (
-                      <div className="field-hint-row" style={{ marginTop: "8px" }}>
-                        <span className="hint-pill hint-error">
-                          ✕ Data początkowa nie może być z przeszłości
-                        </span>
-                      </div>
-                    );
-                  }
-                  if (untilDate.getTime() <= fromDate.getTime()) {
-                    return (
-                      <div className="field-hint-row" style={{ marginTop: "8px" }}>
-                        <span className="hint-pill hint-error">
-                          ✕ Data końcowa musi być późniejsza niż data początkowa
-                        </span>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div className="field-hint-row" style={{ marginTop: "8px" }}>
-                      <span className="hint-pill hint-ok">✓ Okno czasowe STRICT poprawne</span>
-                    </div>
-                  );
-                })()}
               </div>
-            )}
+            </div>
           </div>
 
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? "Publikowanie..." : "Opublikuj ogłoszenie"}
-            </button>
+          {/* Pasek podsumowania i wysyłki */}
+          <div className="listing-submit-bar">
+            <span style={{ fontSize: "13px", color: "#475569" }}>
+              Oferujesz: <strong>{offeringItems.length}</strong> • Oczekujesz:{" "}
+              <strong>{wantingItems.length}</strong> • Termin:{" "}
+              <strong>
+                {availabilityMode === "STRICT" ? "Konkretne okno" : "Elastyczny"}
+              </strong>
+            </span>
+
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn"
+                disabled={submitting}
+                onClick={handleResetForm}
+              >
+                Wyczyść
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? "Publikowanie..." : "Opublikuj ogłoszenie"}
+              </button>
+            </div>
           </div>
         </form>
       )}

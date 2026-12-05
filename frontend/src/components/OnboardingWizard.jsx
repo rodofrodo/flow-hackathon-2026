@@ -287,7 +287,7 @@ export default function OnboardingWizard({ user, onSkip, onComplete }) {
                   <div className="wizard-feature-icon">🕒</div>
                   <div>
                     <div style={{ fontWeight: 700, marginBottom: "3px" }}>
-                      Tryby STRICT i FLEXIBLE
+                      Elastyczne terminy i okna czasowe
                     </div>
                     <div style={{ fontSize: "13px", color: "#475569" }}>
                       Ogłoszenia mogą mieć konkretne okno odbioru albo elastyczny termin wymiany w

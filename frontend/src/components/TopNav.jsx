@@ -1,8 +1,17 @@
 const MODE_BADGE = {
-  mock: { label: "Tryb mock API", className: "pill-amber" },
-  "fallback-mock": { label: "Tryb demo (brak backendu)", className: "pill-amber" },
-  live: { label: "Live API", className: "pill-green" },
+  mock: { label: "Tryb demo", className: "pill-amber" },
+  "fallback-mock": { label: "Tryb demo (offline)", className: "pill-amber" },
+  live: { label: "Serwer aktywny", className: "pill-green" },
 };
+
+function getInitials(name, username) {
+  const source = (name || username || "U").trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
 
 export default function TopNav({
   activeTab,
@@ -14,7 +23,7 @@ export default function TopNav({
   onResetDemo,
 }) {
   const tabs = [
-    { id: "feed", label: "Feed i dopasowania" },
+    { id: "feed", label: "Ogłoszenia" },
     { id: "create", label: "+ Dodaj ogłoszenie" },
     { id: "profile", label: "Profil i umiejętności" },
     { id: "matches", label: `Moje propozycje (${matchesCount})` },
@@ -46,13 +55,20 @@ export default function TopNav({
             title="Przywróć domyślne dane demonstracyjne"
             onClick={onResetDemo}
           >
-            Reset demo
+            Resetuj demo
           </button>
         )}
         {user ? (
           <>
-            <span>
-              👤 <strong>{user.name || user.email}</strong>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
+              {user.avatar_url ? (
+                <img src={user.avatar_url} alt={user.name} className="avatar-circle-xs" />
+              ) : (
+                <span className="avatar-circle-xs avatar-initials">
+                  {getInitials(user.name, user.username)}
+                </span>
+              )}
+              <strong>{user.name || user.email}</strong>
             </span>
             <button type="button" className="btn btn-sm" onClick={onLogout}>
               Wyloguj

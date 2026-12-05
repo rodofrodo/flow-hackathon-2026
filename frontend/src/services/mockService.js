@@ -16,7 +16,6 @@ const DEFAULT_USER = {
     lng: 18.6714,
     label: "Gliwice",
   },
-  is_verified_farmer: false,
   reputation_score: 4.8,
 };
 
@@ -275,7 +274,6 @@ export async function handleMockRequest(path, options = {}) {
       bio: "",
       avatar_url: "",
       location: body.location?.label ? body.location : DEFAULT_USER.location,
-      is_verified_farmer: false,
       reputation_score: 5.0,
     };
     state.currentUser = nextUser;
@@ -447,7 +445,6 @@ export async function handleMockRequest(path, options = {}) {
       author: {
         id: state.currentUser.id,
         name: state.currentUser.name || state.currentUser.email,
-        is_verified_farmer: Boolean(state.currentUser.is_verified_farmer),
         reputation_score: state.currentUser.reputation_score || 5.0,
         distance_km: 0.2,
       },
