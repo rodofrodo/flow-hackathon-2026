@@ -296,7 +296,6 @@ def seed_initial_data(db: Session) -> None:
     db.add(initial_match)
     db.flush()
 
-    db.add(models.MatchMember(match_id=initial_match.id, listing_id=listing_3.id, accepted=False))
     db.add(models.MatchOfferedItem(match_id=initial_match.id, item_id=206, quantity=10))
 
     db.commit()

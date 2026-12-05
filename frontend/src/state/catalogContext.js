@@ -17,9 +17,7 @@ export function useCatalogItems(typeFilter = null) {
 
   return {
     items,
-    allItems: ctx.allItems,
     loading: ctx.loading,
     error: ctx.error,
-    refreshCatalog: ctx.refreshCatalog,
   };
 }

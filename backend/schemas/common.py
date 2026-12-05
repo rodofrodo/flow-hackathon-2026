@@ -24,12 +24,3 @@ class ScoreBreakdownResponse(BaseModel):
     time_factor: float
     geo_factor: float
     matched_skills: list[str]
-
-
-class StatusResponse(BaseModel):
-    status: str
-
-
-class DeletedResponse(BaseModel):
-    status: str
-    id: int

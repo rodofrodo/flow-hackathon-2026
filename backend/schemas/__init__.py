@@ -13,11 +13,9 @@ from schemas.catalog import (
     UserSkillResponse,
 )
 from schemas.common import (
-    DeletedResponse,
     LocationPayload,
     PartnerBoostResponse,
     ScoreBreakdownResponse,
-    StatusResponse,
 )
 from schemas.listings import (
     ListingAuthorResponse,
@@ -45,7 +43,6 @@ __all__ = [
     "BoostCreateRequest",
     "BoostResponse",
     "CatalogItemResponse",
-    "DeletedResponse",
     "ListingAuthorResponse",
     "ListingCreateRequest",
     "ListingFeedResponse",
@@ -65,7 +62,6 @@ __all__ = [
     "PartnerBoostResponse",
     "RegisterRequest",
     "ScoreBreakdownResponse",
-    "StatusResponse",
     "UpdateSkillsRequest",
     "UserResponse",
     "UserSkillInput",
