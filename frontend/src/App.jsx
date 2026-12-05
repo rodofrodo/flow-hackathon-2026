@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import "./styles/app.css";
 import CreateListingForm from "./components/CreateListingForm";
 import ListingCard from "./components/ListingCard";
@@ -8,32 +8,27 @@ import OnboardingWizard from "./components/OnboardingWizard";
 import ProfileView from "./components/ProfileView";
 import ProposeExchangeModal from "./components/ProposeExchangeModal";
 import TopNav from "./components/TopNav";
-import { authApi, listingsApi, matchesApi, skillsApi } from "./services/api";
-
-const PILLARS = [
-  { id: "wszystkie", label: "Wszystkie" },
-  { id: "przedmioty", label: "Przedmioty" },
-  { id: "uslugi", label: "Usługi" },
-  { id: "spolecznosc", label: "Społeczność" },
-];
-
-const TIME_FILTERS = [
-  { id: "ALL", label: "Wszystkie terminy" },
-  { id: "FLEXIBLE", label: "Elastyczny termin" },
-  { id: "STRICT", label: "Okno czasowe" },
-];
+import { PILLARS, TIME_FILTERS } from "./config/constants";
+import { useWorkspace } from "./state/workspaceContext";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("feed");
-  const [user, setUser] = useState(null);
-  const [userSkills, setUserSkills] = useState([]);
-  const [listings, setListings] = useState([]);
-  const [myListings, setMyListings] = useState([]);
-  const [matches, setMatches] = useState([]);
-  const [incomingMatches, setIncomingMatches] = useState([]);
-  const [loadingFeed, setLoadingFeed] = useState(true);
-  const [feedError, setFeedError] = useState("");
+  const {
+    user,
+    setUser,
+    activeSkills,
+    listings,
+    myListings,
+    matches,
+    incomingMatches,
+    incomingPendingCount,
+    acceptedSentCount,
+    loadingFeed,
+    feedError,
+    refreshWorkspace,
+    logout,
+  } = useWorkspace();
 
+  const [activeTab, setActiveTab] = useState("feed");
   const [selectedPillar, setSelectedPillar] = useState("wszystkie");
   const [timeFilter, setTimeFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -42,97 +37,9 @@ export default function App() {
   const [feedNotice, setFeedNotice] = useState("");
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-  const loadWorkspaceData = useCallback(async () => {
-    try {
-      const [meResult, feedResult] = await Promise.allSettled([
-        authApi.getMe(),
-        listingsApi.getFeed(),
-      ]);
-
-      const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
-      setUser(currentUser);
-
-      if (feedResult.status === "fulfilled") {
-        setListings(Array.isArray(feedResult.value) ? feedResult.value : []);
-        setFeedError("");
-      } else {
-        setFeedError(feedResult.reason?.message || "Nie udało się pobrać listy ogłoszeń.");
-      }
-
-      if (currentUser) {
-        const [myMatches, mySkills, ownListings, receivedMatches] = await Promise.all([
-          matchesApi.listMatches().catch(() => []),
-          skillsApi.getMySkills().catch(() => []),
-          listingsApi.getMyListings().catch(() => []),
-          matchesApi.listIncomingMatches().catch(() => []),
-        ]);
-        setMatches(Array.isArray(myMatches) ? myMatches : []);
-        setUserSkills(Array.isArray(mySkills) ? mySkills : []);
-        setMyListings(Array.isArray(ownListings) ? ownListings : []);
-        setIncomingMatches(Array.isArray(receivedMatches) ? receivedMatches : []);
-      } else {
-        setMatches([]);
-        setUserSkills([]);
-        setMyListings([]);
-        setIncomingMatches([]);
-      }
-    } finally {
-      setLoadingFeed(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.allSettled([authApi.getMe(), listingsApi.getFeed()]).then(
-      async ([meResult, feedResult]) => {
-        if (!active) return;
-
-        const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
-        setUser(currentUser);
-
-        if (feedResult.status === "fulfilled") {
-          setListings(Array.isArray(feedResult.value) ? feedResult.value : []);
-          setFeedError("");
-        } else {
-          setFeedError(feedResult.reason?.message || "Nie udało się pobrać listy ogłoszeń.");
-        }
-
-        if (currentUser) {
-          const [myMatches, mySkills, ownListings, receivedMatches] = await Promise.all([
-            matchesApi.listMatches().catch(() => []),
-            skillsApi.getMySkills().catch(() => []),
-            listingsApi.getMyListings().catch(() => []),
-            matchesApi.listIncomingMatches().catch(() => []),
-          ]);
-          if (active) {
-            setMatches(Array.isArray(myMatches) ? myMatches : []);
-            setUserSkills(Array.isArray(mySkills) ? mySkills : []);
-            setMyListings(Array.isArray(ownListings) ? ownListings : []);
-            setIncomingMatches(Array.isArray(receivedMatches) ? receivedMatches : []);
-          }
-        } else {
-          setMatches([]);
-          setUserSkills([]);
-          setMyListings([]);
-          setIncomingMatches([]);
-        }
-        if (active) setLoadingFeed(false);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-
   async function handleLogout() {
-    await authApi.logout().catch(() => null);
-    setUser(null);
-    setMatches([]);
-    setUserSkills([]);
-    setMyListings([]);
-    setIncomingMatches([]);
     setShowOnboarding(false);
-    await loadWorkspaceData();
+    await logout();
   }
 
   async function handleAuthSuccess(loggedUser, meta = {}) {
@@ -140,7 +47,7 @@ export default function App() {
     if (meta.isNewUser) {
       setShowOnboarding(true);
     }
-    await loadWorkspaceData();
+    await refreshWorkspace();
   }
 
   function handleProfileUpdated(updatedUser) {
@@ -152,21 +59,6 @@ export default function App() {
     setTimeFilter("ALL");
     setSearchQuery("");
   }
-
-  const activeSkills = useMemo(
-    () => userSkills.filter((skill) => skill.is_active !== false),
-    [userSkills],
-  );
-
-  const incomingPendingCount = useMemo(
-    () => incomingMatches.filter((m) => m.status === "PENDING").length,
-    [incomingMatches],
-  );
-
-  const acceptedSentCount = useMemo(
-    () => matches.filter((m) => m.status === "ACCEPTED").length,
-    [matches],
-  );
 
   const hasActiveFilters =
     selectedPillar !== "wszystkie" ||
@@ -231,7 +123,7 @@ export default function App() {
               setFeedNotice(
                 "Profil i umiejętności zapisane! Dopasowania ogłoszeń zostały przeliczone.",
               );
-              await loadWorkspaceData();
+              await refreshWorkspace();
               setActiveTab("feed");
             }}
           />
@@ -410,7 +302,7 @@ export default function App() {
                 user={user}
                 onAuthSuccess={handleAuthSuccess}
                 onLogout={handleLogout}
-                onSkillsSaved={loadWorkspaceData}
+                onSkillsSaved={refreshWorkspace}
                 onProfileUpdated={handleProfileUpdated}
                 onStartTutorial={() => setShowOnboarding(true)}
               />
@@ -423,7 +315,7 @@ export default function App() {
                 incomingMatches={incomingMatches}
                 onRequireAuth={() => setActiveTab("profile")}
                 onGoToCreate={() => setActiveTab("create")}
-                onDataChanged={loadWorkspaceData}
+                onDataChanged={refreshWorkspace}
               />
             )}
 
@@ -432,7 +324,7 @@ export default function App() {
                 user={user}
                 onRequireAuth={() => setActiveTab("profile")}
                 onListingCreated={async () => {
-                  await loadWorkspaceData();
+                  await refreshWorkspace();
                   setActiveTab("my-listings");
                 }}
               />
@@ -445,7 +337,7 @@ export default function App() {
                 listings={listings}
                 onGoToFeed={() => setActiveTab("feed")}
                 onRequireAuth={() => setActiveTab("profile")}
-                onDataChanged={loadWorkspaceData}
+                onDataChanged={refreshWorkspace}
                 onReproposeListing={(targetListing) => setProposalTarget(targetListing)}
               />
             )}
@@ -470,7 +362,7 @@ export default function App() {
               setFeedNotice(
                 `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt). Możesz nią zarządzać w zakładce „Wysłane propozycje”.`,
               );
-              await loadWorkspaceData();
+              await refreshWorkspace();
             }}
           />
         )}
