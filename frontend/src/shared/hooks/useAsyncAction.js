@@ -5,11 +5,6 @@ export function useAsyncAction(onSuccessRefresh) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const clearFeedback = useCallback(() => {
-    setNotice("");
-    setError("");
-  }, []);
-
   const runAction = useCallback(
     async (targetId, taskFn, { successMessage = "", fallbackError = "Operacja nie powiodła się." } = {}) => {
       setError("");
@@ -40,7 +35,6 @@ export function useAsyncAction(onSuccessRefresh) {
     error,
     setNotice,
     setError,
-    clearFeedback,
     runAction,
   };
 }

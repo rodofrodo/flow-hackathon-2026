@@ -353,7 +353,6 @@ def propose_match(
     db.add(match)
     db.flush()
 
-    db.add(models.MatchMember(match_id=match.id, listing_id=listing.id, accepted=False))
     for cat, qty in offered_override:
         db.add(models.MatchOfferedItem(match_id=match.id, item_id=cat.id, quantity=qty))
 
@@ -429,7 +428,6 @@ def delete_match(
 
     db.query(models.MatchMessage).filter(models.MatchMessage.match_id == match.id).delete()
     db.query(models.MatchOfferedItem).filter(models.MatchOfferedItem.match_id == match.id).delete()
-    db.query(models.MatchMember).filter(models.MatchMember.match_id == match.id).delete()
     db.delete(match)
     db.commit()
     return {"status": "deleted", "id": match_id}
@@ -551,16 +549,10 @@ def respond_to_match(
         if match.status != "PENDING":
             raise unprocessable("Można zaakceptować tylko oczekującą propozycję.")
         match.status = "ACCEPTED"
-        db.query(models.MatchMember).filter(models.MatchMember.match_id == match.id).update(
-            {"accepted": True}
-        )
     elif data.action == "REJECT":
         if match.status not in ("PENDING", "ACCEPTED"):
             raise unprocessable("Nie można odrzucić propozycji w bieżącym statusie.")
         match.status = "REJECTED"
-        db.query(models.MatchMember).filter(models.MatchMember.match_id == match.id).update(
-            {"accepted": False}
-        )
     elif data.action == "COMPLETE":
         if match.status != "ACCEPTED":
             raise unprocessable("Można zakończyć tylko zaakceptowaną wymianę.")

@@ -286,16 +286,10 @@ def delete_listing(
         db.query(models.MatchOfferedItem).filter(
             models.MatchOfferedItem.match_id.in_(match_ids)
         ).delete(synchronize_session=False)
-        db.query(models.MatchMember).filter(models.MatchMember.match_id.in_(match_ids)).delete(
-            synchronize_session=False
-        )
         db.query(models.Match).filter(models.Match.id.in_(match_ids)).delete(
             synchronize_session=False
         )
 
-    db.query(models.MatchMember).filter(models.MatchMember.listing_id == listing.id).delete(
-        synchronize_session=False
-    )
     db.query(models.ListingItem).filter(models.ListingItem.listing_id == listing.id).delete(
         synchronize_session=False
     )

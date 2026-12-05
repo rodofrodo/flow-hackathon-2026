@@ -29,4 +29,3 @@ class UserSkillInput(BaseModel):
 
 class UpdateSkillsRequest(BaseModel):
     skills: list[UserSkillInput] | None = None
-    item_ids: list[int] | None = None

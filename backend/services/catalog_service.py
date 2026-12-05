@@ -96,9 +96,6 @@ def update_user_skills(
     if data.skills is not None:
         for entry in data.skills:
             normalized[entry.catalog_item_id] = (entry.proficiency_level, entry.is_active)
-    elif data.item_ids is not None:
-        for item_id in data.item_ids:
-            normalized[item_id] = (3, True)
 
     validate_catalog_items_map(db, set(normalized.keys()))
 

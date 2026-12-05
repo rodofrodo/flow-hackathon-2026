@@ -144,18 +144,6 @@ class Match(Base):
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
 
-class MatchMember(Base):
-    __tablename__ = "match_members"
-
-    match_id: Mapped[int] = mapped_column(
-        ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
-    )
-    listing_id: Mapped[int] = mapped_column(
-        ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True
-    )
-    accepted: Mapped[bool] = mapped_column(default=False)
-
-
 class MatchOfferedItem(Base):
     __tablename__ = "match_offered_items"
 
