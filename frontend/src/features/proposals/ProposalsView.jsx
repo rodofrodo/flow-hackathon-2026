@@ -10,6 +10,8 @@ export default function ProposalsView({
   user,
   myListings = [],
   myCapabilities = { capabilities: [] },
+  activeBox: controlledBox,
+  onBoxChange,
   onRequireAuth,
   onOpenAuthor,
   onTrustChanged,
@@ -27,7 +29,9 @@ export default function ProposalsView({
     markProposalSeen,
   } = useWorkspace();
 
-  const [activeBox, setActiveBox] = useState("all");
+  const [internalBox, setInternalBox] = useState(controlledBox || "all");
+  const activeBox = controlledBox ?? internalBox;
+  const setActiveBox = onBoxChange ?? setInternalBox;
   const [selectedProposalId, setSelectedProposalId] = useState(null);
   const [editingProposal, setEditingProposal] = useState(null);
   const [error, setError] = useState("");

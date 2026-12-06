@@ -19,6 +19,7 @@ from app.core.errors import (
     not_found,
     unprocessable,
 )
+from app.core.geo import lookup_city_coords, normalize_city_key
 from app.core.security import normalize_and_validate_nip
 from app.core.time import utcnow
 from app.modules.identity.capabilities_service import get_user_capabilities_and_brands
@@ -129,14 +130,23 @@ def _apply_contact_and_geo_updates(
         current_user.phone = data.phone.strip() or None
     if data.bio is not None:
         current_user.bio = data.bio.strip()
+    city_changed = False
     if data.city is not None:
-        current_user.city = data.city.strip()
+        clean_city = data.city.strip()
+        city_changed = bool(clean_city) and (
+            normalize_city_key(clean_city) != normalize_city_key(current_user.city)
+        )
+        current_user.city = clean_city
     if data.postal_code is not None:
         current_user.postal_code = data.postal_code.strip() or None
     if data.location_lat is not None:
         current_user.location_lat = data.location_lat
     if data.location_lng is not None:
         current_user.location_lng = data.location_lng
+    if city_changed and data.location_lat is None and data.location_lng is None:
+        city_coords = lookup_city_coords(current_user.city)
+        if city_coords is not None:
+            current_user.location_lat, current_user.location_lng = city_coords
     if data.service_radius_km is not None:
         current_user.service_radius_km = data.service_radius_km
     if data.supports_shipping is not None:

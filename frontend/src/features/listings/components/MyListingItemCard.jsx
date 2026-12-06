@@ -122,13 +122,15 @@ export default function MyListingItemCard({
                   Archiwizuj
                 </button>
               )}
-              <ConfirmActionButton
-                label="🗑 Usuń"
-                confirmLabel="Potwierdź usunięcie"
-                busyLabel="Usuwanie..."
-                busy={isBusy}
-                onConfirm={() => onDelete(listing)}
-              />
+              {listing.status !== "ARCHIVED" && (
+                <ConfirmActionButton
+                  label="🗑 Usuń"
+                  confirmLabel="Potwierdź usunięcie"
+                  busyLabel="Usuwanie..."
+                  busy={isBusy}
+                  onConfirm={() => onDelete(listing)}
+                />
+              )}
             </div>
           </div>
         </div>

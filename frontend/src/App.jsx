@@ -27,6 +27,7 @@ export default function App() {
   } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState("listings");
+  const [proposalsBox, setProposalsBox] = useState("all");
   const [detailListing, setDetailListing] = useState(null);
   const [proposeListing, setProposeListing] = useState(null);
   const [publicProfileUserId, setPublicProfileUserId] = useState(null);
@@ -149,6 +150,8 @@ export default function App() {
               user={user}
               myListings={myListings}
               myCapabilities={myCapabilities}
+              activeBox={proposalsBox}
+              onBoxChange={setProposalsBox}
               onRequireAuth={() => handleSelectTab("profile")}
               onOpenAuthor={setPublicProfileUserId}
               onTrustChanged={() => refreshWorkspace()}
@@ -177,6 +180,7 @@ export default function App() {
               markProposalSeen(created);
               refreshProposals({ silent: true });
               setProposeListing(null);
+              setProposalsBox("sent");
               handleSelectTab("proposals");
             }}
           />

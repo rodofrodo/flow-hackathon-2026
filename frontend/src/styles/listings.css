@@ -398,6 +398,19 @@
   max-height: 480px;
 }
 
+.detail-gallery-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--color-border-strong);
+  background: linear-gradient(135deg, var(--color-surface-subtle), var(--color-surface-hover));
+  color: var(--color-subtle);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .detail-page-topbar {
   display: flex;
   justify-content: space-between;

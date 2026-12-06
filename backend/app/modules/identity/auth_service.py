@@ -24,6 +24,7 @@ from app.core.errors import (
     conflict,
     unauthorized,
 )
+from app.core.geo import resolve_city_coords
 from app.core.security import (
     clear_refresh_cookie,
     create_access_token,
@@ -95,6 +96,15 @@ def register_user(
                 {"nip": "Numer NIP jest już zarejestrowany."},
             )
 
+    resolved_city = data.city.strip() or cfg.default_city
+    resolved_lat, resolved_lng = resolve_city_coords(
+        resolved_city,
+        data.location_lat,
+        data.location_lng,
+        fallback_lat=cfg.default_lat,
+        fallback_lng=cfg.default_lng,
+    )
+
     now = utcnow()
     user = User(
         email=normalized_email,
@@ -105,10 +115,10 @@ def register_user(
         company_name=data.company_name,
         nip=normalized_nip,
         phone=data.phone.strip() if data.phone else None,
-        city=data.city.strip() or cfg.default_city,
+        city=resolved_city,
         postal_code=data.postal_code.strip() if data.postal_code else None,
-        location_lat=data.location_lat if data.location_lat is not None else cfg.default_lat,
-        location_lng=data.location_lng if data.location_lng is not None else cfg.default_lng,
+        location_lat=resolved_lat,
+        location_lng=resolved_lng,
         service_radius_km=data.service_radius_km,
         supports_shipping=data.supports_shipping,
         verification_status=VerificationStatus.UNVERIFIED.value,

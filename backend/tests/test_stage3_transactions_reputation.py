@@ -69,6 +69,8 @@ def test_full_proposal_lifecycle_and_reputation_calculation(client, create_user)
     assert proposal["listing"]["settlement_mode"] == "BARTER_WITH_CASH"
     assert proposal["my_review_submitted"] is False
     assert proposal["messages"][0]["message_type"] == "TERMS_SUMMARY"
+    assert "BARTER_WITH_CASH" not in proposal["messages"][0]["body"]
+    assert "wymiana z opcją dopłaty w PLN" in proposal["messages"][0]["body"]
     assert proposal["messages"][1]["message_type"] == "TEXT"
 
     # Duplicate active proposal blocked
