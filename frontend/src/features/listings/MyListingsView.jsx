@@ -65,7 +65,7 @@ export default function MyListingsView({
     return (
       <AuthRequiredCard
         title="Moje ogłoszenia"
-        message="Zaloguj się, aby zarządzać swoimi ogłoszeniami rdzeni, części i usług."
+        message="Zaloguj się, aby zarządzać swoimi ogłoszeniami części i usług."
         onRequireAuth={onRequireAuth}
       />
     );
@@ -96,7 +96,7 @@ export default function MyListingsView({
           <div>
             <h2>Moje ogłoszenia</h2>
             <p className="app-subtitle">
-              Zarządzaj swoimi ofertami części, rdzeni i usług warsztatowych.
+              Zarządzaj swoimi ofertami części i usług warsztatowych.
             </p>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={onGoToCreate}>
@@ -140,7 +140,7 @@ export default function MyListingsView({
       {myListings.length === 0 ? (
         <EmptyStateCard
           title="Nie masz jeszcze żadnych ogłoszeń"
-          description="Dodaj pierwsze ogłoszenie rdzenia, sprawnej części lub usługi warsztatowej."
+          description="Dodaj pierwsze ogłoszenie części do regeneracji, sprawnej części lub usługi warsztatowej."
           actionLabel="+ Dodaj ogłoszenie"
           onAction={onGoToCreate}
         />

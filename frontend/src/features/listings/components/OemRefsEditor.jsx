@@ -25,9 +25,7 @@ export default function OemRefsEditor({ oemRefs, onChange }) {
   }
 
   return (
-    <div className="form-section-box">
-      <div className="field-label mb-xs">Numery zamienników / referencje (opcjonalnie, max 20)</div>
-
+    <div className="lf-optional-panel stack-sm">
       <div className="inline-add-row">
         <input
           type="text"
@@ -61,12 +59,12 @@ export default function OemRefsEditor({ oemRefs, onChange }) {
           disabled={normalizeOemInput(oemInput).length < 2 || oemRefs.length >= 20}
           onClick={handleAdd}
         >
-          + Dodaj numer
+          + Dodaj
         </button>
       </div>
 
       {oemRefs.length > 0 && (
-        <div className="flex-row mt-sm">
+        <div className="flex-row">
           {oemRefs.map((ref, idx) => (
             <span key={`${ref.oem_number}-${idx}`} className="pill-badge pill-blue">
               {ref.oem_number} ({OEM_REF_TYPE_LABELS[ref.ref_type] || ref.ref_type})

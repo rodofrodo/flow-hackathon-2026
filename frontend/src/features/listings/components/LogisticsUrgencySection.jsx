@@ -1,33 +1,88 @@
-import {
-  FULFILLMENT_MODE_LABELS,
-  LISTING_STATUS_META,
-  URGENCY_MODE_LABELS,
-} from "../../../config/constants.js";
+function toLocalDatetimeValue(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
-export default function LogisticsUrgencySection({ form, isEdit, idPrefix, onFieldChange }) {
-  const statusOptions = isEdit ? ["ACTIVE", "DRAFT", "PAUSED", "ARCHIVED"] : ["ACTIVE", "DRAFT"];
+const SETTLEMENT_OPTIONS = [
+  { key: "BARTER_WITH_CASH", label: "Wymiana + dopłata" },
+  { key: "BARTER_ONLY", label: "Tylko wymiana" },
+];
+
+const PART_FULFILLMENT_OPTIONS = [
+  { key: "BOTH", label: "Odbiór i wysyłka" },
+  { key: "SHIPPING", label: "Wysyłka" },
+  { key: "LOCAL_PICKUP", label: "Odbiór" },
+];
+
+const SERVICE_FULFILLMENT_OPTIONS = [
+  { key: "ON_SITE_SERVICE", label: "W warsztacie" },
+  { key: "BOTH", label: "Warsztat / wysyłka" },
+  { key: "SHIPPING", label: "Wysyłkowo" },
+];
+
+export default function LogisticsUrgencySection({ form, idPrefix, onFieldChange }) {
+  const isService = form.listingType === "SERVICE";
+  const fulfillmentOptions = isService ? SERVICE_FULFILLMENT_OPTIONS : PART_FULFILLMENT_OPTIONS;
+  const isUrgent = form.urgencyMode === "URGENT";
+
+  function applyQuickDeadline(hours) {
+    const dt = new Date(Date.now() + hours * 3600 * 1000);
+    onFieldChange("availableUntil", toLocalDatetimeValue(dt));
+  }
+
+  function handleUrgentToggle() {
+    const next = isUrgent ? "FLEXIBLE" : "URGENT";
+    onFieldChange("urgencyMode", next);
+    if (next === "URGENT" && !form.availableUntil) {
+      applyQuickDeadline(72);
+    }
+  }
 
   return (
-    <div className="form-section-box stack-md">
-      <div className="auth-grid-3">
+    <div className="stack-md">
+      <div className="auth-grid-2">
         <div className="field-group">
-          <label className="field-label" htmlFor={`${idPrefix}-fulfillment`}>
-            Sposób realizacji
-          </label>
-          <select
-            id={`${idPrefix}-fulfillment`}
-            className="auth-input"
-            value={form.fulfillmentMode}
-            onChange={(e) => onFieldChange("fulfillmentMode", e.target.value)}
-          >
-            {Object.entries(FULFILLMENT_MODE_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <span className="field-label">Rozliczenie</span>
+          <div className="lf-segmented" role="group" aria-label="Tryb rozliczenia">
+            {SETTLEMENT_OPTIONS.map((opt) => {
+              const active = form.settlementMode === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={active}
+                  className={`lf-segmented-btn ${active ? "active" : ""}`}
+                  onClick={() => onFieldChange("settlementMode", opt.key)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
+        <div className="field-group">
+          <span className="field-label">Sposób realizacji</span>
+          <div className="lf-segmented" role="group" aria-label="Sposób realizacji">
+            {fulfillmentOptions.map((opt) => {
+              const active = form.fulfillmentMode === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={active}
+                  className={`lf-segmented-btn ${active ? "active" : ""}`}
+                  onClick={() => onFieldChange("fulfillmentMode", opt.key)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="auth-grid-2">
         <div className="field-group">
           <label className="field-label" htmlFor={`${idPrefix}-city`}>
             Miejscowość
@@ -37,67 +92,38 @@ export default function LogisticsUrgencySection({ form, isEdit, idPrefix, onFiel
             type="text"
             className="auth-input"
             maxLength={100}
+            placeholder="np. Gliwice"
             value={form.city}
             onChange={(e) => onFieldChange("city", e.target.value)}
           />
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor={`${idPrefix}-status`}>
-            Status publikacji
-          </label>
-          <select
-            id={`${idPrefix}-status`}
-            className="auth-input"
-            value={form.status}
-            onChange={(e) => onFieldChange("status", e.target.value)}
+          <span className="field-label">Priorytet</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isUrgent}
+            className={`lf-switch-card ${isUrgent ? "active" : ""}`}
+            onClick={handleUrgentToggle}
           >
-            {statusOptions.map((st) => (
-              <option key={st} value={st}>
-                {LISTING_STATUS_META[st]?.label || st}
-              </option>
-            ))}
-          </select>
+            <span className="lf-switch-copy">
+              <span className="lf-switch-title">Tryb pilny</span>
+              <span className="lf-switch-sub">Auto na podnośniku</span>
+            </span>
+            <span className={`lf-switch-track ${isUrgent ? "active" : ""}`} aria-hidden="true">
+              <span className="lf-switch-thumb" />
+            </span>
+          </button>
         </div>
       </div>
 
-      <div className="auth-grid-3">
-        <div className="field-group">
-          <label className="field-label" htmlFor={`${idPrefix}-urgency`}>
-            Pilność terminu
-          </label>
-          <select
-            id={`${idPrefix}-urgency`}
-            className="auth-input"
-            value={form.urgencyMode}
-            onChange={(e) => onFieldChange("urgencyMode", e.target.value)}
-          >
-            {Object.entries(URGENCY_MODE_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {form.urgencyMode === "URGENT" && (
-          <>
-            <div className="field-group">
-              <label className="field-label" htmlFor={`${idPrefix}-from`}>
-                Okno od (opcjonalnie)
-              </label>
-              <input
-                id={`${idPrefix}-from`}
-                type="datetime-local"
-                className="auth-input"
-                value={form.availableFrom}
-                onChange={(e) => onFieldChange("availableFrom", e.target.value)}
-              />
-            </div>
-
+      {isUrgent && (
+        <div className="lf-urgent-box">
+          <div className="lf-urgent-grid">
             <div className="field-group">
               <label className="field-label" htmlFor={`${idPrefix}-until`}>
-                Ważne do (wymagane)
+                Ważne do *
               </label>
               <input
                 id={`${idPrefix}-until`}
@@ -108,9 +134,36 @@ export default function LogisticsUrgencySection({ form, isEdit, idPrefix, onFiel
                 required
               />
             </div>
-          </>
-        )}
-      </div>
+
+            <div className="field-group">
+              <span className="field-label">Szybki termin</span>
+              <div className="lf-segmented lf-segmented-compact">
+                <button
+                  type="button"
+                  className="lf-segmented-btn"
+                  onClick={() => applyQuickDeadline(24)}
+                >
+                  +24h
+                </button>
+                <button
+                  type="button"
+                  className="lf-segmented-btn"
+                  onClick={() => applyQuickDeadline(72)}
+                >
+                  +3 dni
+                </button>
+                <button
+                  type="button"
+                  className="lf-segmented-btn"
+                  onClick={() => applyQuickDeadline(168)}
+                >
+                  +7 dni
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

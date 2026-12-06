@@ -2,8 +2,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.enums import (
+    AccountType,
     ListingStatus,
     ListingType,
+    PartCategory,
     PartCondition,
     ProposalStatus,
     SettlementMode,
@@ -126,6 +128,16 @@ def create_listing(
     data: ListingCreateRequest,
     cfg: Settings,
 ) -> ListingResponse:
+    if (
+        data.listing_type == ListingType.SERVICE
+        and current_user.account_type != AccountType.BUSINESS.value
+    ):
+        raise forbidden(
+            ERR_FORBIDDEN,
+            "Usługi warsztatowe mogą wystawiać wyłącznie konta firmowe (B2B).",
+        )
+
+    assert data.part_category is not None
     _validate_vehicle_make(db, data.vehicle_make_id)
     _validate_wants_capabilities(db, data.wants)
 
@@ -300,6 +312,7 @@ def update_listing(
     try:
         listing.condition_checklist = _validate_listing_invariants(
             listing_type=ListingType(listing.listing_type),
+            part_category=PartCategory(listing.part_category),
             condition=PartCondition(listing.condition),
             settlement_mode=SettlementMode(listing.settlement_mode),
             max_cash_adjustment_grosze=listing.max_cash_adjustment_grosze,

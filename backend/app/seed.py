@@ -299,7 +299,10 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
         company_name="VAG-Expert Serwis Mechaniczny",
         nip="6480001237",
         phone="+48 602 440 550",
-        bio="Niezależny serwis VW/Audi/Skoda/Seat. Częste rdzenie z demontażu i dead stock.",
+        bio=(
+            "Niezależny serwis VW/Audi/Skoda/Seat. Częste części z demontażu "
+            "i nadwyżki magazynowe."
+        ),
         city="Zabrze",
         postal_code="41-800",
         location_lat=50.3249,
@@ -319,7 +322,7 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
         role=UserRole.USER.value,
         account_type=AccountType.PRIVATE.value,
         display_name="Piotr Zieliński",
-        bio="Kierowca BMW E90 — mam sprawny alternator i zdemontowany rdzeń turbo po wymianie.",
+        bio="Kierowca BMW E90 — mam sprawny alternator i zdemontowaną turbinę po wymianie.",
         city="Rybnik",
         postal_code="44-200",
         location_lat=50.0971,
@@ -372,7 +375,9 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
         part_category=PartCategory.TURBOCHARGER.value,
         condition=PartCondition.REMANUFACTURED.value,
         title="Turbosprężarka po regeneracji 2.0 TDI CFFB/CFGB z protokołem wyważenia",
-        description="Po pełnej regeneracji na nowym rdzeniu Melett, ustawiona geometria VNT.",
+        description=(
+            "Po pełnej regeneracji na nowym zestawie naprawczym Melett, ustawiona geometria VNT."
+        ),
         status=ListingStatus.ACTIVE.value,
         settlement_mode=SettlementMode.BARTER_WITH_CASH.value,
         estimated_value_grosze=135000,
@@ -404,7 +409,7 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
         listing_type=ListingType.PART_CORE.value,
         part_category=PartCategory.TURBOCHARGER.value,
         condition=PartCondition.CORE_COMPLETE.value,
-        title="Rdzeń turbosprężarki 2.0 TDI 03L253010G — korpus cały, luz osiowy",
+        title="Turbosprężarka 2.0 TDI 03L253010G do regeneracji — korpus cały, luz osiowy",
         description=(
             "Zdemontowana z jeżdżącego Passata B7 przy przebiegu 240 tys. km. "
             "Pilnie potrzebna regenerowana!"
@@ -476,7 +481,7 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
         listing_type=ListingType.PART_CORE.value,
         part_category=PartCategory.INJECTOR.value,
         condition=PartCondition.CORE_COMPLETE.value,
-        title="Komplet 4 rdzeni wtryskiwaczy Bosch Piezo BMW N47 po wymianie",
+        title="Komplet 4 wtryskiwaczy Bosch Piezo BMW N47 po wymianie (do regeneracji)",
         description="Oddam w rozliczeniu za serwis olejowy lub diagnostykę z dopłatą.",
         status=ListingStatus.ACTIVE.value,
         settlement_mode=SettlementMode.BARTER_WITH_CASH.value,
@@ -533,7 +538,7 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
                 want_type=WantType.OEM.value,
                 oem_normalized=normalize_oem("03L253010G"),
                 desired_condition=PartCondition.CORE_COMPLETE.value,
-                notes="Przyjmiemy kompletny rdzeń turbo 2.0 TDI w rozliczeniu",
+                notes="Przyjmiemy kompletną turbinę 2.0 TDI do regeneracji w rozliczeniu",
                 priority_weight=Decimal("1.50"),
             ),
             ListingWant(
@@ -566,7 +571,7 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
         listing_id=l1.id,
         proposer_id=vag_warsztat.id,
         offered_listing_id=l2.id,
-        offered_summary="Rdzeń 03L253010G + dopłata 950 zł",
+        offered_summary="Turbina 03L253010G do regeneracji + dopłata 950 zł",
         settlement_mode=SettlementMode.BARTER_WITH_CASH.value,
         cash_adjustment_grosze=95000,
         cash_payer=CashPayer.PROPOSER.value,
@@ -588,7 +593,10 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
             proposal_id=completed_prop.id,
             sender_id=vag_warsztat.id,
             message_type=MessageType.TERMS_SUMMARY.value,
-            body="Wymiana rdzenia 03L253010G na regenerowaną turbinę + dopłata 950,00 zł.",
+            body=(
+                "Wymiana turbiny 03L253010G do regeneracji na regenerowaną turbinę "
+                "+ dopłata 950,00 zł."
+            ),
             metadata_json={},
             created_at=now - timedelta(days=6),
         )

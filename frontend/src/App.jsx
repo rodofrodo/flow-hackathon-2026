@@ -80,6 +80,7 @@ export default function App() {
   }
 
   const isFeedView = !loadingSession && !detailListing && activeTab === "listings";
+  const isDetailView = !loadingSession && Boolean(detailListing);
 
   return (
     <div className="app-shell">
@@ -90,7 +91,9 @@ export default function App() {
         user={user}
       />
 
-      <div className={`app-container ${isFeedView ? "app-container-feed" : ""}`}>
+      <div
+        className={`app-container ${isFeedView ? "app-container-feed" : ""} ${isDetailView ? "app-container-detail" : ""}`}
+      >
         <div key={detailListing ? `detail-${detailListing.id}` : activeTab} className="view-transition">
           {loadingSession ? (
             <div className="profile-card">Przywracanie sesji użytkownika...</div>

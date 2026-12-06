@@ -14,8 +14,8 @@ export default function PartSpecializationsPicker({
         Specjalizacje części i podzespołów ({selectedCategories.length})
       </div>
       <p className="text-xs text-muted mb-sm">
-        Wskaż konkretne układy i podzespoły, które naprawiasz, regenerujesz lub skupujesz jako
-        rdzenie. Kategorie są bezpośrednio powiązane z ogłoszeniami na giełdzie.
+        Wskaż konkretne układy i podzespoły, które naprawiasz, regenerujesz lub skupujesz do
+        regeneracji. Kategorie są bezpośrednio powiązane z ogłoszeniami na giełdzie.
       </p>
 
       <div className="stack-md">

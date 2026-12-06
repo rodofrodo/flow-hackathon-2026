@@ -35,14 +35,17 @@ _PART_CATEGORY_PL = {
     PartCategory.INJECTOR.value: "Wtryskiwacze i pompy",
     PartCategory.ALTERNATOR.value: "Alternatory",
     PartCategory.STARTER.value: "Rozruszniki",
-    PartCategory.STEERING_RACK.value: "Przekładnie kierownicze",
-    PartCategory.DPF_FAP.value: "Filtry DPF / FAP",
+    PartCategory.STEERING_RACK.value: "Układ kierowniczy (maglownice)",
+    PartCategory.DPF_FAP.value: "Filtry DPF / FAP i wydech",
     PartCategory.ECU_ELECTRONICS.value: "Sterowniki ECU i elektronika",
-    PartCategory.BRAKE_CALIPER.value: "Zaciski hamulcowe",
-    PartCategory.GEARBOX.value: "Skrzynie biegów",
-    PartCategory.AC_COMPRESSOR.value: "Kompresory klimatyzacji",
-    PartCategory.ENGINE_COMPONENT.value: "Osprzęt i części silnika",
+    PartCategory.BRAKE_CALIPER.value: "Układ hamulcowy i zaciski",
+    PartCategory.GEARBOX.value: "Skrzynie biegów i napęd",
+    PartCategory.AC_COMPRESSOR.value: "Klimatyzacja i chłodzenie",
+    PartCategory.ENGINE_COMPONENT.value: "Silnik i osprzęt",
     PartCategory.BODY_LIGHTING.value: "Karoseria i oświetlenie",
+    PartCategory.SUSPENSION.value: "Zawieszenie i półosie",
+    PartCategory.WHEELS_TIRES.value: "Koła, felgi i opony",
+    PartCategory.INTERIOR.value: "Wnętrze i wyposażenie",
 }
 
 
@@ -166,6 +169,11 @@ def _wants_satisfied_score(
 def _score_value_balance(
     target: Listing, own_listing: Listing | None, reasons: list[str]
 ) -> tuple[int, int, CashPayer]:
+    if target.estimated_value_grosze == 0 or (
+        own_listing is not None and own_listing.estimated_value_grosze == 0
+    ):
+        return 8, 0, CashPayer.NONE
+
     if own_listing is None:
         abs_delta = target.estimated_value_grosze
         payer_hint = CashPayer.PROPOSER if abs_delta > 0 else CashPayer.NONE
@@ -294,7 +302,7 @@ def _score_pair(
             and target.listing_type == ListingType.PART_CORE.value
         ):
             part_spec_bonus = 0.28
-            reasons.append("Rdzeń w Twojej specjalizacji regeneracji")
+            reasons.append("Część do regeneracji w Twojej specjalizacji")
         else:
             part_spec_bonus = 0.20
             cat_label = _PART_CATEGORY_PL.get(target.part_category, target.part_category)

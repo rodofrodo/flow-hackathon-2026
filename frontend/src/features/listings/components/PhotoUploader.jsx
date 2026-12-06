@@ -6,12 +6,12 @@ import { getMediaAssetUrl } from "../listingHelpers.js";
 export default function PhotoUploader({ mediaList, onChange, listingId = null }) {
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState("");
   const maxMb = MAX_MEDIA_BYTES / (1024 * 1024);
 
-  async function handleFilesSelected(e) {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
+  async function processFiles(rawFiles) {
+    const files = Array.from(rawFiles || []);
     if (files.length === 0) return;
 
     setError("");
@@ -49,6 +49,19 @@ export default function PhotoUploader({ mediaList, onChange, listingId = null })
     }
   }
 
+  async function handleFilesSelected(e) {
+    const files = e.target.files;
+    e.target.value = "";
+    await processFiles(files);
+  }
+
+  async function handleDrop(e) {
+    e.preventDefault();
+    setDragActive(false);
+    if (uploading || mediaList.length >= MAX_LISTING_PHOTOS) return;
+    await processFiles(e.dataTransfer?.files);
+  }
+
   async function handleRemove(asset) {
     setError("");
     try {
@@ -71,49 +84,48 @@ export default function PhotoUploader({ mediaList, onChange, listingId = null })
   const limitReached = mediaList.length >= MAX_LISTING_PHOTOS;
 
   return (
-    <div className="form-section-box">
-      <div className="flex-between mb-sm">
-        <div>
-          <strong className="text-sm">Zdjęcia części / usługi (1–{MAX_LISTING_PHOTOS})</strong>
-          <div className="text-xs text-muted">
-            Obsługiwane formaty: JPEG, PNG, WebP (max {maxMb} MB, automatyczna konwersja do WebP).
-          </div>
-        </div>
+    <div className="stack-sm">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        className="sr-only"
+        disabled={uploading || limitReached}
+        onChange={handleFilesSelected}
+      />
 
-        <div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            className="sr-only"
-            disabled={uploading || limitReached}
-            onChange={handleFilesSelected}
-          />
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={uploading || limitReached}
-            onClick={() => fileInputRef.current?.click()}
-          >
+      {!limitReached && (
+        <button
+          type="button"
+          className={`lf-photo-dropzone ${dragActive ? "drag-active" : ""}`}
+          disabled={uploading}
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!uploading) setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleDrop}
+        >
+          <span className="lf-dropzone-title">
             {uploading
-              ? "Wgrywanie..."
+              ? "Wgrywanie i optymalizacja zdjęć..."
               : `+ Dodaj zdjęcia (${mediaList.length}/${MAX_LISTING_PHOTOS})`}
-          </button>
-        </div>
-      </div>
+          </span>
+          <span className="lf-dropzone-sub">
+            Przeciągnij pliki tutaj lub kliknij • JPEG, PNG, WebP do {maxMb} MB
+          </span>
+        </button>
+      )}
 
       {error && (
-        <div className="alert-box alert-error mb-sm" role="alert">
+        <div className="alert-box alert-error mb-0" role="alert">
           {error}
         </div>
       )}
 
-      {mediaList.length === 0 ? (
-        <div className="text-sm text-subtle">
-          Brak wgranych zdjęć. Pierwsze dodane zdjęcie będzie miniaturą główną ogłoszenia.
-        </div>
-      ) : (
+      {mediaList.length > 0 && (
         <div className="media-thumb-grid">
           {mediaList.map((asset, idx) => (
             <div key={asset.id} className="media-thumb-card">
@@ -123,8 +135,8 @@ export default function PhotoUploader({ mediaList, onChange, listingId = null })
                 className="media-thumb-img"
               />
               <div className="media-thumb-footer">
-                <span className="text-2xs text-muted">
-                  {idx === 0 ? "★ Główne" : `#${idx + 1}`}
+                <span className="text-2xs font-bold text-muted">
+                  {idx === 0 ? "Okładka" : `#${idx + 1}`}
                 </span>
                 <div className="flex-row-sm">
                   {idx > 0 && (

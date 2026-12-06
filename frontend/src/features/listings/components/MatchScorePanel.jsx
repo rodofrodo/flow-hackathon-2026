@@ -10,6 +10,7 @@ export default function MatchScorePanel({
   scoreBreakdown = null,
   myListings = [],
   defaultOpen = false,
+  hideCashHint = false,
 }) {
   const [expanded, setExpanded] = useState(defaultOpen);
 
@@ -19,7 +20,9 @@ export default function MatchScorePanel({
 
   const isOpen = defaultOpen || expanded;
   const tone = getMatchScoreTone(matchScore);
-  const cashHintText = formatCashDeltaHint(estimatedCashDeltaGrosze, cashPayerHint);
+  const cashHintText = hideCashHint
+    ? ""
+    : formatCashDeltaHint(estimatedCashDeltaGrosze, cashPayerHint);
   const matchedOwnListing = scoreBreakdown.matched_own_listing_id
     ? myListings.find((item) => item.id === scoreBreakdown.matched_own_listing_id)
     : null;

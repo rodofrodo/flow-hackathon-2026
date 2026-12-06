@@ -53,7 +53,7 @@ export default function PublicProfileModal({ userId, onClose }) {
         </div>
       ) : profile ? (
         <div className="stack-md">
-          <ProfileIdentityHeader account={profile} showHeading={false} showFulfillment />
+          <ProfileIdentityHeader account={profile} showHeading={false} />
 
           <StatsGrid
             items={[

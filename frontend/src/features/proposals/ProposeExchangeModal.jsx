@@ -169,11 +169,18 @@ export default function ProposeExchangeModal({
     : existingProposal?.listing_author
       ? getAuthorDisplayName(existingProposal.listing_author)
       : "";
+  const modalSubtitle = [
+    targetTitle,
+    targetValueGrosze > 0 ? `Wartość orientacyjna: ${formatGroszeToPln(targetValueGrosze)}` : "",
+    authorLabel,
+  ]
+    .filter(Boolean)
+    .join(" • ");
 
   return (
     <Modal
       title={isEdit ? "Edytuj warunki propozycji" : "Złóż propozycję wymiany"}
-      subtitle={`${targetTitle} • Wartość orientacyjna: ${formatGroszeToPln(targetValueGrosze)}${authorLabel ? ` • ${authorLabel}` : ""}`}
+      subtitle={modalSubtitle}
       wide
       onClose={onClose}
     >
@@ -201,7 +208,10 @@ export default function ProposeExchangeModal({
                 <option value="">— Brak wybranego ogłoszenia —</option>
                 {activeMyListings.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.title} ({formatGroszeToPln(item.estimated_value_grosze)})
+                    {item.title}
+                    {item.estimated_value_grosze > 0
+                      ? ` (${formatGroszeToPln(item.estimated_value_grosze)})`
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -238,7 +248,7 @@ export default function ProposeExchangeModal({
               type="text"
               className="auth-input"
               maxLength={300}
-              placeholder="np. Kompletny rdzeń turbiny 03L253010G + dopłata w rozliczeniu"
+              placeholder="np. Kompletna turbosprężarka 03L253010G do regeneracji + dopłata w rozliczeniu"
               value={offeredSummary}
               onChange={(e) => setOfferedSummary(e.target.value)}
             />

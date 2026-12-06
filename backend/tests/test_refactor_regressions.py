@@ -67,7 +67,7 @@ def test_search_urgent_first_with_max_distance_km(client, create_user):
             "listing_type": "PART_CORE",
             "part_category": "TURBOCHARGER",
             "condition": "CORE_COMPLETE",
-            "title": "Pilny rdzeń turbo starszy",
+            "title": "Pilne turbo do regeneracji starsze",
             "estimated_value_grosze": 40000,
             "urgency_mode": "URGENT",
             "available_until": until,
@@ -195,7 +195,7 @@ def test_service_listing_remains_active_after_proposal_completion(client, create
         f"/api/v1/listings/{service_id}/proposals",
         headers=h_prop,
         json={
-            "offered_summary": "Przekażę rdzeń alternatora + dopłata",
+            "offered_summary": "Przekażę alternator do regeneracji + dopłata",
             "settlement_mode": "BARTER_ONLY",
         },
     )

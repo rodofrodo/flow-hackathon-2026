@@ -1,4 +1,4 @@
-# Architektura i Wizja Produktu — Platforma Wymiany Części, Rdzeni i Usług Motoryzacyjnych
+# Architektura i Wizja Produktu — Platforma Wymiany Części i Usług Motoryzacyjnych
 
 > **Zakres:** Dokument główny dla całego zespołu (Etapy 0–3 MVP)  
 > **Rynek docelowy:** Wyłącznie Polska (PLN, 10-cyfrowy NIP, język polski)  
@@ -8,18 +8,18 @@
 
 ## 1. Wizja produktu i pozycjonowanie (Rynek Polski)
 
-Budujemy wyspecjalizowaną platformę wymiany **części samochodowych, rdzeni do regeneracji oraz usług motoryzacyjnych** na rynku polskim. Odchodzimy od ogólnej, anonimowej tablicy ogłoszeń na rzecz silnika dopasowującego podaż z popytem w branży motoryzacyjnej.
+Budujemy wyspecjalizowaną platformę wymiany **części samochodowych, podzespołów do regeneracji oraz usług motoryzacyjnych** na rynku polskim. Odchodzimy od ogólnej, anonimowej tablicy ogłoszeń na rzecz silnika dopasowującego podaż z popytem w branży motoryzacyjnej.
 
 ### Pozycjonowanie: B2B-first z czytelną furtką C2B / C2C
-- **Rdzeń grupy docelowej (B2B-first):** warsztaty mechaniczne, elektromechanicy, zakłady regeneracji podzespołów (turbiny, wtryskiwacze, alternatory, maglownice, DPF, sterowniki ECU), stacje demontażu pojazdów oraz serwisy wyspecjalizowane.
-- **Furtka dla osób prywatnych (C2B i C2C):** osoby prywatne mogą zakładać pełnoprawne konta `PRIVATE` i wystawiać ogłoszenia na równi z firmami (np. zdemontowany rdzeń turbiny lub sprawna część w rozliczeniu za usługę warsztatową albo inną część, z opcją dopłaty w PLN).
+- **Główna grupa docelowa (B2B-first):** warsztaty mechaniczne, elektromechanicy, zakłady regeneracji podzespołów (turbiny, wtryskiwacze, alternatory, maglownice, DPF, sterowniki ECU), stacje demontażu pojazdów oraz serwisy wyspecjalizowane.
+- **Furtka dla osób prywatnych (C2B i C2C):** osoby prywatne mogą zakładać pełnoprawne konta `PRIVATE` i wystawiać ogłoszenia na równi z firmami (np. zdemontowana turbina do regeneracji lub sprawna część w rozliczeniu za usługę warsztatową albo inną część, z opcją dopłaty w PLN).
 - **Czytelne rozróżnienie:** każde konto, karta ogłoszenia i propozycja mają jawny znacznik `BUSINESS` (Firma / Warsztat) lub `PRIVATE` (Osoba prywatna), a lista ogłoszeń posiada filtr jednego kliknięcia: **„Wszystkie”** / **„Tylko firmy B2B”**.
 
 ### Główne scenariusze użycia
-1. **B2B Core-for-Reman (Rdzeń za regenerację / część po regeneracji):** Warsztat wystawia zdemontowany rdzeń turbosprężarki lub wtryskiwaczy po naprawie klienta i szuka zregenerowanej części na zamianę (z dopłatą w PLN) lub kolejnego rdzenia.
+1. **B2B Core-for-Reman (Uszkodzona część za część po regeneracji):** Warsztat wystawia zdemontowaną turbosprężarkę lub wtryskiwacze do regeneracji po naprawie klienta i szuka zregenerowanej części na zamianę (z dopłatą w PLN) lub kolejnego podzespołu.
 2. **B2B Dead Stock & Podwykonawstwo:** Warsztat ma nową część zamówioną omyłkowo (tzw. *dead stock*) i wymienia ją na usługę specjalistyczną innego zakładu (kodowanie ECU, czyszczenie DPF, geometria, spawanie aluminium, laweta).
 3. **B2B Tryb pilny (`URGENT` — „Auto na podnośniku”):** Warsztat potrzebuje podzespołu lub diagnostyki w konkretnym, krótkim oknie czasowym, a ogłoszenie automatycznie wygasa po upływie terminu.
-4. **C2B / C2C (Osoba prywatna ↔ Warsztat / Kierowca):** Kierowca oddaje sprawną część lub rdzeń po wymianie w rozliczeniu za usługę serwisową (np. wymiana oleju, przegląd, regeneracja) lub inną część, dopłacając różnicę w PLN.
+4. **C2B / C2C (Osoba prywatna ↔ Warsztat / Kierowca):** Kierowca oddaje sprawną część lub podzespół do regeneracji po wymianie w rozliczeniu za usługę serwisową (np. wymiana oleju, przegląd, regeneracja) lub inną część, dopłacając różnicę w PLN.
 
 ### Zatwierdzone reguły biznesowe MVP
 - **Uprawnienia publikacji:** zarówno konta `BUSINESS`, jak i `PRIVATE` mogą wystawiać wszystkie trzy typy ogłoszeń (`PART_CORE`, `PART_WORKING`, `SERVICE`).
@@ -385,7 +385,7 @@ Dla zalogowanego użytkownika `U` (jego aktywnych ogłoszeń, `user_capabilities
 5. **Wiarygodność kontrahenta (do 5%):** lekka premia za `trust_score` i `BUSINESS_VERIFIED`.
 
 ### Moduł zdjęć `media` (Etap 1)
-- Każde ogłoszenie obsługuje **1–5 zdjęć** (rekomendowane minimum 1 zdjęcie do publikacji `ACTIVE` części/rdzenia).
+- Każde ogłoszenie obsługuje **1–5 zdjęć** (rekomendowane minimum 1 zdjęcie do publikacji `ACTIVE` części).
 - Walidacja plików po **magic bytes** (JPEG / PNG / WebP — nie po samym rozszerzeniu), limit rozmiaru (np. 8 MB przed konwersją), usuwanie metadanych EXIF, konwersja i skalowanie do formatu **WebP** przez `Pillow`.
 - W MVP (od migracji `0004_media_content_in_db`) skonwertowane bajty WebP zapisywane są bezpośrednio w kolumnie `media_assets.content` (klucz z prefiksem `db:`), co pozwala uruchamiać aplikację bez współdzielonego wolumenu plikowego. Warstwa `StorageBackend` (`LocalDiskStorage`) pozostaje jako fallback odczytu starszych plików dyskowych oraz punkt rozszerzenia pod docelowy zapis obiektowy `S3Storage` po MVP.
 

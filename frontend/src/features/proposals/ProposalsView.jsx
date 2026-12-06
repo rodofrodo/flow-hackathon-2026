@@ -74,7 +74,7 @@ function ProposalCard({
     },
     DISPUTE: {
       title: "Zgłoś spór do transakcji",
-      placeholder: "Opisz powód sporu (np. niezgodny stan rdzenia, brak wysyłki)...",
+      placeholder: "Opisz powód sporu (np. niezgodny stan części, brak wysyłki)...",
       confirmLabel: "Potwierdź spór",
     },
   };

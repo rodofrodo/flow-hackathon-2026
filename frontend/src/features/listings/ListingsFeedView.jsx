@@ -219,7 +219,7 @@ export default function ListingsFeedView({
                     )
                   }
                 >
-                  Rdzenie do regeneracji
+                  Części do regeneracji
                 </button>
               )}
               {myPartSpecs.map((cat) => {

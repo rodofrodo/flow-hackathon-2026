@@ -37,7 +37,7 @@ export const TRUST_TIER_LABELS = {
 };
 
 export const LISTING_TYPE_LABELS = {
-  PART_CORE: "Rdzeń do regeneracji",
+  PART_CORE: "Część do regeneracji",
   PART_WORKING: "Część sprawna / nowa",
   SERVICE: "Usługa warsztatowa",
 };
@@ -45,23 +45,26 @@ export const LISTING_TYPE_LABELS = {
 export const PART_CATEGORY_LABELS = {
   TURBOCHARGER: "Turbosprężarki",
   INJECTOR: "Wtryskiwacze i pompy",
+  DPF_FAP: "Filtry DPF / FAP i wydech",
+  ENGINE_COMPONENT: "Silnik i osprzęt",
   ALTERNATOR: "Alternatory",
   STARTER: "Rozruszniki",
-  STEERING_RACK: "Przekładnie kierownicze",
-  DPF_FAP: "Filtry DPF / FAP",
   ECU_ELECTRONICS: "Sterowniki ECU i elektronika",
-  BRAKE_CALIPER: "Zaciski hamulcowe",
-  GEARBOX: "Skrzynie biegów",
-  AC_COMPRESSOR: "Kompresory klimatyzacji",
-  ENGINE_COMPONENT: "Osprzęt i części silnika",
+  GEARBOX: "Skrzynie biegów i napęd",
+  STEERING_RACK: "Układ kierowniczy (maglownice)",
+  BRAKE_CALIPER: "Układ hamulcowy i zaciski",
+  SUSPENSION: "Zawieszenie i półosie",
+  AC_COMPRESSOR: "Klimatyzacja i chłodzenie",
   BODY_LIGHTING: "Karoseria i oświetlenie",
-  WORKSHOP_SERVICE: "Usługi i diagnostyka",
-  OTHER: "Inne",
+  WHEELS_TIRES: "Koła, felgi i opony",
+  INTERIOR: "Wnętrze i wyposażenie",
+  WORKSHOP_SERVICE: "Usługi warsztatowe i diagnostyka",
+  OTHER: "Inne części",
 };
 
 export const PART_CONDITION_LABELS = {
-  CORE_COMPLETE: "Rdzeń kompletny",
-  CORE_DAMAGED_HOUSING: "Rdzeń z uszkodzoną obudową",
+  CORE_COMPLETE: "Kompletna (do regeneracji)",
+  CORE_DAMAGED_HOUSING: "Uszkodzona obudowa (do regeneracji)",
   USED_WORKING: "Używana sprawna",
   REMANUFACTURED: "Po regeneracji",
   NEW_DEAD_STOCK: "Nowa (leżak magazynowy)",
@@ -162,12 +165,12 @@ export const BUSINESS_SEGMENT_OPTIONS = [
   {
     code: "REMANUFACTURING",
     label: "Zakład regeneracji",
-    description: "Regeneracja rdzeni (turbiny, wtryski, DPF, przekładnie, alternatory).",
+    description: "Regeneracja podzespołów (turbiny, wtryski, DPF, przekładnie, alternatory).",
   },
   {
     code: "MECHANICAL_SERVICE",
     label: "Warsztat mechaniczny",
-    description: "Naprawy bieżące, demontaż rdzeni, wymiana podzespołów i dead stock.",
+    description: "Naprawy bieżące, demontaż i wymiana podzespołów oraz nadwyżki magazynowe.",
   },
   {
     code: "ELECTRONICS_DIAGNOSTICS",
@@ -177,7 +180,7 @@ export const BUSINESS_SEGMENT_OPTIONS = [
   {
     code: "PARTS_DISMANTLING",
     label: "Stacja demontażu / używane części",
-    description: "Pozyskiwanie sprawdzonych części używanych i rdzeni z demontażu.",
+    description: "Pozyskiwanie sprawdzonych części używanych i podzespołów z demontażu.",
   },
   {
     code: "PARTS_TRADE",
@@ -194,7 +197,7 @@ export const PART_SPECIALIZATION_GROUPS = [
   {
     id: "powertrain_exhaust",
     label: "Układ doładowania, paliwowy i wydechowy",
-    categories: ["TURBOCHARGER", "INJECTOR", "DPF_FAP"],
+    categories: ["TURBOCHARGER", "INJECTOR", "DPF_FAP", "ENGINE_COMPONENT"],
   },
   {
     id: "electrics_ecu",
@@ -203,14 +206,30 @@ export const PART_SPECIALIZATION_GROUPS = [
   },
   {
     id: "drivetrain_chassis",
-    label: "Napęd, kierowanie i hamulce",
-    categories: ["GEARBOX", "STEERING_RACK", "BRAKE_CALIPER"],
+    label: "Napęd, podwozie i hamulce",
+    categories: ["GEARBOX", "STEERING_RACK", "BRAKE_CALIPER", "SUSPENSION"],
   },
   {
     id: "engine_body_ac",
-    label: "Silnik, klimatyzacja i nadwozie",
-    categories: ["ENGINE_COMPONENT", "AC_COMPRESSOR", "BODY_LIGHTING"],
+    label: "Klimatyzacja, nadwozie i wnętrze",
+    categories: ["AC_COMPRESSOR", "BODY_LIGHTING", "WHEELS_TIRES", "INTERIOR"],
   },
+];
+
+export const LISTING_PART_CATEGORY_GROUPS = [
+  ...PART_SPECIALIZATION_GROUPS,
+  {
+    id: "other",
+    label: "Pozostałe",
+    categories: ["OTHER"],
+  },
+];
+
+export const ROTATING_PART_CATEGORIES = [
+  "TURBOCHARGER",
+  "ALTERNATOR",
+  "STARTER",
+  "AC_COMPRESSOR",
 ];
 
 export const BRAND_GROUPS = [
@@ -268,7 +287,7 @@ export const DEFAULT_CHECKLIST_BY_TYPE = {
   },
   PART_WORKING: {
     tested_on_bench: false,
-    warranty_days: 14,
+    warranty_days: null,
     original_packaging: false,
     minor_cosmetic_wear: false,
   },
@@ -284,12 +303,12 @@ export const CHECKLIST_FIELD_LABELS = {
   housing_intact: "Korpus / obudowa bez pęknięć",
   is_complete: "Część kompletna (wszystkie elementy)",
   shaft_or_rotor_free: "Wałek / wirnik obraca się swobodnie",
-  removed_from_running_vehicle: "Zdemontowana ze sprawnego pojazdu",
-  oil_or_water_contamination: "Widoczne ślady oleju lub wody w układzie",
-  tested_on_bench: "Sprawdzona na stanowisku testowym",
+  removed_from_running_vehicle: "Zdemontowana ze sprawnego auta",
+  oil_or_water_contamination: "Ślady oleju lub wody",
+  tested_on_bench: "Sprawdzona na stanowisku",
   warranty_days: "Gwarancja rozruchowa (dni)",
   original_packaging: "Oryginalne opakowanie producenta",
-  minor_cosmetic_wear: "Drobne ślady magazynowania / użytkowania",
+  minor_cosmetic_wear: "Drobne ślady użytkowania",
   provides_invoice: "Wystawiamy fakturę VAT",
   mobile_service: "Możliwy dojazd do klienta / warsztatu",
   estimated_lead_time_days: "Szacowany czas realizacji (dni)",

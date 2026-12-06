@@ -284,7 +284,7 @@ def test_matching_uses_workshop_part_specializations_and_private_garage(client, 
             "listing_type": "PART_CORE",
             "part_category": "TURBOCHARGER",
             "condition": "CORE_COMPLETE",
-            "title": "Rdzeń turbiny Passat B7 2.0 TDI CFFB",
+            "title": "Turbina Passat B7 2.0 TDI CFFB do regeneracji",
             "estimated_value_grosze": 45000,
             "vehicle_make_id": vw["id"],
             "model_name": "Passat B7",
@@ -324,7 +324,9 @@ def test_matching_uses_workshop_part_specializations_and_private_garage(client, 
     ).json()["items"]
     assert [item["id"] for item in reman_feed] == [turbo_vw["id"], unrelated_fiat["id"]]
     assert reman_feed[0]["match_score"] > reman_feed[1]["match_score"]
-    assert "Rdzeń w Twojej specjalizacji regeneracji" in reman_feed[0]["score_breakdown"]["reasons"]
+    assert (
+        "Część do regeneracji w Twojej specjalizacji" in reman_feed[0]["score_breakdown"]["reasons"]
+    )
 
     driver_feed = client.get(
         "/api/v1/listings",
@@ -349,3 +351,110 @@ def test_seed_populates_workshop_segments_parts_and_driver_garage(db_session):
     assert len(vehicles) == 1
     assert vehicles[0].model_name == "Seria 3 E90"
     assert vehicles[0].is_primary is True
+
+
+def test_minimal_listing_new_categories_and_type_invariants(client, create_user):
+    biz = create_user(
+        email="biz-form@autocore.pl",
+        password="StrongPassword123",
+        account_type=AccountType.BUSINESS,
+        company_name="Zawieszenia Pro",
+        nip="1234563218",
+    )
+    priv = create_user(
+        email="priv-form@example.pl",
+        password="StrongPassword123",
+        account_type=AccountType.PRIVATE,
+        company_name=None,
+    )
+    h_biz = login_and_get_headers(client, biz.email, "StrongPassword123")
+    h_priv = login_and_get_headers(client, priv.email, "StrongPassword123")
+
+    # New categories accepted in workshop part specializations
+    cap_resp = client.put(
+        "/api/v1/users/me/capabilities",
+        headers=h_biz,
+        json={
+            "business_segments": [BusinessSegment.MECHANICAL_SERVICE.value],
+            "part_specializations": [
+                PartCategory.SUSPENSION.value,
+                PartCategory.WHEELS_TIRES.value,
+                PartCategory.INTERIOR.value,
+            ],
+            "vehicle_make_ids": [],
+            "capabilities": [],
+        },
+    )
+    assert cap_resp.status_code == 200, cap_resp.text
+    assert set(cap_resp.json()["part_specializations"]) == {
+        "SUSPENSION",
+        "WHEELS_TIRES",
+        "INTERIOR",
+    }
+
+    # Minimal listing without estimated_value_grosze and with empty checklist works
+    minimal = client.post(
+        "/api/v1/listings",
+        headers=h_priv,
+        json={
+            "listing_type": "PART_WORKING",
+            "part_category": "WHEELS_TIRES",
+            "condition": "USED_WORKING",
+            "title": "Komplet felg aluminiowych 17 cali BMW",
+        },
+    )
+    assert minimal.status_code == 201, minimal.text
+    assert minimal.json()["estimated_value_grosze"] == 0
+    assert minimal.json()["part_category"] == "WHEELS_TIRES"
+
+    # Category/type mismatches fail 422
+    bad_part = client.post(
+        "/api/v1/listings",
+        headers=h_priv,
+        json={
+            "listing_type": "PART_CORE",
+            "part_category": "WORKSHOP_SERVICE",
+            "condition": "CORE_COMPLETE",
+            "title": "Niepoprawna kategoria dla części",
+        },
+    )
+    assert bad_part.status_code == 422
+
+    bad_service = client.post(
+        "/api/v1/listings",
+        headers=h_biz,
+        json={
+            "listing_type": "SERVICE",
+            "part_category": "TURBOCHARGER",
+            "condition": "NOT_APPLICABLE",
+            "title": "Niepoprawna kategoria dla usługi",
+        },
+    )
+    assert bad_service.status_code == 422
+
+    # PRIVATE user cannot create SERVICE listing (403 ERR_FORBIDDEN)
+    priv_service = client.post(
+        "/api/v1/listings",
+        headers=h_priv,
+        json={
+            "listing_type": "SERVICE",
+            "part_category": "WORKSHOP_SERVICE",
+            "condition": "NOT_APPLICABLE",
+            "title": "Próba wystawienia usługi przez osobę prywatną",
+        },
+    )
+    assert priv_service.status_code == 403
+    assert priv_service.json()["error_code"] == "ERR_FORBIDDEN"
+
+    # BUSINESS user can create SERVICE listing even when omitting part_category
+    biz_service = client.post(
+        "/api/v1/listings",
+        headers=h_biz,
+        json={
+            "listing_type": "SERVICE",
+            "condition": "NOT_APPLICABLE",
+            "title": "Geometria 3D i ustawienie zbieżności",
+        },
+    )
+    assert biz_service.status_code == 201, biz_service.text
+    assert biz_service.json()["part_category"] == "WORKSHOP_SERVICE"

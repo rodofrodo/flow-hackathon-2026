@@ -16,8 +16,8 @@ export default function CreateListingView({
   if (!user) {
     return (
       <AuthRequiredCard
-        title="Dodaj nowe ogłoszenie"
-        message="Zaloguj się jako warsztat lub osoba prywatna, aby wystawić rdzeń, część lub usługę."
+        title="Dodaj ogłoszenie"
+        message="Zaloguj się jako warsztat lub osoba prywatna, aby wystawić część lub usługę."
         buttonLabel="Przejdź do logowania"
         onRequireAuth={onRequireAuth}
       />
@@ -36,37 +36,42 @@ export default function CreateListingView({
     }
   }
 
+  const isBusiness = user.account_type === "BUSINESS";
+
   return (
-    <section className="profile-card">
-      <div className="panel-card-header">
-        <div>
-          <h2>Dodaj nowe ogłoszenie</h2>
-          <p className="app-subtitle">
-            Wystaw rdzeń do regeneracji, sprawną część lub usługę warsztatową z numerem OEM i
-            checklistą stanu.
-          </p>
-        </div>
+    <div className="create-listing-shell">
+      <div className="create-listing-header">
+        <h1 className="create-listing-title">Dodaj ogłoszenie</h1>
+        <p className="create-listing-subtitle">
+          {isBusiness
+            ? "Wystaw część sprawną, część do regeneracji lub usługę warsztatową."
+            : "Wystaw część na wymianę z numerem OEM i zdjęciami."}
+        </p>
       </div>
 
-      {refsError && (
-        <div className="alert-box alert-error flex-between mb-md" role="alert">
-          <span>{refsError}</span>
-          <button type="button" className="btn btn-sm" onClick={reloadRefs}>
-            Spróbuj ponownie
-          </button>
-        </div>
-      )}
-      {loadingRefs ? (
-        <div className="alert-box alert-info">Ładowanie katalogu marek i specjalizacji...</div>
-      ) : (
-        <ListingForm
-          user={user}
-          initialVehiclePreset={initialVehiclePreset}
-          submitting={submitting}
-          submitLabel="Opublikuj ogłoszenie"
-          onSubmit={handleCreate}
-        />
-      )}
-    </section>
+      <section className="profile-card create-listing-card">
+        {refsError && (
+          <div className="alert-box alert-error flex-between mb-md" role="alert">
+            <span>{refsError}</span>
+            <button type="button" className="btn btn-sm" onClick={reloadRefs}>
+              Spróbuj ponownie
+            </button>
+          </div>
+        )}
+        {loadingRefs ? (
+          <div className="alert-box alert-info mb-0">
+            Ładowanie katalogu marek i specjalizacji...
+          </div>
+        ) : (
+          <ListingForm
+            user={user}
+            initialVehiclePreset={initialVehiclePreset}
+            submitting={submitting}
+            submitLabel="Opublikuj ogłoszenie"
+            onSubmit={handleCreate}
+          />
+        )}
+      </section>
+    </div>
   );
 }

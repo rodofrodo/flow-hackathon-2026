@@ -1,6 +1,11 @@
 @media (max-width: 860px) {
-  .feed-layout {
+  .feed-layout,
+  .detail-layout {
     grid-template-columns: 1fr;
+  }
+
+  .detail-sidebar {
+    position: static;
   }
 
   .feed-search-bar {
@@ -74,11 +79,42 @@
     width: 100%;
     height: 180px;
   }
+
+  .lf-warranty-row,
+  .lf-urgent-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lf-segmented {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 640px) {
   .my-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-hero-card {
+    padding: 20px;
+  }
+
+  .profile-hero-layout {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .avatar-circle-lg {
+    width: 76px;
+    height: 76px;
+  }
+
+  .avatar-circle-lg.avatar-initials {
+    font-size: 24px;
+  }
+
+  .profile-name-lg {
+    font-size: 21px;
   }
 }
 
@@ -86,7 +122,18 @@
   .auth-grid-2,
   .feed-advanced-grid,
   .feed-sidebar-fields,
-  .match-bar-grid {
+  .match-bar-grid,
+  .detail-spec-grid,
+  .detail-checklist-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-main-card,
+  .create-listing-card {
+    padding: 20px 16px;
+  }
+
+  .lf-type-grid {
     grid-template-columns: 1fr;
   }
 

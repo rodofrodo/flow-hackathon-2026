@@ -3,6 +3,7 @@ import {
   ALLOWED_CONDITIONS_BY_TYPE,
   DEFAULT_CHECKLIST_BY_TYPE,
   DEFAULT_LOCATION,
+  ROTATING_PART_CATEGORIES,
 } from "../../config/constants.js";
 import {
   groszeToPlnInput,
@@ -16,7 +17,7 @@ export function createInitialListingFormState(
   user = null,
   initialVehiclePreset = null,
 ) {
-  const initialType = initialListing?.listing_type || "PART_CORE";
+  const initialType = initialListing?.listing_type || "PART_WORKING";
   const presetMakeId = initialVehiclePreset?.vehicle_make?.id
     ? String(initialVehiclePreset.vehicle_make.id)
     : "";
@@ -30,9 +31,10 @@ export function createInitialListingFormState(
     description: initialListing?.description || "",
     status: initialListing?.status || "ACTIVE",
     settlementMode: initialListing?.settlement_mode || "BARTER_WITH_CASH",
-    estimatedValuePln: initialListing
-      ? groszeToPlnInput(initialListing.estimated_value_grosze)
-      : "",
+    estimatedValuePln:
+      initialListing && initialListing.estimated_value_grosze > 0
+        ? groszeToPlnInput(initialListing.estimated_value_grosze)
+        : "",
     maxCashPln:
       initialListing?.max_cash_adjustment_grosze != null
         ? groszeToPlnInput(initialListing.max_cash_adjustment_grosze)
@@ -70,15 +72,21 @@ export function createInitialListingFormState(
   };
 }
 
-export function validateAndBuildListingPayload(form, { isEdit, fallbackCity }) {
+export function validateAndBuildListingPayload(
+  form,
+  { isEdit, fallbackCity, statusOverride = null },
+) {
   const cleanTitle = form.title.trim();
   if (cleanTitle.length < 4) {
     return { error: "Tytuł ogłoszenia musi mieć co najmniej 4 znaki." };
   }
 
-  const valueGrosze = plnToGrosze(form.estimatedValuePln);
-  if (valueGrosze === null) {
-    return { error: "Podaj poprawną szacunkową wartość w PLN (np. 450 lub 450,00)." };
+  let valueGrosze = 0;
+  if (form.estimatedValuePln.trim() !== "") {
+    valueGrosze = plnToGrosze(form.estimatedValuePln);
+    if (valueGrosze === null) {
+      return { error: "Podaj poprawną szacunkową wartość w PLN (np. 450 lub 450,00)." };
+    }
   }
 
   let maxCashGrosze = null;
@@ -89,19 +97,21 @@ export function validateAndBuildListingPayload(form, { isEdit, fallbackCity }) {
     }
   }
 
-  const yFrom = form.yearFrom.trim() ? Number(form.yearFrom) : null;
-  const yTo = form.yearTo.trim() ? Number(form.yearTo) : null;
+  const isService = form.listingType === "SERVICE";
+  const yFrom = !isService && form.yearFrom.trim() ? Number(form.yearFrom) : null;
+  const yTo = !isService && form.yearTo.trim() ? Number(form.yearTo) : null;
   if (yFrom !== null && yTo !== null && yTo < yFrom) {
     return { error: "Rok końca produkcji nie może być wcześniejszy niż rok początku." };
   }
 
+  const effectiveStatus = statusOverride || form.status;
   let fromIso = form.availableFrom ? localInputToIso(form.availableFrom) : null;
   let untilIso = form.availableUntil ? localInputToIso(form.availableUntil) : null;
   if (form.urgencyMode === "URGENT") {
     if (!untilIso) {
       return { error: "Tryb pilny (auto na podnośniku) wymaga podania terminu końcowego." };
     }
-    if (form.status === "ACTIVE" && new Date(untilIso).getTime() <= Date.now()) {
+    if (effectiveStatus === "ACTIVE" && new Date(untilIso).getTime() <= Date.now()) {
       return { error: "Dla aktywnego ogłoszenia pilnego termin musi być w przyszłości." };
     }
     if (fromIso && new Date(untilIso).getTime() <= new Date(fromIso).getTime()) {
@@ -112,28 +122,33 @@ export function validateAndBuildListingPayload(form, { isEdit, fallbackCity }) {
     untilIso = null;
   }
 
+  let effectiveChecklist = form.checklist;
+  if (form.listingType === "PART_CORE" && !ROTATING_PART_CATEGORIES.includes(form.partCategory)) {
+    effectiveChecklist = { ...form.checklist, shaft_or_rotor_free: null };
+  }
+
   const basePayload = {
-    part_category: form.partCategory,
-    condition: form.condition,
+    part_category: isService ? "WORKSHOP_SERVICE" : form.partCategory,
+    condition: isService ? "NOT_APPLICABLE" : form.condition,
     title: cleanTitle,
     description: form.description.trim(),
-    status: form.status,
+    status: effectiveStatus,
     settlement_mode: form.settlementMode,
     estimated_value_grosze: valueGrosze,
     max_cash_adjustment_grosze: form.settlementMode === "BARTER_ONLY" ? null : maxCashGrosze,
-    oem_number: form.oemNumber.trim() || null,
+    oem_number: isService ? null : form.oemNumber.trim() || null,
     vehicle_make_id: form.vehicleMakeId ? Number(form.vehicleMakeId) : null,
     model_name: form.modelName.trim() || null,
-    engine_spec: form.engineSpec.trim() || null,
+    engine_spec: isService ? null : form.engineSpec.trim() || null,
     year_from: yFrom,
     year_to: yTo,
-    condition_checklist: form.checklist,
+    condition_checklist: effectiveChecklist,
     urgency_mode: form.urgencyMode,
     available_from: fromIso,
     available_until: untilIso,
     fulfillment_mode: form.fulfillmentMode,
     city: form.city.trim() || fallbackCity || DEFAULT_LOCATION.city,
-    oem_refs: form.oemRefs,
+    oem_refs: isService ? [] : form.oemRefs,
     wants: form.wants,
     media_ids: form.mediaList.map((m) => m.id),
   };
@@ -194,14 +209,17 @@ export function useListingForm(
         checklist: { ...DEFAULT_CHECKLIST_BY_TYPE[nextType] },
         partCategory: nextPartCategory,
         fulfillmentMode: nextFulfillment,
+        oemNumber: nextType === "SERVICE" ? "" : prev.oemNumber,
+        oemRefs: nextType === "SERVICE" ? [] : prev.oemRefs,
       };
     });
   }
 
-  function buildSubmission() {
+  function buildSubmission(statusOverride = null) {
     return validateAndBuildListingPayload(form, {
       isEdit,
       fallbackCity: user?.city || DEFAULT_LOCATION.city,
+      statusOverride,
     });
   }
 
