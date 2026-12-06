@@ -7,15 +7,25 @@ import ListingsFeedView from "./features/listings/ListingsFeedView.jsx";
 import MyListingsView from "./features/listings/MyListingsView.jsx";
 import ProfileView from "./features/profile/ProfileView.jsx";
 import PublicProfileModal from "./features/profile/PublicProfileModal.jsx";
-import { EmptyStateCard } from "./shared/ui/index.js";
+import ProposalsView from "./features/proposals/ProposalsView.jsx";
+import ProposeExchangeModal from "./features/proposals/ProposeExchangeModal.jsx";
 import { useWorkspace } from "./state/workspaceContext.js";
 
 export default function App() {
-  const { user, setUser, myListings, loadingSession, refreshWorkspace, refreshMyListings, logout } =
-    useWorkspace();
+  const {
+    user,
+    setUser,
+    myCapabilities,
+    myListings,
+    loadingSession,
+    refreshWorkspace,
+    refreshMyListings,
+    logout,
+  } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState("listings");
   const [detailListing, setDetailListing] = useState(null);
+  const [proposeListing, setProposeListing] = useState(null);
   const [publicProfileUserId, setPublicProfileUserId] = useState(null);
 
   async function handleLogout() {
@@ -25,6 +35,15 @@ export default function App() {
   async function handleAuthSuccess(loggedUser) {
     await refreshWorkspace(loggedUser);
     setActiveTab("profile");
+  }
+
+  function handleProposeIntent(listing) {
+    setDetailListing(null);
+    if (!user) {
+      setActiveTab("profile");
+      return;
+    }
+    setProposeListing(listing);
   }
 
   return (
@@ -57,6 +76,7 @@ export default function App() {
               onManageListings={() => setActiveTab("my-listings")}
               onGoToCreate={() => setActiveTab("create")}
               onRequireAuth={() => setActiveTab("profile")}
+              onPropose={handleProposeIntent}
             />
           ) : activeTab === "my-listings" ? (
             <MyListingsView
@@ -76,20 +96,22 @@ export default function App() {
                 setActiveTab("my-listings");
               }}
             />
-          ) : activeTab === "profile" ? (
+          ) : activeTab === "proposals" ? (
+            <ProposalsView
+              user={user}
+              myListings={myListings}
+              myCapabilities={myCapabilities}
+              onRequireAuth={() => setActiveTab("profile")}
+              onOpenAuthor={setPublicProfileUserId}
+              onTrustChanged={() => refreshWorkspace()}
+            />
+          ) : (
             <ProfileView
               key={user?.id || "guest"}
               user={user}
               onAuthSuccess={handleAuthSuccess}
               onLogout={handleLogout}
               onProfileUpdated={setUser}
-            />
-          ) : (
-            <EmptyStateCard
-              title="Moduł propozycji wymiany i zaufania (Etap 3)"
-              description="W Etapie 3 uruchomimy składanie propozycji wymiany z dopłatą w PLN, wątek ustaleń, obustronne potwierdzanie transakcji oraz oceny."
-              actionLabel="Wróć do ogłoszeń"
-              onAction={() => setActiveTab("listings")}
             />
           )}
         </div>
@@ -99,10 +121,26 @@ export default function App() {
             key={detailListing.id}
             listing={detailListing}
             myListings={myListings}
+            currentUserId={user?.id ?? null}
             onClose={() => setDetailListing(null)}
             onOpenAuthor={(authorId) => {
               setDetailListing(null);
               setPublicProfileUserId(authorId);
+            }}
+            onPropose={handleProposeIntent}
+          />
+        )}
+
+        {proposeListing && (
+          <ProposeExchangeModal
+            key={proposeListing.id}
+            listing={proposeListing}
+            myListings={myListings}
+            myCapabilities={myCapabilities}
+            onClose={() => setProposeListing(null)}
+            onSuccess={() => {
+              setProposeListing(null);
+              setActiveTab("proposals");
             }}
           />
         )}

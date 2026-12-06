@@ -55,7 +55,7 @@ async function parseResponseBody(response) {
   return text ? { detail: text } : null;
 }
 
-async function refreshAccessTokenSingleFlight() {
+export async function refreshSessionSingleFlight() {
   if (activeRefreshPromise) {
     return activeRefreshPromise;
   }
@@ -74,7 +74,7 @@ async function refreshAccessTokenSingleFlight() {
       const data = await parseResponseBody(response);
       if (data?.access_token) {
         setAuthToken(data.access_token);
-        return data.access_token;
+        return data;
       }
       clearAuthToken();
       return null;
@@ -87,6 +87,11 @@ async function refreshAccessTokenSingleFlight() {
   })();
 
   return activeRefreshPromise;
+}
+
+async function refreshAccessTokenSingleFlight() {
+  const data = await refreshSessionSingleFlight();
+  return data?.access_token || null;
 }
 
 function isAuthEndpoint(path) {

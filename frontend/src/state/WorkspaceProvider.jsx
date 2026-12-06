@@ -4,14 +4,13 @@ import { getAuthToken } from "../services/httpClient.js";
 import { WorkspaceContext } from "./workspaceContext.js";
 
 const EMPTY_CAPABILITIES = { capabilities: [], brand_specializations: [] };
+let activeSnapshotRestorePromise = null;
 
 async function restoreSessionUser() {
   try {
     if (!getAuthToken()) {
       const refreshed = await authApi.refresh();
-      if (refreshed?.user) {
-        return refreshed.user;
-      }
+      return refreshed?.user || null;
     }
     return await authApi.getMe();
   } catch {
@@ -31,20 +30,34 @@ async function fetchUserData() {
 }
 
 async function loadWorkspaceSnapshot(knownUser = undefined) {
-  const currentUser = knownUser !== undefined ? knownUser : await restoreSessionUser();
-  if (!currentUser) {
-    return {
-      currentUser: null,
-      myCapabilities: EMPTY_CAPABILITIES,
-      myListings: [],
-    };
+  if (knownUser === undefined && activeSnapshotRestorePromise) {
+    return activeSnapshotRestorePromise;
   }
-  const extra = await fetchUserData();
-  return {
-    currentUser,
-    myCapabilities: extra.myCapabilities,
-    myListings: extra.myListings,
-  };
+
+  const run = (async () => {
+    const currentUser = knownUser !== undefined ? knownUser : await restoreSessionUser();
+    if (!currentUser) {
+      return {
+        currentUser: null,
+        myCapabilities: EMPTY_CAPABILITIES,
+        myListings: [],
+      };
+    }
+    const extra = await fetchUserData();
+    return {
+      currentUser,
+      myCapabilities: extra.myCapabilities,
+      myListings: extra.myListings,
+    };
+  })();
+
+  if (knownUser === undefined) {
+    activeSnapshotRestorePromise = run.finally(() => {
+      activeSnapshotRestorePromise = null;
+    });
+    return activeSnapshotRestorePromise;
+  }
+  return run;
 }
 
 export default function WorkspaceProvider({ children }) {

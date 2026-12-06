@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, SmallInteger, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    SmallInteger,
+    String,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, PKType, UTCDateTime, UUIDType
@@ -27,4 +36,7 @@ class MediaAsset(Base):
     width: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     height: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    content: Mapped[bytes | None] = mapped_column(
+        LargeBinary, nullable=True, deferred=True, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

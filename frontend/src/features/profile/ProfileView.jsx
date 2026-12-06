@@ -5,6 +5,7 @@ import AuthPanel from "../auth/AuthPanel.jsx";
 import CapabilitiesManager from "./CapabilitiesManager.jsx";
 import ProfileEditForm from "./components/ProfileEditForm.jsx";
 import ProfileIdentityHeader from "./components/ProfileIdentityHeader.jsx";
+import TrustAndReviewsSection from "./components/TrustAndReviewsSection.jsx";
 
 export default function ProfileView({ user, onAuthSuccess, onLogout, onProfileUpdated }) {
   const [editingProfile, setEditingProfile] = useState(false);
@@ -112,6 +113,8 @@ export default function ProfileView({ user, onAuthSuccess, onLogout, onProfileUp
       </section>
 
       <CapabilitiesManager />
+
+      <TrustAndReviewsSection userId={user.id} />
     </div>
   );
 }

@@ -1,9 +1,12 @@
 import io
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from PIL import Image
+from sqlalchemy.orm import undefer
 
 from app.core.enums import AccountType, VerificationStatus
+from app.modules.media.models import MediaAsset
 from tests.conftest import login_and_get_headers
 
 
@@ -67,7 +70,7 @@ def test_capabilities_brands_and_public_profile(client, create_user):
     assert upd_resp.json()["verification_status"] == "UNVERIFIED"
 
 
-def test_media_upload_magic_bytes_webp_and_limit(client, create_user):
+def test_media_upload_magic_bytes_webp_and_limit(client, db_session, test_settings, create_user):
     create_user(email="media@autocore.pl", password="StrongPassword123")
     headers = login_and_get_headers(client, "media@autocore.pl", "StrongPassword123")
 
@@ -98,6 +101,17 @@ def test_media_upload_magic_bytes_webp_and_limit(client, create_user):
     assert fetch_resp.headers["content-type"] == "image/webp"
     assert fetch_resp.content[:4] == b"RIFF"
     assert fetch_resp.content[8:12] == b"WEBP"
+
+    # Stored directly in database (media_assets.content), not as files on disk
+    db_asset = (
+        db_session.query(MediaAsset)
+        .options(undefer(MediaAsset.content))
+        .filter(MediaAsset.id == asset["id"])
+        .first()
+    )
+    assert db_asset is not None
+    assert db_asset.content == fetch_resp.content
+    assert list(Path(test_settings.media_storage_dir).rglob("*")) == []
 
     del_resp = client.delete(f"/api/v1/media/{asset['id']}", headers=headers)
     assert del_resp.status_code == 200

@@ -30,8 +30,10 @@ function formatChecklistValue(val) {
 export default function ListingDetailModal({
   listing,
   myListings = [],
+  currentUserId = null,
   onClose,
   onOpenAuthor,
+  onPropose,
 }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const media = listing.media || [];
@@ -203,7 +205,16 @@ export default function ListingDetailModal({
             >
               Zobacz profil kontrahenta
             </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+            {onPropose && currentUserId !== listing.author_id && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onPropose(listing)}
+              >
+                Złóż propozycję wymiany
+              </button>
+            )}
+            <button type="button" className="btn btn-sm" onClick={onClose}>
               Zamknij
             </button>
           </div>

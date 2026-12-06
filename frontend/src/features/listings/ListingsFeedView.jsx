@@ -19,6 +19,7 @@ export default function ListingsFeedView({
   onManageListings,
   onGoToCreate,
   onRequireAuth,
+  onPropose,
 }) {
   const { user, myListings } = useWorkspace();
   const { vehicleMakes } = useReferenceData();
@@ -190,6 +191,7 @@ export default function ListingsFeedView({
               onOpenDetail={onOpenDetail}
               onOpenAuthor={onOpenAuthor}
               onManageListing={onManageListings}
+              onPropose={onPropose}
             />
           ))
         )}

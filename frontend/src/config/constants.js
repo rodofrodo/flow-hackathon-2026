@@ -200,6 +200,38 @@ export const CHECKLIST_FIELD_LABELS = {
   warranty_months: "Gwarancja na usługę (miesiące)",
 };
 
+export const PROPOSAL_STATUS_META = {
+  PENDING: { label: "Oczekuje na decyzję", className: "pill-amber" },
+  ACCEPTED: { label: "Zaakceptowana (w realizacji)", className: "pill-blue" },
+  REJECTED: { label: "Odrzucona", className: "pill-red" },
+  WITHDRAWN: { label: "Wycofana", className: "pill-gray" },
+  COMPLETED: { label: "Zakończona", className: "pill-green" },
+  DISPUTED: { label: "Spór", className: "pill-red" },
+  CANCELLED: { label: "Anulowana", className: "pill-gray" },
+};
+
+export const CASH_PAYER_LABELS = {
+  NONE: "Brak dopłaty",
+  PROPOSER: "Dopłaca składający propozycję",
+  LISTING_AUTHOR: "Dopłaca autor ogłoszenia",
+};
+
+export const TRUST_EVENT_LABELS = {
+  RECOMPUTED: "Przeliczenie wskaźnika zaufania",
+  REVIEW_RECEIVED: "Otrzymana ocena po transakcji",
+  PROPOSAL_COMPLETED: "Obustronnie zakończona wymiana",
+  DISPUTE_RESOLVED: "Rozstrzygnięcie sporu",
+  LATE_WITHDRAWAL: "Wycofanie / anulowanie po akceptacji",
+  VERIFICATION_CHANGED: "Zmiana statusu weryfikacji",
+};
+
+export const TRUST_BREAKDOWN_METRICS = [
+  { key: "verification_points", label: "Weryfikacja tożsamości / NIP", max: 20 },
+  { key: "rating_points", label: "Jakość ocen (średnia bayesowska)", max: 45 },
+  { key: "experience_points", label: "Doświadczenie (unikalni kontrahenci)", max: 25 },
+  { key: "activity_reliability_points", label: "Rzetelność i aktywność", max: 10 },
+];
+
 export const ERROR_MESSAGES = {
   ERR_VALIDATION_FAILED: "Sprawdź poprawność wypełnionych pól formularza.",
   ERR_AUTH_REQUIRED: "Wymagane jest zalogowanie do konta.",

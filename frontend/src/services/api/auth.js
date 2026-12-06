@@ -1,4 +1,9 @@
-import { apiRequest, clearAuthToken, setAuthToken } from "../httpClient.js";
+import {
+  apiRequest,
+  clearAuthToken,
+  refreshSessionSingleFlight,
+  setAuthToken,
+} from "../httpClient.js";
 
 export const authApi = {
   async login(payload) {
@@ -22,17 +27,7 @@ export const authApi = {
     return data;
   },
   async refresh() {
-    const data = await apiRequest(
-      "/api/v1/auth/refresh",
-      {
-        method: "POST",
-      },
-      false,
-    );
-    if (data?.access_token) {
-      setAuthToken(data.access_token);
-    }
-    return data;
+    return refreshSessionSingleFlight();
   },
   async logout() {
     try {

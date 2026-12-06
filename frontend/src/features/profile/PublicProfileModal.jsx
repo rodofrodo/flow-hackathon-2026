@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
 import { CAPABILITY_CODE_LABELS, TRUST_TIER_LABELS } from "../../config/constants.js";
-import { authApi } from "../../services/api/index.js";
+import { authApi, reputationApi } from "../../services/api/index.js";
 import { Modal, StatsGrid } from "../../shared/ui/index.js";
+import { formatDateTime } from "../../shared/utils/index.js";
 import ProfileIdentityHeader from "./components/ProfileIdentityHeader.jsx";
 
 export default function PublicProfileModal({ userId, onClose }) {
   const [profile, setProfile] = useState(null);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    authApi
-      .getPublicUser(userId)
-      .then((data) => {
+    Promise.all([
+      authApi.getPublicUser(userId),
+      reputationApi.getUserReviews(userId).catch(() => []),
+    ])
+      .then(([data, reviewsData]) => {
         if (active) {
           setProfile(data);
+          setReviews(Array.isArray(reviewsData) ? reviewsData : []);
           setError("");
         }
       })
@@ -96,6 +101,27 @@ export default function PublicProfileModal({ userId, onClose }) {
               </div>
             </div>
           )}
+
+          <div className="stack-sm">
+            <div className="field-label">Oceny kontrahenta ({reviews.length})</div>
+            {reviews.length === 0 ? (
+              <div className="text-sm text-muted">Brak ocen po zakończonych transakcjach.</div>
+            ) : (
+              reviews.map((rev) => (
+                <div key={rev.id} className="form-section-box stack-sm text-sm">
+                  <div className="flex-between">
+                    <strong>
+                      {"★".repeat(rev.rating)}
+                      {"☆".repeat(Math.max(0, 5 - rev.rating))} ({rev.rating}/5) —{" "}
+                      {rev.reviewer?.company_name || rev.reviewer?.display_name}
+                    </strong>
+                    <span className="text-xs text-muted">{formatDateTime(rev.created_at)}</span>
+                  </div>
+                  {rev.comment && <div>{rev.comment}</div>}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       ) : null}
     </Modal>

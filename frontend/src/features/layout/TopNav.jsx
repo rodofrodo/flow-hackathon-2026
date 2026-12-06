@@ -7,7 +7,7 @@ export default function TopNav({ activeTab, onSelectTab, user, myListingsCount =
     { id: "listings", label: "Ogłoszenia" },
     { id: "my-listings", label: `Moje ogłoszenia (${myListingsCount})` },
     { id: "create", label: "+ Dodaj ogłoszenie" },
-    { id: "proposals", label: "Propozycje (Etap 3)" },
+    { id: "proposals", label: "Propozycje" },
     { id: "profile", label: "Profil i warsztat" },
   ];
 

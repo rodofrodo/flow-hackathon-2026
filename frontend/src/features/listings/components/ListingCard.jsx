@@ -23,6 +23,7 @@ export default function ListingCard({
   onOpenDetail,
   onOpenAuthor,
   onManageListing,
+  onPropose,
 }) {
   const author = listing.author || {};
   const isBusiness = author.account_type === "BUSINESS";
@@ -157,6 +158,15 @@ export default function ListingCard({
               >
                 Szczegóły
               </button>
+              {!isOwnListing && onPropose && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onPropose(listing)}
+                >
+                  Złóż propozycję
+                </button>
+              )}
               {isOwnListing && onManageListing && (
                 <button type="button" className="btn btn-primary btn-sm" onClick={onManageListing}>
                   Zarządzaj →

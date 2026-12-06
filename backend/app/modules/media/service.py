@@ -3,7 +3,7 @@ import uuid
 
 from fastapi import UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from app.core.config import Settings
 from app.core.errors import (
@@ -131,9 +131,7 @@ async def upload_media_asset(
 
     webp_bytes, width, height = _convert_to_clean_webp(raw_bytes)
     media_id = str(uuid.uuid4())
-    storage_key = f"{owner_id}/{media_id}.webp"
-    storage = get_storage_backend(cfg)
-    storage.save(storage_key, webp_bytes)
+    storage_key = f"db:{owner_id}/{media_id}.webp"
 
     asset = MediaAsset(
         id=media_id,
@@ -145,27 +143,30 @@ async def upload_media_asset(
         width=width,
         height=height,
         sort_order=max(0, sort_order),
+        content=webp_bytes,
         created_at=utcnow(),
     )
-    try:
-        db.add(asset)
-        db.commit()
-        db.refresh(asset)
-    except Exception:
-        db.rollback()
-        storage.delete(storage_key)
-        raise
+    db.add(asset)
+    db.commit()
+    db.refresh(asset)
     return media_to_response(asset)
 
 
 def get_media_bytes(db: Session, media_id: str, cfg: Settings) -> tuple[MediaAsset, bytes]:
     normalized_id = _parse_media_uuid(media_id)
-    asset = db.query(MediaAsset).filter(MediaAsset.id == normalized_id).first()
+    asset = (
+        db.query(MediaAsset)
+        .options(undefer(MediaAsset.content))
+        .filter(MediaAsset.id == normalized_id)
+        .first()
+    )
     if asset is None:
         raise not_found(ERR_NOT_FOUND, "Nie znaleziono pliku multimedialnego.")
+    if asset.content is not None:
+        return asset, bytes(asset.content)
     storage = get_storage_backend(cfg)
     if not storage.exists(asset.storage_key):
-        raise not_found(ERR_NOT_FOUND, "Plik multimedialny nie istnieje w magazynie.")
+        raise not_found(ERR_NOT_FOUND, "Plik multimedialny nie istnieje w bazie danych.")
     return asset, storage.read(asset.storage_key)
 
 
@@ -186,16 +187,18 @@ def delete_media_asset(
     storage_key = asset.storage_key
     db.delete(asset)
     db.commit()
-    get_storage_backend(cfg).delete(storage_key)
+    if storage_key and not storage_key.startswith("db:"):
+        get_storage_backend(cfg).delete(storage_key)
     return {"status": "deleted", "id": normalized_id}
 
 
 def delete_media_files(storage_keys: list[str], cfg: Settings) -> None:
-    """Best-effort cleanup of stored media files after cascading listing deletion."""
-    if not storage_keys:
+    """Best-effort cleanup of legacy disk media files after cascading listing deletion."""
+    disk_keys = [k for k in storage_keys if k and not k.startswith("db:")]
+    if not disk_keys:
         return
     storage = get_storage_backend(cfg)
-    for key in storage_keys:
+    for key in disk_keys:
         storage.delete(key)
 
 
