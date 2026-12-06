@@ -50,7 +50,7 @@ export default function PhotoUploader({ mediaList, onChange, listingId = null })
   }
 
   async function handleFilesSelected(e) {
-    const files = e.target.files;
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
     await processFiles(files);
   }
