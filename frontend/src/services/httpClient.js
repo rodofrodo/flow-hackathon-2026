@@ -108,10 +108,13 @@ export async function apiRequest(path, options = {}, allowRefreshRetry = true) {
   }
 
   const hasBody = options.body !== undefined && options.body !== null;
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const body =
-    hasBody && typeof options.body !== "string" ? JSON.stringify(options.body) : options.body;
+    hasBody && !isFormData && typeof options.body !== "string"
+      ? JSON.stringify(options.body)
+      : options.body;
 
-  if (hasBody && !headers["Content-Type"]) {
+  if (hasBody && !isFormData && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 

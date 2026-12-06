@@ -5,11 +5,19 @@ export const DEFAULT_LOCATION = {
 };
 
 export const MAX_BIO_LENGTH = 500;
+export const MAX_DESCRIPTION_LENGTH = 4000;
+export const MAX_LISTING_PHOTOS = 5;
+export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 export const AUTH_QUICK_CITIES = ["Gliwice", "Katowice", "Zabrze", "Wrocław", "Kraków"];
 
 export const ACCOUNT_TYPE_LABELS = {
   BUSINESS: "Firma / Warsztat (B2B)",
   PRIVATE: "Osoba prywatna",
+};
+
+export const ACCOUNT_TYPE_SHORT_LABELS = {
+  BUSINESS: "Firma B2B",
+  PRIVATE: "Prywatne",
 };
 
 export const VERIFICATION_STATUS_LABELS = {
@@ -24,6 +32,154 @@ export const TRUST_TIER_LABELS = {
   TRUSTED: "Zaufany kontrahent",
   VERIFIED_PARTNER: "Zweryfikowany partner",
   RESTRICTED: "Ograniczone zaufanie",
+};
+
+export const LISTING_TYPE_LABELS = {
+  PART_CORE: "Rdzeń do regeneracji",
+  PART_WORKING: "Część sprawna / nowa",
+  SERVICE: "Usługa warsztatowa",
+};
+
+export const PART_CATEGORY_LABELS = {
+  TURBOCHARGER: "Turbosprężarki",
+  INJECTOR: "Wtryskiwacze i pompy",
+  ALTERNATOR: "Alternatory",
+  STARTER: "Rozruszniki",
+  STEERING_RACK: "Przekładnie kierownicze",
+  DPF_FAP: "Filtry DPF / FAP",
+  ECU_ELECTRONICS: "Sterowniki ECU i elektronika",
+  BRAKE_CALIPER: "Zaciski hamulcowe",
+  GEARBOX: "Skrzynie biegów",
+  AC_COMPRESSOR: "Kompresory klimatyzacji",
+  ENGINE_COMPONENT: "Osprzęt i części silnika",
+  BODY_LIGHTING: "Karoseria i oświetlenie",
+  WORKSHOP_SERVICE: "Usługi i diagnostyka",
+  OTHER: "Inne",
+};
+
+export const PART_CONDITION_LABELS = {
+  CORE_COMPLETE: "Rdzeń kompletny",
+  CORE_DAMAGED_HOUSING: "Rdzeń z uszkodzoną obudową",
+  USED_WORKING: "Używana sprawna",
+  REMANUFACTURED: "Po regeneracji",
+  NEW_DEAD_STOCK: "Nowa (leżak magazynowy)",
+  NOT_APPLICABLE: "Nie dotyczy (usługa)",
+};
+
+export const ALLOWED_CONDITIONS_BY_TYPE = {
+  PART_CORE: ["CORE_COMPLETE", "CORE_DAMAGED_HOUSING"],
+  PART_WORKING: ["USED_WORKING", "REMANUFACTURED", "NEW_DEAD_STOCK"],
+  SERVICE: ["NOT_APPLICABLE"],
+};
+
+export const SETTLEMENT_MODE_LABELS = {
+  BARTER_WITH_CASH: "Wymiana z opcją dopłaty w PLN",
+  BARTER_ONLY: "Tylko czysta wymiana (bez dopłat)",
+};
+
+export const URGENCY_MODE_LABELS = {
+  FLEXIBLE: "Elastyczny termin",
+  URGENT: "Pilne (auto na podnośniku)",
+};
+
+export const FULFILLMENT_MODE_LABELS = {
+  BOTH: "Odbiór osobisty lub wysyłka",
+  LOCAL_PICKUP: "Wyłącznie odbiór osobisty",
+  SHIPPING: "Wyłącznie wysyłka kurierem",
+  ON_SITE_SERVICE: "Realizacja w warsztacie / u klienta",
+};
+
+export const LISTING_STATUS_META = {
+  ACTIVE: { label: "Aktywne", className: "pill-green" },
+  DRAFT: { label: "Szkic", className: "pill-gray" },
+  PAUSED: { label: "Wstrzymane", className: "pill-amber" },
+  EXPIRED: { label: "Wygasłe", className: "pill-red" },
+  COMPLETED: { label: "Zakończone", className: "pill-blue" },
+  ARCHIVED: { label: "Zarchiwizowane", className: "pill-gray" },
+};
+
+export const WANT_TYPE_LABELS = {
+  PART_CATEGORY: "Kategoria części",
+  OEM: "Konkretny numer OEM",
+  CAPABILITY: "Usługa / specjalizacja",
+};
+
+export const OEM_REF_TYPE_LABELS = {
+  OEM_ALT: "Zamiennik OEM",
+  AFTERMARKET: "Zamiennik aftermarket",
+  SUPPLIER: "Numer dostawcy",
+};
+
+export const CAPABILITY_CATEGORY_LABELS = {
+  REGENERATION: "Regeneracja podzespołów",
+  DIAGNOSTICS: "Diagnostyka",
+  MECHANICS: "Mechanika i serwis",
+  ELECTRONICS: "Elektronika i kodowanie",
+  LOGISTICS: "Transport i pomoc drogowa",
+  MACHINING: "Obróbka i spawanie",
+};
+
+export const CAPABILITY_CODE_LABELS = {
+  REGEN_TURBO: "Regeneracja turbosprężarek",
+  REGEN_INJECTOR: "Regeneracja wtryskiwaczy i pomp",
+  REGEN_ALTERNATOR: "Regeneracja alternatorów i rozruszników",
+  REGEN_STEERING_RACK: "Regeneracja przekładni kierowniczych",
+  DPF_CLEANING: "Czyszczenie i regeneracja DPF/FAP",
+  ECU_CODING: "Kodowanie i naprawa sterowników ECU",
+  VAG_DIAGNOSTICS: "Diagnostyka komputerowa VAG",
+  BMW_DIAGNOSTICS: "Diagnostyka komputerowa BMW",
+  GEARBOX_REPAIR: "Naprawa skrzyń biegów",
+  AC_SERVICE: "Serwis klimatyzacji",
+  OIL_SERVICE: "Przeglądy i serwis olejowy",
+  WHEEL_ALIGNMENT: "Geometria i zbieżność kół",
+  TOW_TRUCK: "Transport / autolaweta",
+  ALUMINIUM_WELDING: "Spawanie aluminium i obróbka",
+};
+
+export const PROFICIENCY_LEVEL_LABELS = {
+  1: "1 — Podstawy",
+  2: "2 — Standardowe zlecenia",
+  3: "3 — Samodzielna realizacja",
+  4: "4 — Zaawansowane przypadki",
+  5: "5 — Ekspert / pełne zaplecze",
+};
+
+export const DEFAULT_CHECKLIST_BY_TYPE = {
+  PART_CORE: {
+    housing_intact: true,
+    is_complete: true,
+    shaft_or_rotor_free: null,
+    removed_from_running_vehicle: null,
+    oil_or_water_contamination: null,
+  },
+  PART_WORKING: {
+    tested_on_bench: false,
+    warranty_days: 14,
+    original_packaging: false,
+    minor_cosmetic_wear: false,
+  },
+  SERVICE: {
+    provides_invoice: true,
+    mobile_service: false,
+    estimated_lead_time_days: 2,
+    warranty_months: 6,
+  },
+};
+
+export const CHECKLIST_FIELD_LABELS = {
+  housing_intact: "Korpus / obudowa bez pęknięć",
+  is_complete: "Część kompletna (wszystkie elementy)",
+  shaft_or_rotor_free: "Wałek / wirnik obraca się swobodnie",
+  removed_from_running_vehicle: "Zdemontowana ze sprawnego pojazdu",
+  oil_or_water_contamination: "Widoczne ślady oleju lub wody w układzie",
+  tested_on_bench: "Sprawdzona na stanowisku testowym",
+  warranty_days: "Gwarancja rozruchowa (dni)",
+  original_packaging: "Oryginalne opakowanie producenta",
+  minor_cosmetic_wear: "Drobne ślady magazynowania / użytkowania",
+  provides_invoice: "Wystawiamy fakturę VAT",
+  mobile_service: "Możliwy dojazd do klienta / warsztatu",
+  estimated_lead_time_days: "Szacowany czas realizacji (dni)",
+  warranty_months: "Gwarancja na usługę (miesiące)",
 };
 
 export const ERROR_MESSAGES = {
@@ -42,4 +198,18 @@ export const ERROR_MESSAGES = {
   ERR_EMAIL_ALREADY_EXISTS: "Konto z takim adresem e-mail już istnieje.",
   ERR_NIP_INVALID: "Podany numer NIP ma nieprawidłową sumę kontrolną lub format.",
   ERR_NIP_ALREADY_EXISTS: "Konto z takim numerem NIP jest już zarejestrowane.",
+  ERR_CAPABILITY_NOT_FOUND: "Wybrana specjalizacja nie istnieje lub jest nieaktywna.",
+  ERR_VEHICLE_MAKE_NOT_FOUND: "Wybrana marka pojazdu nie istnieje.",
+  ERR_LISTING_NOT_ACTIVE: "Ogłoszenie nie jest już aktywne.",
+  ERR_LISTING_LOCKED: "Zakończonego ogłoszenia nie można już edytować.",
+  ERR_MEDIA_INVALID_TYPE: "Dozwolone są wyłącznie zdjęcia JPEG, PNG lub WebP.",
+  ERR_MEDIA_TOO_LARGE: "Plik jest za duży (maksymalnie 8 MB na zdjęcie).",
+  ERR_MEDIA_LIMIT_EXCEEDED: "Przekroczono limit maksymalnie 5 zdjęć w ogłoszeniu.",
+  ERR_INVALID_TRANSITION: "Nie można wykonać tej zmiany statusu w bieżącym stanie.",
+  ERR_PROPOSAL_ALREADY_EXISTS: "Aktywna propozycja dla tego ogłoszenia już istnieje.",
+  ERR_PROPOSAL_SELF_TARGET: "Nie możesz wysłać propozycji do własnego ogłoszenia.",
+  ERR_PROPOSAL_INVALID_SETTLEMENT: "Nieprawidłowe warunki rozliczenia lub dopłaty PLN.",
+  ERR_REVIEW_NOT_ALLOWED: "Ocenę można wystawić dopiero po zakończeniu wymiany.",
+  ERR_REVIEW_ALREADY_EXISTS: "Ocena dla tej transakcji została już wystawiona.",
+  ERR_REVIEW_SAME_NIP: "Konta powiązane tym samym numerem NIP nie mogą się oceniać.",
 };

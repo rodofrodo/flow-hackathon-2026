@@ -1,20 +1,30 @@
 import { useState } from "react";
 import "./styles/index.css";
 import TopNav from "./features/layout/TopNav.jsx";
+import CreateListingView from "./features/listings/CreateListingView.jsx";
+import ListingDetailModal from "./features/listings/ListingDetailModal.jsx";
+import ListingsFeedView from "./features/listings/ListingsFeedView.jsx";
+import MyListingsView from "./features/listings/MyListingsView.jsx";
 import ProfileView from "./features/profile/ProfileView.jsx";
+import PublicProfileModal from "./features/profile/PublicProfileModal.jsx";
 import { EmptyStateCard } from "./shared/ui/index.js";
 import { useWorkspace } from "./state/workspaceContext.js";
 
 export default function App() {
-  const { user, setUser, loadingSession, logout } = useWorkspace();
-  const [activeTab, setActiveTab] = useState("profile");
+  const { user, setUser, myListings, loadingSession, refreshWorkspace, refreshMyListings, logout } =
+    useWorkspace();
+
+  const [activeTab, setActiveTab] = useState("listings");
+  const [detailListing, setDetailListing] = useState(null);
+  const [publicProfileUserId, setPublicProfileUserId] = useState(null);
 
   async function handleLogout() {
     await logout();
   }
 
-  function handleAuthSuccess(loggedUser) {
+  async function handleAuthSuccess(loggedUser) {
     setUser(loggedUser);
+    await refreshWorkspace();
     setActiveTab("profile");
   }
 
@@ -30,11 +40,42 @@ export default function App() {
           </div>
         </header>
 
-        <TopNav activeTab={activeTab} onSelectTab={setActiveTab} user={user} onLogout={handleLogout} />
+        <TopNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          user={user}
+          myListingsCount={myListings.length}
+          onLogout={handleLogout}
+        />
 
         <div key={activeTab} className="view-transition">
           {loadingSession ? (
             <div className="profile-card">Przywracanie sesji użytkownika...</div>
+          ) : activeTab === "listings" ? (
+            <ListingsFeedView
+              onOpenDetail={setDetailListing}
+              onOpenAuthor={setPublicProfileUserId}
+              onManageListings={() => setActiveTab("my-listings")}
+              onGoToCreate={() => setActiveTab("create")}
+            />
+          ) : activeTab === "my-listings" ? (
+            <MyListingsView
+              user={user}
+              myListings={myListings}
+              onRequireAuth={() => setActiveTab("profile")}
+              onGoToCreate={() => setActiveTab("create")}
+              onDataChanged={refreshMyListings}
+              onOpenDetail={setDetailListing}
+            />
+          ) : activeTab === "create" ? (
+            <CreateListingView
+              user={user}
+              onRequireAuth={() => setActiveTab("profile")}
+              onListingCreated={async () => {
+                await refreshMyListings();
+                setActiveTab("my-listings");
+              }}
+            />
           ) : activeTab === "profile" ? (
             <ProfileView
               key={user?.id || "guest"}
@@ -43,22 +84,34 @@ export default function App() {
               onLogout={handleLogout}
               onProfileUpdated={setUser}
             />
-          ) : activeTab === "listings" ? (
-            <EmptyStateCard
-              title="Moduł ogłoszeń motoryzacyjnych (Etap 1 i 2)"
-              description="W Etapie 1 dodamy ogłoszenia rdzeni, sprawnych części i usług wraz z numerami OEM, checklistą stanu oraz zdjęciami, a w Etapie 2 wyszukiwarkę i dopasowania."
-              actionLabel="Przejdź do profilu i konta"
-              onAction={() => setActiveTab("profile")}
-            />
           ) : (
             <EmptyStateCard
               title="Moduł propozycji wymiany i zaufania (Etap 3)"
               description="W Etapie 3 uruchomimy składanie propozycji wymiany z dopłatą w PLN, wątek ustaleń, obustronne potwierdzanie transakcji oraz oceny."
-              actionLabel="Przejdź do profilu i konta"
-              onAction={() => setActiveTab("profile")}
+              actionLabel="Wróć do ogłoszeń"
+              onAction={() => setActiveTab("listings")}
             />
           )}
         </div>
+
+        {detailListing && (
+          <ListingDetailModal
+            listing={detailListing}
+            onClose={() => setDetailListing(null)}
+            onOpenAuthor={(authorId) => {
+              setDetailListing(null);
+              setPublicProfileUserId(authorId);
+            }}
+          />
+        )}
+
+        {publicProfileUserId !== null && (
+          <PublicProfileModal
+            key={publicProfileUserId}
+            userId={publicProfileUserId}
+            onClose={() => setPublicProfileUserId(null)}
+          />
+        )}
       </div>
     </div>
   );

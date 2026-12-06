@@ -56,4 +56,20 @@ export const authApi = {
       body: payload,
     });
   },
+  listCapabilities(category = null) {
+    const suffix = category ? `?category=${encodeURIComponent(category)}` : "";
+    return apiRequest(`/api/v1/capabilities${suffix}`);
+  },
+  getMyCapabilities() {
+    return apiRequest("/api/v1/users/me/capabilities");
+  },
+  updateMyCapabilities(payload) {
+    return apiRequest("/api/v1/users/me/capabilities", {
+      method: "PUT",
+      body: payload,
+    });
+  },
+  getPublicUser(userId) {
+    return apiRequest(`/api/v1/users/${userId}`);
+  },
 };

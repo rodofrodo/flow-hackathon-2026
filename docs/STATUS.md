@@ -2,7 +2,7 @@
 
 > **Dokument architektury i wizji:** [ARCHITECTURE.md](ARCHITECTURE.md)  
 > **Aktualna gałąź robocza:** `mvp/stage-0-foundation` *(Zasada zespołu: nigdy nie pracujemy bezpośrednio na `main`)*  
-> **Aktualny etap:** **Backend i baza danych Etapów 0–3 ukończone (`DONE`) oraz połączone z hardeningiem Etapu 0; następny krok: wdrożenie widoków frontendowych kolejno dla Etapu 1, Etapu 2 i Etapu 3**  
+> **Aktualny etap:** **Etap 0 i Etap 1 ukończone (`DONE`); backend Etapów 2–3 ukończony (`BACKEND_DONE`), kolejny krok: frontend Etapu 2 i Etapu 3**  
 > **Pozycjonowanie:** B2B-first (warsztaty i zakłady regeneracji w Polsce) + pełnoprawna furtka C2B / C2C dla osób prywatnych
 
 ---
@@ -23,7 +23,7 @@
 | Etap | Zakres | Status | Definition of Done |
 | :--- | :--- | :--- | :--- |
 | **Etap 0** | Dokumentacja, czyszczenie długu hackathonowego, Docker Compose + PostgreSQL + Alembic, szkielet Modular Monolith, Argon2id + JWT access/refresh + RBAC, hardening bezpieczeństwa, minimalne przepięcie frontendu | `DONE` | Stare pliki C2C/XP usunięte, 15 testów Etapu 0 w `pytest` zielone, `ruff` zielony, `alembic upgrade/downgrade` zielone, `npm run lint` i `npm run build` zielone |
-| **Etap 1** | Domena motoryzacyjna (`BUSINESS`/`PRIVATE`, polski `nip`, specjalizacje warsztatu, `PART_CORE`/`PART_WORKING`/`SERVICE`, OEM + zamienniki, checklista stanu, `URGENT`/`FLEXIBLE`) + moduł `media` (1–5 zdjęć, magic bytes, WebP) + realistyczny seed PL | `BACKEND_DONE` / `UI: NOT_STARTED` | Pełny CRUD ogłoszeń z uploadem zdjęć i walidacją checklisty, seed PL, migracja `0002`, testy API (`test_stage1_listings_media.py`, `test_postgres_and_seed.py`) zielone; widoki UI Etapu 1 do wdrożenia |
+| **Etap 1** | Domena motoryzacyjna (`BUSINESS`/`PRIVATE`, polski `nip`, specjalizacje warsztatu, `PART_CORE`/`PART_WORKING`/`SERVICE`, OEM + zamienniki, checklista stanu, `URGENT`/`FLEXIBLE`) + moduł `media` (1–5 zdjęć, magic bytes, WebP) + realistyczny seed PL | `DONE` | Pełny CRUD ogłoszeń z uploadem zdjęć i walidacją checklisty, seed PL, migracja `0002`, testy API (`test_stage1_listings_media.py`, `test_postgres_and_seed.py`) zielone oraz wdrożony komplet widoków UI Etapu 1 |
 | **Etap 2** | Wyszukiwanie po stronie backendu (`pg_trgm` po OEM, twarde filtry SQL, promień km / wysyłka, wygasanie `URGENT`, paginacja) + obustronny silnik dopasowań z bilansem PLN (`*_grosze`) i `ScoreBreakdown` w `%` | `BACKEND_DONE` / `UI: NOT_STARTED` | Wyszukiwarka (`pg_trgm`) i matching działają na backendzie, testy (`test_stage2_search_matching.py`) zielone na SQLite (+ `pg_trgm` do weryfikacji na PG 16); widoki UI Etapu 2 do wdrożenia |
 | **Etap 3** | Transakcje (`proposals` z powiązaniem do własnego ogłoszenia i jawną dopłatą `cash_adjustment_grosze` + `cash_payer`, podsumowanie ustaleń w czacie) + oceny po obustronnym `COMPLETED` + deterministyczny kalkulator `trust_score` / `trust_tier` | `BACKEND_DONE` / `UI: NOT_STARTED` | Migracja `0003`, pełny cykl `PENDING → ACCEPTED → obustronne COMPLETED → ocena → przeliczenie trust_score/trust_tier` + testy anty-farmingowe (`test_stage3_transactions_reputation.py`) zielone; widoki UI Etapu 3 do wdrożenia |
 
@@ -81,13 +81,13 @@
 
 ## 4. Roadmapa kolejnych etapów (Etapy 1–3) — Priorytet: wdrożenie UI kolejno dla Etapu 1 → 2 → 3
 
-### Etap 1 — Domena motoryzacyjna i zdjęcia (`BACKEND_DONE` / `UI: NOT_STARTED`)
+### Etap 1 — Domena motoryzacyjna i zdjęcia (`DONE`)
 - [x] Rozszerzenie profilu konta: specjalizacje (`capabilities`, `user_capabilities`), obsługiwane marki (`user_brand_specializations`), publiczny profil kontrahenta (`GET /api/v1/users/{id}`).
 - [x] Migracja Alembic `0002_stage1_listings_and_media`: tabele `vehicle_makes`, `capabilities`, `user_capabilities`, `user_brand_specializations`, `listings`, `listing_oem_refs`, `listing_wants`, `media_assets` + indeksy `pg_trgm`.
 - [x] CRUD ogłoszeń (`PART_CORE`, `PART_WORKING`, `SERVICE`), normalizacja numeru OEM, tabela zamienników, typowana walidacja `condition_checklist` w Pydantic, tryb `URGENT` z walidacją `available_until > now()`.
 - [x] Moduł `media`: abstrakcja `StorageBackend` (`LocalDiskStorage`), upload 1–5 zdjęć, weryfikacja magic bytes (JPEG/PNG/WebP), strip EXIF i konwersja do WebP przez `Pillow`.
 - [x] Realistyczny polski seed danych (`backend/app/seed.py`) oraz testy API (`test_stage1_listings_media.py`, `test_postgres_and_seed.py`).
-- [ ] **Priorytet 1 — Frontend Etapu 1:** rejestracja/profil firmy (NIP, specjalizacje, obsługiwane marki, publiczny profil), kreator i edycja ogłoszenia z checklistą stanu i uploadem 1–5 zdjęć, lista/karty ogłoszeń z oznaczeniem `BUSINESS`/`PRIVATE`.
+- [x] **Frontend Etapu 1:** specjalizacje i marki warsztatu (`CapabilitiesManager`), avatar przez moduł `media`, publiczny profil kontrahenta (`PublicProfileModal`), kreator/edycja ogłoszenia (`ListingForm` z OEM, zamiennikami, checklistą stanu, oczekiwaniami i uploadem 1–5 zdjęć `PhotoUploader`), feed z przełącznikiem „Tylko firmy B2B”, `ListingDetailModal` oraz `MyListingsView`.
 
 ### Etap 2 — Wyszukiwarka i obustronny matching (`BACKEND_DONE` / `UI: NOT_STARTED`)
 - [x] Automatyczne wygaszanie ogłoszeń `URGENT` (`available_until < now()` → `EXPIRED`).

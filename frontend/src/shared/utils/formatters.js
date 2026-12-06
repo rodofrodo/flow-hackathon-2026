@@ -24,3 +24,29 @@ export function formatGroszeToPln(grosze) {
   if (!Number.isFinite(value)) return "0,00 zł";
   return `${(value / 100).toFixed(2).replace(".", ",")} zł`;
 }
+
+export function plnToGrosze(plnValue) {
+  if (plnValue === null || plnValue === undefined) return null;
+  const normalized = String(plnValue).trim().replace(/\s+/g, "").replace(",", ".");
+  if (!normalized || !/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    return null;
+  }
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.round(parsed * 100);
+}
+
+export function groszeToPlnInput(grosze) {
+  if (grosze === null || grosze === undefined) return "";
+  const num = Number(grosze);
+  if (!Number.isFinite(num)) return "";
+  const pln = num / 100;
+  return Number.isInteger(pln) ? String(pln) : pln.toFixed(2).replace(".", ",");
+}
+
+export function normalizeOemInput(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+}
