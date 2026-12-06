@@ -1,4 +1,19 @@
 @media (max-width: 780px) {
+  .top-nav {
+    grid-template-columns: auto auto;
+    padding: 10px 16px;
+    row-gap: 6px;
+  }
+
+  .top-nav-tabs {
+    grid-column: 1 / -1;
+    order: 3;
+    justify-self: stretch;
+    justify-content: space-between;
+    gap: 14px;
+    overflow-x: auto;
+  }
+
   .auth-grid-3 {
     grid-template-columns: 1fr;
   }

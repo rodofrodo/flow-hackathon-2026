@@ -55,24 +55,15 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <TopNav
+        activeTab={activeTab}
+        isViewingDetail={Boolean(detailListing)}
+        onSelectTab={handleSelectTab}
+        user={user}
+        myListingsCount={myListings.length}
+      />
+
       <div className="app-container">
-        <header className="app-header">
-          <div>
-            <h1 className="app-title">AutoCore — Wymiana Części, Rdzeni i Usług</h1>
-            <p className="app-subtitle">
-              Platforma B2B dla warsztatów i zakładów regeneracji z furtką C2B/C2C w Polsce.
-            </p>
-          </div>
-        </header>
-
-        <TopNav
-          activeTab={activeTab}
-          onSelectTab={handleSelectTab}
-          user={user}
-          myListingsCount={myListings.length}
-          onLogout={handleLogout}
-        />
-
         <div key={detailListing ? `detail-${detailListing.id}` : activeTab} className="view-transition">
           {loadingSession ? (
             <div className="profile-card">Przywracanie sesji użytkownika...</div>
