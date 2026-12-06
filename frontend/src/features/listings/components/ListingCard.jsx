@@ -14,9 +14,11 @@ import {
   getAuthorDisplayName,
   getMediaAssetUrl,
 } from "../listingHelpers.js";
+import MatchScorePanel from "./MatchScorePanel.jsx";
 
 export default function ListingCard({
   listing,
+  myListings = [],
   isOwnListing = false,
   onOpenDetail,
   onOpenAuthor,
@@ -116,6 +118,16 @@ export default function ListingCard({
                 </span>
               ))}
             </div>
+          )}
+
+          {!isOwnListing && (
+            <MatchScorePanel
+              matchScore={listing.match_score}
+              estimatedCashDeltaGrosze={listing.estimated_cash_delta_grosze}
+              cashPayerHint={listing.cash_payer_hint}
+              scoreBreakdown={listing.score_breakdown}
+              myListings={myListings}
+            />
           )}
 
           <div className="listing-footer">

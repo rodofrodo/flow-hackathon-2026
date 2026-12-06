@@ -12,6 +12,7 @@ import {
 } from "../../config/constants.js";
 import { Modal } from "../../shared/ui/index.js";
 import { formatDateTime, formatGroszeToPln } from "../../shared/utils/index.js";
+import MatchScorePanel from "./components/MatchScorePanel.jsx";
 import {
   formatWantLabel,
   getAuthorDisplayName,
@@ -26,7 +27,12 @@ function formatChecklistValue(val) {
   return String(val);
 }
 
-export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
+export default function ListingDetailModal({
+  listing,
+  myListings = [],
+  onClose,
+  onOpenAuthor,
+}) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const media = listing.media || [];
   const activeAsset = media[activeImageIdx] || media[0] || null;
@@ -55,6 +61,15 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
             </span>
           )}
         </div>
+
+        <MatchScorePanel
+          matchScore={listing.match_score}
+          estimatedCashDeltaGrosze={listing.estimated_cash_delta_grosze}
+          cashPayerHint={listing.cash_payer_hint}
+          scoreBreakdown={listing.score_breakdown}
+          myListings={myListings}
+          defaultOpen
+        />
 
         {media.length > 0 && activeAsset && (
           <div className="detail-gallery">

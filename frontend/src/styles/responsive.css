@@ -2,6 +2,10 @@
   .auth-grid-3 {
     grid-template-columns: 1fr;
   }
+
+  .feed-advanced-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
@@ -29,7 +33,9 @@
 }
 
 @media (max-width: 540px) {
-  .auth-grid-2 {
+  .auth-grid-2,
+  .feed-advanced-grid,
+  .match-bar-grid {
     grid-template-columns: 1fr;
   }
 
@@ -65,7 +71,8 @@
 
   .auth-segmented-thumb,
   .collapse-reveal,
-  .bio-meter-fill {
+  .bio-meter-fill,
+  .match-bar-fill {
     transition: none !important;
   }
 }

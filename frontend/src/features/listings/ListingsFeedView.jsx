@@ -1,9 +1,15 @@
-import { useEffect, useState } from "react";
-import { LISTING_TYPE_LABELS } from "../../config/constants.js";
+import { useEffect, useRef, useState } from "react";
 import { listingsApi } from "../../services/api/index.js";
 import { EmptyStateCard } from "../../shared/ui/index.js";
+import { useReferenceData } from "../../state/referenceDataContext.js";
 import { useWorkspace } from "../../state/workspaceContext.js";
+import FeedFiltersBar from "./components/FeedFiltersBar.jsx";
 import ListingCard from "./components/ListingCard.jsx";
+import {
+  buildListingsSearchParams,
+  DEFAULT_FEED_FILTERS,
+  hasAnyActiveFilter,
+} from "./listingHelpers.js";
 
 const PAGE_SIZE = 10;
 
@@ -12,11 +18,13 @@ export default function ListingsFeedView({
   onOpenAuthor,
   onManageListings,
   onGoToCreate,
+  onRequireAuth,
 }) {
-  const { user } = useWorkspace();
+  const { user, myListings } = useWorkspace();
+  const { vehicleMakes } = useReferenceData();
 
-  const [b2bOnly, setB2bOnly] = useState(false);
-  const [listingType, setListingType] = useState("");
+  const [filters, setFilters] = useState(DEFAULT_FEED_FILTERS);
+  const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -25,16 +33,26 @@ export default function ListingsFeedView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const searchDebounceRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
+    const params = buildListingsSearchParams(filters, {
+      user,
+      page,
+      pageSize: PAGE_SIZE,
+    });
+
     listingsApi
-      .listListings({
-        account_type: b2bOnly ? "BUSINESS" : null,
-        listing_type: listingType || null,
-        sort: "NEWEST",
-        page,
-        page_size: PAGE_SIZE,
-      })
+      .listListings(params)
       .then((res) => {
         if (!active) return;
         setItems(Array.isArray(res?.items) ? res.items : []);
@@ -50,13 +68,50 @@ export default function ListingsFeedView({
     return () => {
       active = false;
     };
-  }, [b2bOnly, listingType, page, reloadTick]);
+  }, [filters, user, page, reloadTick]);
 
-  function applyFilterChange({ nextB2b = b2bOnly, nextType = listingType, nextPage = 1 }) {
+  function applyFilterPatch(patch, nextPage = 1) {
     setLoading(true);
     setError("");
-    setB2bOnly(nextB2b);
-    setListingType(nextType);
+    setFilters((prev) => ({ ...prev, ...patch }));
+    setPage(nextPage);
+  }
+
+  function handleSearchInputChange(nextVal) {
+    setSearchInput(nextVal);
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    if (nextVal === "") {
+      applyFilterPatch({ q: "" }, 1);
+      return;
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      applyFilterPatch({ q: nextVal }, 1);
+    }, 300);
+  }
+
+  function handleSearchSubmit() {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    applyFilterPatch({ q: searchInput }, 1);
+  }
+
+  function handleResetFilters() {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    setSearchInput("");
+    setLoading(true);
+    setError("");
+    setFilters(DEFAULT_FEED_FILTERS);
+    setPage(1);
+  }
+
+  function handlePageChange(nextPage) {
+    setLoading(true);
+    setError("");
     setPage(nextPage);
   }
 
@@ -67,71 +122,40 @@ export default function ListingsFeedView({
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const anyFilter = hasAnyActiveFilter(filters);
 
   return (
     <>
-      <section className="feed-toolbar">
-        <div className="feed-toolbar-row">
-          <div className="flex-row" role="group" aria-label="Filtr kont">
-            <button
-              type="button"
-              className={`btn btn-sm ${!b2bOnly ? "btn-primary" : ""}`}
-              onClick={() => applyFilterChange({ nextB2b: false, nextPage: 1 })}
-            >
-              Wszystkie konta
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${b2bOnly ? "btn-primary" : ""}`}
-              onClick={() => applyFilterChange({ nextB2b: true, nextPage: 1 })}
-            >
-              Tylko firmy B2B
-            </button>
-          </div>
+      <FeedFiltersBar
+        filters={filters}
+        searchInput={searchInput}
+        onSearchInputChange={handleSearchInputChange}
+        onSearchSubmit={handleSearchSubmit}
+        onFilterChange={(patch) => applyFilterPatch(patch, 1)}
+        onResetFilters={handleResetFilters}
+        vehicleMakes={vehicleMakes}
+        user={user}
+        total={total}
+        page={page}
+        totalPages={totalPages}
+        loading={loading}
+        onRefresh={handleRefresh}
+        onGoToCreate={onGoToCreate}
+      />
 
-          <div className="flex-row-sm">
-            <button
-              type="button"
-              className={`nav-tab ${listingType === "" ? "active" : ""}`}
-              onClick={() => applyFilterChange({ nextType: "", nextPage: 1 })}
-            >
-              Wszystkie typy
-            </button>
-            {Object.entries(LISTING_TYPE_LABELS).map(([typeKey, label]) => (
-              <button
-                key={typeKey}
-                type="button"
-                className={`nav-tab ${listingType === typeKey ? "active" : ""}`}
-                onClick={() => applyFilterChange({ nextType: typeKey, nextPage: 1 })}
-              >
-                {label}
-              </button>
-            ))}
+      {!user && (
+        <div className="match-guest-banner">
+          <div className="text-sm">
+            <strong>Dopasowanie obustronne (%) i szacunek dopłaty PLN:</strong> Zaloguj się, aby
+            zobaczyć trafność każdej oferty względem Twoich ogłoszeń i specjalizacji warsztatu.
           </div>
+          {onRequireAuth && (
+            <button type="button" className="btn btn-sm" onClick={onRequireAuth}>
+              Zaloguj się
+            </button>
+          )}
         </div>
-
-        <div className="feed-toolbar-row">
-          <span className="pill-badge pill-gray">
-            Znaleziono ogłoszeń: {total} • Strona {page} z {totalPages}
-          </span>
-
-          <div className="flex-row-sm">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={handleRefresh}
-              disabled={loading}
-            >
-              ↻ Odśwież
-            </button>
-            {user && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={onGoToCreate}>
-                + Dodaj ogłoszenie
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
+      )}
 
       {error && (
         <div className="alert-box alert-error" role="alert">
@@ -146,11 +170,11 @@ export default function ListingsFeedView({
           <EmptyStateCard
             compact
             title="Brak ogłoszeń dla wybranych filtrów"
-            description="Spróbuj przełączyć filtr kont lub dodaj pierwsze ogłoszenie rdzenia, części albo usługi."
-            actionLabel={b2bOnly || listingType ? "Wyczyść filtry" : "+ Dodaj ogłoszenie"}
+            description="Spróbuj rozszerzyć wyszukiwanie OEM, zmienić limit kilometrów lub wyczyścić filtry."
+            actionLabel={anyFilter ? "Wyczyść filtry" : "+ Dodaj ogłoszenie"}
             onAction={() => {
-              if (b2bOnly || listingType) {
-                applyFilterChange({ nextB2b: false, nextType: "", nextPage: 1 });
+              if (anyFilter) {
+                handleResetFilters();
               } else {
                 onGoToCreate();
               }
@@ -161,6 +185,7 @@ export default function ListingsFeedView({
             <ListingCard
               key={listing.id}
               listing={listing}
+              myListings={myListings}
               isOwnListing={Boolean(user && listing.author_id === user.id)}
               onOpenDetail={onOpenDetail}
               onOpenAuthor={onOpenAuthor}
@@ -176,7 +201,7 @@ export default function ListingsFeedView({
             type="button"
             className="btn btn-sm"
             disabled={page <= 1 || loading}
-            onClick={() => applyFilterChange({ nextPage: Math.max(1, page - 1) })}
+            onClick={() => handlePageChange(Math.max(1, page - 1))}
           >
             ← Poprzednia
           </button>
@@ -187,7 +212,7 @@ export default function ListingsFeedView({
             type="button"
             className="btn btn-sm"
             disabled={page >= totalPages || loading}
-            onClick={() => applyFilterChange({ nextPage: Math.min(totalPages, page + 1) })}
+            onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
           >
             Następna →
           </button>

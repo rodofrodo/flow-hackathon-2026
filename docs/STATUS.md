@@ -2,7 +2,7 @@
 
 > **Dokument architektury i wizji:** [ARCHITECTURE.md](ARCHITECTURE.md)  
 > **Aktualna gałąź robocza:** `mvp/stage-0-foundation` *(Zasada zespołu: nigdy nie pracujemy bezpośrednio na `main`)*  
-> **Aktualny etap:** **Etap 0 i Etap 1 ukończone (`DONE`); backend Etapów 2–3 ukończony (`BACKEND_DONE`), kolejny krok: frontend Etapu 2 i Etapu 3**  
+> **Aktualny etap:** **Etapy 0–2 ukończone (`DONE`); backend Etapu 3 ukończony (`BACKEND_DONE`), kolejny krok: frontend Etapu 3**  
 > **Pozycjonowanie:** B2B-first (warsztaty i zakłady regeneracji w Polsce) + pełnoprawna furtka C2B / C2C dla osób prywatnych
 
 ---
@@ -24,10 +24,10 @@
 | :--- | :--- | :--- | :--- |
 | **Etap 0** | Dokumentacja, czyszczenie długu hackathonowego, Docker Compose + PostgreSQL + Alembic, szkielet Modular Monolith, Argon2id + JWT access/refresh + RBAC, hardening bezpieczeństwa, minimalne przepięcie frontendu | `DONE` | Stare pliki C2C/XP usunięte, 15 testów Etapu 0 w `pytest` zielone, `ruff` zielony, `alembic upgrade/downgrade` zielone, `npm run lint` i `npm run build` zielone |
 | **Etap 1** | Domena motoryzacyjna (`BUSINESS`/`PRIVATE`, polski `nip`, specjalizacje warsztatu, `PART_CORE`/`PART_WORKING`/`SERVICE`, OEM + zamienniki, checklista stanu, `URGENT`/`FLEXIBLE`) + moduł `media` (1–5 zdjęć, magic bytes, WebP) + realistyczny seed PL | `DONE` | Pełny CRUD ogłoszeń z uploadem zdjęć i walidacją checklisty, seed PL, migracja `0002`, testy API (`test_stage1_listings_media.py`, `test_postgres_and_seed.py`) zielone oraz wdrożony komplet widoków UI Etapu 1 |
-| **Etap 2** | Wyszukiwanie po stronie backendu (`pg_trgm` po OEM, twarde filtry SQL, promień km / wysyłka, wygasanie `URGENT`, paginacja) + obustronny silnik dopasowań z bilansem PLN (`*_grosze`) i `ScoreBreakdown` w `%` | `BACKEND_DONE` / `UI: NOT_STARTED` | Wyszukiwarka (`pg_trgm`) i matching działają na backendzie, testy (`test_stage2_search_matching.py`) zielone na SQLite (+ `pg_trgm` do weryfikacji na PG 16); widoki UI Etapu 2 do wdrożenia |
+| **Etap 2** | Wyszukiwanie po stronie backendu (`pg_trgm` po OEM, twarde filtry SQL, promień km / wysyłka, wygasanie `URGENT`, paginacja) + obustronny silnik dopasowań z bilansem PLN (`*_grosze`) i `ScoreBreakdown` w `%` | `DONE` | Wyszukiwarka (`pg_trgm`) i matching działają na backendzie, testy (`test_stage2_search_matching.py`) zielone na SQLite (+ `pg_trgm` do weryfikacji na PG 16) oraz wdrożony komplet widoków UI Etapu 2 (`FeedFiltersBar`, `MatchScorePanel`) |
 | **Etap 3** | Transakcje (`proposals` z powiązaniem do własnego ogłoszenia i jawną dopłatą `cash_adjustment_grosze` + `cash_payer`, podsumowanie ustaleń w czacie) + oceny po obustronnym `COMPLETED` + deterministyczny kalkulator `trust_score` / `trust_tier` | `BACKEND_DONE` / `UI: NOT_STARTED` | Migracja `0003`, pełny cykl `PENDING → ACCEPTED → obustronne COMPLETED → ocena → przeliczenie trust_score/trust_tier` + testy anty-farmingowe (`test_stage3_transactions_reputation.py`) zielone; widoki UI Etapu 3 do wdrożenia |
 
-> **Łączny stan testów backendu (`pytest`):** **24 testy** (`23 passed` lokalnie na SQLite + `1` test `@pytest.mark.postgres` `test_postgres_pg_trgm_fuzzy_oem_search` uruchamiany po pushu przeciwko PostgreSQL 16).
+> **Łączny stan testów backendu (`pytest`):** **30 testów** (`29 passed` lokalnie na SQLite + `1` test `@pytest.mark.postgres` `test_postgres_pg_trgm_fuzzy_oem_search` uruchamiany po pushu przeciwko PostgreSQL 16).
 
 ---
 
@@ -89,11 +89,11 @@
 - [x] Realistyczny polski seed danych (`backend/app/seed.py`) oraz testy API (`test_stage1_listings_media.py`, `test_postgres_and_seed.py`).
 - [x] **Frontend Etapu 1:** specjalizacje i marki warsztatu (`CapabilitiesManager`), avatar przez moduł `media`, publiczny profil kontrahenta (`PublicProfileModal`), kreator/edycja ogłoszenia (`ListingForm` z OEM, zamiennikami, checklistą stanu, oczekiwaniami i uploadem 1–5 zdjęć `PhotoUploader`), feed z przełącznikiem „Tylko firmy B2B”, `ListingDetailModal` oraz `MyListingsView`.
 
-### Etap 2 — Wyszukiwarka i obustronny matching (`BACKEND_DONE` / `UI: NOT_STARTED`)
+### Etap 2 — Wyszukiwarka i obustronny matching (`DONE`)
 - [x] Automatyczne wygaszanie ogłoszeń `URGENT` (`available_until < now()` → `EXPIRED`).
 - [x] Endpoint `GET /api/v1/listings`: pełne filtrowanie SQL (`Tylko firmy B2B`, typ ogłoszenia, kategoria, stan, marka/rocznik, rozliczenie, dystans km z uwzględnieniem wysyłki), wyszukiwanie po OEM/zamiennikach/tytule (`pg_trgm`), sortowanie (`MATCH`, `NEWEST`, `DISTANCE`, `URGENT_FIRST`) i paginacja.
-- [x] Obustronny silnik dopasowań (`matching/service.py`): dopasowanie 0–100%, wyliczenie różnicy wartości `estimated_cash_delta_grosze`, szczegółowe `ScoreBreakdown` oraz testy (`test_stage2_search_matching.py`).
-- [ ] **Priorytet 2 — Frontend Etapu 2:** pasek filtrów z przełącznikiem jednym kliknięciem „Tylko firmy B2B”, wyszukiwarka OEM, paginacja, wyświetlanie wyniku `%` + `ScoreBreakdown`.
+- [x] Obustronny silnik dopasowań (`matching/service.py` → `scoring.py` + `search.py`): dopasowanie 0–100%, wyliczenie różnicy wartości `estimated_cash_delta_grosze`, szczegółowe `ScoreBreakdown` oraz testy (`test_stage2_search_matching.py`).
+- [x] **Frontend Etapu 2:** rozbudowana wyszukiwarka OEM/tekstowa (debounce), pełny panel filtrów z przełącznikiem jednym kliknięciem „Tylko firmy B2B”, paginacja, sortowanie (`MATCH`, `NEWEST`, `URGENT_FIRST`, `DISTANCE`), badge `%` dopasowania, szacunek dopłaty PLN oraz rozwijany `ScoreBreakdown` z powodami dopasowania (`FeedFiltersBar`, `MatchScorePanel`).
 
 ### Etap 3 — Transakcje, oceny i system zaufania (`BACKEND_DONE` / `UI: NOT_STARTED`)
 - [x] Migracja Alembic `0003_stage3_transactions_reputation`: tabele `proposals`, `proposal_messages`, `reviews`, `trust_events`.
@@ -105,7 +105,7 @@
 
 ## 5. Znane ryzyka i ustalenia środowiskowe
 
-1. **Środowisko Docker / PostgreSQL 16 (po pushu):** lokalnie testy uruchamiane są na SQLite (`TEST_DATABASE_URL` domyślnie `:memory:`). Po każdym pushu na środowisku z Dockerem/PostgreSQL należy uruchomić `alembic upgrade head` oraz `TEST_DATABASE_URL=postgresql://... pytest -v`, aby potwierdzić pełny zestaw **24/24** (włącznie z `test_postgres_pg_trgm_fuzzy_oem_search`).
+1. **Środowisko Docker / PostgreSQL 16 (po pushu):** lokalnie testy uruchamiane są na SQLite (`TEST_DATABASE_URL` domyślnie `:memory:`). Po każdym pushu na środowisku z Dockerem/PostgreSQL należy uruchomić `alembic upgrade head` oraz `TEST_DATABASE_URL=postgresql://... pytest -v`, aby potwierdzić pełny zestaw **30/30** (włącznie z `test_postgres_pg_trgm_fuzzy_oem_search`).
 2. **Python 3.14.8 na Windows:** wszystkie pakiety Etapów 0–3 (`argon2-cffi`, `alembic`, `PyJWT`, `pydantic-settings`, `httpx`, `ruff`, `Pillow 13.0.0`, `python-multipart 0.0.34`) zainstalowały się poprawnie z gotowych wheeli.
 3. **Weryfikacja NIP w Etapie 1:** w MVP działa walidacja sumy kontrolnej NIP + zmiana statusu na `BUSINESS_VERIFIED` przez administratora (`RBAC: ADMIN`) z automatycznym resetem do `UNVERIFIED` przy zmianie NIP lub nazwy firmy; ewentualne automatyczne odpytywanie Białej Listy VAT MF zostaje jako opcjonalne usprawnienie po MVP.
 4. **Prototyp `prototypes/vdb_matching/`:** backendowy silnik dopasowań Etapu 2 działa już w `app/modules/matching/`; prototyp w `prototypes/vdb_matching/` pozostaje wyłącznie jako opcjonalna referencja R&D pod przyszłe wsparcie wektorowe `pgvector`.

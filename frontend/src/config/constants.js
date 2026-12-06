@@ -99,6 +99,23 @@ export const LISTING_STATUS_META = {
   ARCHIVED: { label: "Zarchiwizowane", className: "pill-gray" },
 };
 
+export const LISTING_SORT_LABELS = {
+  MATCH: "Najlepsze dopasowanie (%)",
+  NEWEST: "Najnowsze",
+  URGENT_FIRST: "Pilne najpierw",
+  DISTANCE: "Najbliżej (km)",
+};
+
+export const DISTANCE_RADIUS_OPTIONS = [25, 50, 100, 200, 350];
+
+export const SCORE_BREAKDOWN_METRICS = [
+  { key: "oem_and_wants_score", label: "OEM, kategoria i oczekiwania", max: 45 },
+  { key: "symmetry_score", label: "Dopasowanie obustronne", max: 20 },
+  { key: "value_balance_score", label: "Bilans wartości PLN", max: 15 },
+  { key: "logistics_urgency_score", label: "Logistyka i pilność", max: 15 },
+  { key: "trust_score_component", label: "Zaufanie kontrahenta", max: 5 },
+];
+
 export const WANT_TYPE_LABELS = {
   PART_CATEGORY: "Kategoria części",
   OEM: "Konkretny numer OEM",

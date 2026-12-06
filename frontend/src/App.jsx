@@ -56,6 +56,7 @@ export default function App() {
               onOpenAuthor={setPublicProfileUserId}
               onManageListings={() => setActiveTab("my-listings")}
               onGoToCreate={() => setActiveTab("create")}
+              onRequireAuth={() => setActiveTab("profile")}
             />
           ) : activeTab === "my-listings" ? (
             <MyListingsView
@@ -97,6 +98,7 @@ export default function App() {
           <ListingDetailModal
             key={detailListing.id}
             listing={detailListing}
+            myListings={myListings}
             onClose={() => setDetailListing(null)}
             onOpenAuthor={(authorId) => {
               setDetailListing(null);
