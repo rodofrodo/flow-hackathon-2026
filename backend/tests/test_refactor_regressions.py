@@ -241,3 +241,63 @@ def test_new_user_initial_trust_score_matches_live_calculation(client):
     )
     assert trust.status_code == 200
     assert trust.json()["trust_score"] == 39
+
+
+def test_city_lookup_prevents_zero_distance_across_cities(client):
+    reg_katowice = client.post(
+        "/api/v1/auth/register",
+        json={
+            "account_type": "PRIVATE",
+            "email": "geo_ktw@autocore.pl",
+            "password": "Password123!",
+            "display_name": "Kierowca Katowice",
+            "city": "Katowice",
+        },
+    )
+    assert reg_katowice.status_code == 201, reg_katowice.text
+    ktw_user = reg_katowice.json()["user"]
+    ktw_headers = {"Authorization": f"Bearer {reg_katowice.json()['access_token']}"}
+
+    reg_warsaw = client.post(
+        "/api/v1/auth/register",
+        json={
+            "account_type": "PRIVATE",
+            "email": "geo_waw@autocore.pl",
+            "password": "Password123!",
+            "display_name": "Kierowca Warszawa",
+            "city": "Warszawa",
+        },
+    )
+    assert reg_warsaw.status_code == 201, reg_warsaw.text
+    waw_headers = {"Authorization": f"Bearer {reg_warsaw.json()['access_token']}"}
+
+    assert ktw_user["location_lat"] != reg_warsaw.json()["user"]["location_lat"]
+
+    created = client.post(
+        "/api/v1/listings",
+        headers=waw_headers,
+        json={
+            "listing_type": "PART_WORKING",
+            "part_category": "ALTERNATOR",
+            "condition": "USED_WORKING",
+            "title": "Alternator Bosch 140A Warszawa",
+            "description": "Sprawny alternator po demontażu z auta w Warszawie.",
+            "status": "ACTIVE",
+            "settlement_mode": "BARTER_WITH_CASH",
+            "estimated_value_grosze": 45000,
+            "fulfillment_mode": "LOCAL_PICKUP",
+            "city": "Warszawa",
+            "condition_checklist": {
+                "tested_on_bench": True,
+                "original_packaging": False,
+                "minor_cosmetic_wear": False,
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+    listing_id = created.json()["id"]
+
+    feed = client.get("/api/v1/listings", headers=ktw_headers)
+    assert feed.status_code == 200
+    matched = next(item for item in feed.json()["items"] if item["id"] == listing_id)
+    assert matched["distance_km"] > 200

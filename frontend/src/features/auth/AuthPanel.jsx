@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { DEFAULT_LOCATION } from "../../config/constants.js";
 import { authApi } from "../../services/api/index.js";
 import { CollapseReveal } from "../../shared/ui/index.js";
 import LocationCityField from "./components/LocationCityField.jsx";
@@ -105,8 +104,8 @@ export default function AuthPanel({ onAuthSuccess }) {
         company_name: accountType === "BUSINESS" ? cleanCompanyName : null,
         nip: accountType === "BUSINESS" && nip.trim() ? nip.trim() : null,
         city: city.trim(),
-        location_lat: geo.coords?.lat ?? DEFAULT_LOCATION.lat,
-        location_lng: geo.coords?.lng ?? DEFAULT_LOCATION.lng,
+        location_lat: geo.coords?.lat ?? null,
+        location_lng: geo.coords?.lng ?? null,
       });
       onAuthSuccess(authData.user);
     } catch (err) {

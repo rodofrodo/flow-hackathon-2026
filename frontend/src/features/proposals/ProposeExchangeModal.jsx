@@ -110,8 +110,6 @@ export default function ProposeExchangeModal({
     const num = Number(String(nextVal || "0").replace(",", ".").trim());
     if (Number.isFinite(num) && num > 0 && cashPayer === "NONE") {
       setCashPayer("PROPOSER");
-    } else if (Number.isFinite(num) && num === 0) {
-      setCashPayer("NONE");
     }
   }
 

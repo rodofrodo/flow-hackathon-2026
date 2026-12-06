@@ -84,7 +84,10 @@ export default function MyListingsView({
 
   function handleDelete(listing) {
     return action.runAction(listing.id, () => listingsApi.deleteListing(listing.id), {
-      successMessage: `Usunięto ogłoszenie „${listing.title}”.`,
+      successMessage: (result) =>
+        result?.status === "archived"
+          ? `Zarchiwizowano ogłoszenie „${listing.title}”.`
+          : `Usunięto ogłoszenie „${listing.title}”.`,
       fallbackError: "Nie udało się usunąć ogłoszenia.",
     });
   }
@@ -121,7 +124,7 @@ export default function MyListingsView({
             counts={counts}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            searchPlaceholder="Szukaj po tytule, numerze OEM lub modelu..."
+            searchPlaceholder="Szukaj po tytule, OEM lub modelu..."
           />
         )}
       </section>

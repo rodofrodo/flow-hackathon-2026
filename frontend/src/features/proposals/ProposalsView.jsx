@@ -513,11 +513,15 @@ export default function ProposalsView({
   user,
   myListings = [],
   myCapabilities = { capabilities: [] },
+  activeBox: controlledBox,
+  onBoxChange,
   onRequireAuth,
   onOpenAuthor,
   onTrustChanged,
 }) {
-  const [activeBox, setActiveBox] = useState("incoming");
+  const [internalBox, setInternalBox] = useState(controlledBox || "incoming");
+  const activeBox = controlledBox ?? internalBox;
+  const setActiveBox = onBoxChange ?? setInternalBox;
   const [incoming, setIncoming] = useState([]);
   const [sent, setSent] = useState([]);
   const [loading, setLoading] = useState(Boolean(user));
