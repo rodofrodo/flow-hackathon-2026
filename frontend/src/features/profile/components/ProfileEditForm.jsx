@@ -25,12 +25,23 @@ export default function ProfileEditForm({
   const [error, setError] = useState("");
 
   const titleName = user.company_name || user.display_name;
+  const isBusiness = user.account_type === "BUSINESS";
   const trimmedBioLen = bio.trim().length;
   const bioStatus =
     trimmedBioLen === 0
-      ? { type: "neutral", text: "Opisz profil warsztatu, specjalizacje lub jakich części szukasz" }
+      ? {
+          type: "neutral",
+          text: isBusiness
+            ? "Opisz profil warsztatu, specjalizacje lub jakich części szukasz"
+            : "Opisz swoje auta, jakich części szukasz lub co masz na wymianę",
+        }
       : trimmedBioLen < 30
-        ? { type: "warn", text: "Dobry początek — dopisz obsługiwane marki i tryb wysyłki" }
+        ? {
+            type: "warn",
+            text: isBusiness
+              ? "Dobry początek — dopisz obsługiwane marki i tryb wysyłki"
+              : "Dobry początek — dopisz model auta i preferowany odbiór/wysyłkę",
+          }
         : { type: "ok", text: "✓ Czytelny opis konta" };
 
   async function handleAvatarUpload(e) {

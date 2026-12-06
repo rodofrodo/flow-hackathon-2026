@@ -7,6 +7,7 @@ export const DEFAULT_LOCATION = {
 export const MAX_BIO_LENGTH = 500;
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_LISTING_PHOTOS = 5;
+export const MAX_USER_VEHICLES = 5;
 export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 export const DEFAULT_TRUST_SCORE = 39;
 export const AUTH_QUICK_CITIES = ["Gliwice", "Katowice", "Zabrze", "Wrocław", "Kraków"];
@@ -144,6 +145,7 @@ export const CAPABILITY_CODE_LABELS = {
   REGEN_STEERING_RACK: "Regeneracja przekładni kierowniczych",
   DPF_CLEANING: "Czyszczenie i regeneracja DPF/FAP",
   ECU_CODING: "Kodowanie i naprawa sterowników ECU",
+  COMPUTER_DIAGNOSTICS: "Diagnostyka komputerowa OBD / OEM",
   VAG_DIAGNOSTICS: "Diagnostyka komputerowa VAG",
   BMW_DIAGNOSTICS: "Diagnostyka komputerowa BMW",
   GEARBOX_REPAIR: "Naprawa skrzyń biegów",
@@ -152,6 +154,100 @@ export const CAPABILITY_CODE_LABELS = {
   WHEEL_ALIGNMENT: "Geometria i zbieżność kół",
   TOW_TRUCK: "Transport / autolaweta",
   ALUMINIUM_WELDING: "Spawanie aluminium i obróbka",
+};
+
+export const LEGACY_HIDDEN_CAPABILITY_CODES = ["VAG_DIAGNOSTICS", "BMW_DIAGNOSTICS"];
+
+export const BUSINESS_SEGMENT_OPTIONS = [
+  {
+    code: "REMANUFACTURING",
+    label: "Zakład regeneracji",
+    description: "Regeneracja rdzeni (turbiny, wtryski, DPF, przekładnie, alternatory).",
+  },
+  {
+    code: "MECHANICAL_SERVICE",
+    label: "Warsztat mechaniczny",
+    description: "Naprawy bieżące, demontaż rdzeni, wymiana podzespołów i dead stock.",
+  },
+  {
+    code: "ELECTRONICS_DIAGNOSTICS",
+    label: "Elektromechanika i diagnostyka",
+    description: "Kodowanie ECU, wiązki, diagnostyka komputerowa i osprzęt elektryczny.",
+  },
+  {
+    code: "PARTS_DISMANTLING",
+    label: "Stacja demontażu / używane części",
+    description: "Pozyskiwanie sprawdzonych części używanych i rdzeni z demontażu.",
+  },
+  {
+    code: "PARTS_TRADE",
+    label: "Sklep / hurtownia / dead stock",
+    description: "Obrót nowymi częściami, zamiennikami OEM i nadwyżkami magazynowymi.",
+  },
+];
+
+export const BUSINESS_SEGMENT_LABELS = Object.fromEntries(
+  BUSINESS_SEGMENT_OPTIONS.map((item) => [item.code, item.label]),
+);
+
+export const PART_SPECIALIZATION_GROUPS = [
+  {
+    id: "powertrain_exhaust",
+    label: "Układ doładowania, paliwowy i wydechowy",
+    categories: ["TURBOCHARGER", "INJECTOR", "DPF_FAP"],
+  },
+  {
+    id: "electrics_ecu",
+    label: "Elektryka i elektronika pojazdu",
+    categories: ["ALTERNATOR", "STARTER", "ECU_ELECTRONICS"],
+  },
+  {
+    id: "drivetrain_chassis",
+    label: "Napęd, kierowanie i hamulce",
+    categories: ["GEARBOX", "STEERING_RACK", "BRAKE_CALIPER"],
+  },
+  {
+    id: "engine_body_ac",
+    label: "Silnik, klimatyzacja i nadwozie",
+    categories: ["ENGINE_COMPONENT", "AC_COMPRESSOR", "BODY_LIGHTING"],
+  },
+];
+
+export const BRAND_GROUPS = [
+  {
+    id: "vag",
+    label: "Grupa VAG",
+    codes: ["VW", "AUDI", "SKODA", "SEAT"],
+  },
+  {
+    id: "german_other",
+    label: "Niemieckie (pozostałe)",
+    codes: ["BMW", "MERCEDES", "OPEL"],
+  },
+  {
+    id: "french",
+    label: "Francuskie (PSA / Renault)",
+    codes: ["RENAULT", "PEUGEOT", "CITROEN"],
+  },
+  {
+    id: "asian",
+    label: "Azjatyckie",
+    codes: ["TOYOTA", "HONDA", "MAZDA", "HYUNDAI", "KIA", "NISSAN"],
+  },
+  {
+    id: "other_eu_us",
+    label: "Inne europejskie i USA",
+    codes: ["FORD", "VOLVO", "FIAT"],
+  },
+];
+
+export const FUEL_TYPE_LABELS = {
+  PETROL: "Benzyna",
+  DIESEL: "Diesel",
+  HYBRID: "Hybryda",
+  ELECTRIC: "Elektryczny",
+  LPG: "Benzyna + LPG",
+  OTHER: "Inne",
 };
 
 export const PROFICIENCY_LEVEL_LABELS = {
@@ -250,6 +346,8 @@ export const ERROR_MESSAGES = {
   ERR_NIP_ALREADY_EXISTS: "Konto z takim numerem NIP jest już zarejestrowane.",
   ERR_CAPABILITY_NOT_FOUND: "Wybrana specjalizacja nie istnieje lub jest nieaktywna.",
   ERR_VEHICLE_MAKE_NOT_FOUND: "Wybrana marka pojazdu nie istnieje.",
+  ERR_VEHICLE_NOT_FOUND: "Nie znaleziono pojazdu w garażu.",
+  ERR_VEHICLE_LIMIT_EXCEEDED: "Osiągnięto limit maksymalnie 5 pojazdów w garażu.",
   ERR_LISTING_NOT_ACTIVE: "Ogłoszenie nie jest już aktywne.",
   ERR_LISTING_LOCKED: "Zakończonego ogłoszenia nie można już edytować.",
   ERR_MEDIA_INVALID_TYPE: "Dozwolone są wyłącznie zdjęcia JPEG, PNG lub WebP.",

@@ -11,8 +11,17 @@ import {
   plnToGrosze,
 } from "../../shared/utils/index.js";
 
-export function createInitialListingFormState(initialListing = null, user = null) {
+export function createInitialListingFormState(
+  initialListing = null,
+  user = null,
+  initialVehiclePreset = null,
+) {
   const initialType = initialListing?.listing_type || "PART_CORE";
+  const presetMakeId = initialVehiclePreset?.vehicle_make?.id
+    ? String(initialVehiclePreset.vehicle_make.id)
+    : "";
+  const presetYear = initialVehiclePreset?.year ? String(initialVehiclePreset.year) : "";
+
   return {
     listingType: initialType,
     partCategory: initialListing?.part_category || "TURBOCHARGER",
@@ -35,11 +44,12 @@ export function createInitialListingFormState(initialListing = null, user = null
     })),
     vehicleMakeId: initialListing?.vehicle_make?.id
       ? String(initialListing.vehicle_make.id)
-      : "",
-    modelName: initialListing?.model_name || "",
-    engineSpec: initialListing?.engine_spec || "",
-    yearFrom: initialListing?.year_from != null ? String(initialListing.year_from) : "",
-    yearTo: initialListing?.year_to != null ? String(initialListing.year_to) : "",
+      : presetMakeId,
+    modelName: initialListing?.model_name || initialVehiclePreset?.model_name || "",
+    engineSpec: initialListing?.engine_spec || initialVehiclePreset?.engine_spec || "",
+    yearFrom:
+      initialListing?.year_from != null ? String(initialListing.year_from) : presetYear,
+    yearTo: initialListing?.year_to != null ? String(initialListing.year_to) : presetYear,
     checklist:
       initialListing?.condition_checklist || { ...DEFAULT_CHECKLIST_BY_TYPE[initialType] },
     urgencyMode: initialListing?.urgency_mode || "FLEXIBLE",
@@ -134,12 +144,30 @@ export function validateAndBuildListingPayload(form, { isEdit, fallbackCity }) {
   };
 }
 
-export function useListingForm(initialListing = null, user = null) {
+export function useListingForm(
+  initialListing = null,
+  user = null,
+  initialVehiclePreset = null,
+) {
   const isEdit = Boolean(initialListing);
-  const [form, setForm] = useState(() => createInitialListingFormState(initialListing, user));
+  const [form, setForm] = useState(() =>
+    createInitialListingFormState(initialListing, user, initialVehiclePreset),
+  );
 
   function setField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function applyVehiclePreset(vehicle) {
+    if (!vehicle) return;
+    setForm((prev) => ({
+      ...prev,
+      vehicleMakeId: vehicle.vehicle_make?.id ? String(vehicle.vehicle_make.id) : "",
+      modelName: vehicle.model_name || "",
+      engineSpec: vehicle.engine_spec || "",
+      yearFrom: vehicle.year ? String(vehicle.year) : "",
+      yearTo: vehicle.year ? String(vehicle.year) : "",
+    }));
   }
 
   function handleListingTypeChange(nextType) {
@@ -177,5 +205,12 @@ export function useListingForm(initialListing = null, user = null) {
     });
   }
 
-  return { form, isEdit, setField, handleListingTypeChange, buildSubmission };
+  return {
+    form,
+    isEdit,
+    setField,
+    applyVehiclePreset,
+    handleListingTypeChange,
+    buildSubmission,
+  };
 }

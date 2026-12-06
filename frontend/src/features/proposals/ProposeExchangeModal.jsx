@@ -38,6 +38,8 @@ export default function ProposeExchangeModal({
     () => (myCapabilities?.capabilities || []).filter((cap) => cap.is_active !== false),
     [myCapabilities?.capabilities],
   );
+  const showCapabilitySelect =
+    activeCapabilities.length > 0 || Boolean(existingProposal?.offered_capability_id);
 
   const [offeredListingId, setOfferedListingId] = useState(
     existingProposal?.offered_listing_id ? String(existingProposal.offered_listing_id) : "",
@@ -185,7 +187,7 @@ export default function ProposeExchangeModal({
         <div className="form-section-box stack-sm">
           <div className="field-label">Co oferujesz w zamian?</div>
 
-          <div className="auth-grid-2">
+          <div className={showCapabilitySelect ? "auth-grid-2" : ""}>
             <div className="field-group">
               <label className="field-label" htmlFor="prop-offered-listing">
                 Twoje aktywne ogłoszenie (opcjonalnie)
@@ -205,24 +207,26 @@ export default function ProposeExchangeModal({
               </select>
             </div>
 
-            <div className="field-group">
-              <label className="field-label" htmlFor="prop-offered-cap">
-                Twoja specjalizacja / usługa (opcjonalnie)
-              </label>
-              <select
-                id="prop-offered-cap"
-                className="auth-input"
-                value={offeredCapabilityId}
-                onChange={(e) => setOfferedCapabilityId(e.target.value)}
-              >
-                <option value="">— Brak wybranej usługi —</option>
-                {activeCapabilities.map((cap) => (
-                  <option key={cap.capability_id} value={cap.capability_id}>
-                    {CAPABILITY_CODE_LABELS[cap.code] || cap.code}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {showCapabilitySelect && (
+              <div className="field-group">
+                <label className="field-label" htmlFor="prop-offered-cap">
+                  Twoja specjalizacja / usługa (opcjonalnie)
+                </label>
+                <select
+                  id="prop-offered-cap"
+                  className="auth-input"
+                  value={offeredCapabilityId}
+                  onChange={(e) => setOfferedCapabilityId(e.target.value)}
+                >
+                  <option value="">— Brak wybranej usługi —</option>
+                  {activeCapabilities.map((cap) => (
+                    <option key={cap.capability_id} value={cap.capability_id}>
+                      {CAPABILITY_CODE_LABELS[cap.code] || cap.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="field-group">

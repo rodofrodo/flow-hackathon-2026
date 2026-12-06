@@ -27,6 +27,23 @@ class TrustTier(StrEnum):
     RESTRICTED = "RESTRICTED"
 
 
+class BusinessSegment(StrEnum):
+    REMANUFACTURING = "REMANUFACTURING"
+    MECHANICAL_SERVICE = "MECHANICAL_SERVICE"
+    ELECTRONICS_DIAGNOSTICS = "ELECTRONICS_DIAGNOSTICS"
+    PARTS_DISMANTLING = "PARTS_DISMANTLING"
+    PARTS_TRADE = "PARTS_TRADE"
+
+
+class FuelType(StrEnum):
+    PETROL = "PETROL"
+    DIESEL = "DIESEL"
+    HYBRID = "HYBRID"
+    ELECTRIC = "ELECTRIC"
+    LPG = "LPG"
+    OTHER = "OTHER"
+
+
 class CapabilityCategory(StrEnum):
     REGENERATION = "REGENERATION"
     DIAGNOSTICS = "DIAGNOSTICS"
@@ -57,6 +74,22 @@ class PartCategory(StrEnum):
     BODY_LIGHTING = "BODY_LIGHTING"
     WORKSHOP_SERVICE = "WORKSHOP_SERVICE"
     OTHER = "OTHER"
+
+
+SPECIALIZABLE_PART_CATEGORIES: tuple[PartCategory, ...] = (
+    PartCategory.TURBOCHARGER,
+    PartCategory.INJECTOR,
+    PartCategory.ALTERNATOR,
+    PartCategory.STARTER,
+    PartCategory.STEERING_RACK,
+    PartCategory.DPF_FAP,
+    PartCategory.ECU_ELECTRONICS,
+    PartCategory.BRAKE_CALIPER,
+    PartCategory.GEARBOX,
+    PartCategory.AC_COMPRESSOR,
+    PartCategory.ENGINE_COMPONENT,
+    PartCategory.BODY_LIGHTING,
+)
 
 
 class PartCondition(StrEnum):

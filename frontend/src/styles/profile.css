@@ -135,3 +135,70 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.segment-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.segment-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.segment-choice-card:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.segment-choice-card.active {
+  background-color: var(--color-info-bg-soft);
+  border-color: var(--color-info-border);
+}
+
+.segment-choice-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.segment-choice-card.active .segment-choice-title {
+  color: var(--color-info);
+}
+
+.garage-vehicle-card {
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-subtle);
+}
+
+.garage-vehicle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.garage-vehicle-title {
+  font-size: 15px;
+  color: var(--color-ink);
+}
+
+.garage-vehicle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MAX_LISTING_PHOTOS } from "../../config/constants.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
+import { useWorkspace } from "../../state/workspaceContext.js";
 import ConditionChecklistFields from "./components/ConditionChecklistFields.jsx";
 import ListingCoreFieldsSection from "./components/ListingCoreFieldsSection.jsx";
 import LogisticsUrgencySection from "./components/LogisticsUrgencySection.jsx";
@@ -12,6 +13,7 @@ import { useListingForm } from "./useListingForm.js";
 
 export default function ListingForm({
   initialListing = null,
+  initialVehiclePreset = null,
   user,
   onSubmit,
   onCancel = null,
@@ -19,10 +21,15 @@ export default function ListingForm({
   submitLabel = "Opublikuj ogłoszenie",
 }) {
   const { vehicleMakes, capabilities } = useReferenceData();
-  const { form, isEdit, setField, handleListingTypeChange, buildSubmission } = useListingForm(
-    initialListing,
-    user,
-  );
+  const { myVehicles } = useWorkspace();
+  const {
+    form,
+    isEdit,
+    setField,
+    applyVehiclePreset,
+    handleListingTypeChange,
+    buildSubmission,
+  } = useListingForm(initialListing, user, initialVehiclePreset);
   const [error, setError] = useState("");
 
   async function handleFormSubmit(e) {
@@ -64,6 +71,8 @@ export default function ListingForm({
         vehicleMakes={vehicleMakes}
         idPrefix={idPrefix}
         onFieldChange={setField}
+        myVehicles={myVehicles}
+        onApplyVehicle={applyVehiclePreset}
       />
 
       <OemRefsEditor oemRefs={form.oemRefs} onChange={(next) => setField("oemRefs", next)} />

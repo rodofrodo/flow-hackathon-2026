@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.core.enums import (
     AccountType,
+    BusinessSegment,
     CapabilityCategory,
     CashPayer,
+    FuelType,
     FulfillmentMode,
     ListingStatus,
     ListingType,
@@ -31,7 +33,10 @@ from app.modules.identity.models import (
     Capability,
     User,
     UserBrandSpecialization,
+    UserBusinessSegment,
     UserCapability,
+    UserPartSpecialization,
+    UserVehicle,
 )
 from app.modules.listings.models import Listing, ListingOemRef, ListingWant, VehicleMake
 from app.modules.reputation.models import Review
@@ -68,6 +73,7 @@ REFERENCE_CAPABILITIES = [
     ("REGEN_STEERING_RACK", CapabilityCategory.REGENERATION.value),
     ("DPF_CLEANING", CapabilityCategory.REGENERATION.value),
     ("ECU_CODING", CapabilityCategory.ELECTRONICS.value),
+    ("COMPUTER_DIAGNOSTICS", CapabilityCategory.DIAGNOSTICS.value),
     ("VAG_DIAGNOSTICS", CapabilityCategory.DIAGNOSTICS.value),
     ("BMW_DIAGNOSTICS", CapabilityCategory.DIAGNOSTICS.value),
     ("GEARBOX_REPAIR", CapabilityCategory.MECHANICS.value),
@@ -104,6 +110,131 @@ def seed_reference_catalogs(db: Session) -> dict[str, dict[str, int]]:
     }
 
 
+def _ensure_demo_stage4_profiles(
+    db: Session, makes: dict[str, int], caps: dict[str, int]
+) -> None:
+    """Idempotently populate segments, part specializations, and demo garage on existing DBs."""
+    turbo_silesia = db.query(User).filter(User.email == "biuro@turbosilesia.pl").first()
+    vag_warsztat = db.query(User).filter(User.email == "serwis@vag-zabrze.pl").first()
+    kierowca = db.query(User).filter(User.email == "piotr.zielinski@example.pl").first()
+    now = datetime.now(UTC)
+
+    if turbo_silesia is not None:
+        existing_segs = {
+            r.segment
+            for r in db.query(UserBusinessSegment)
+            .filter(UserBusinessSegment.user_id == turbo_silesia.id)
+            .all()
+        }
+        if BusinessSegment.REMANUFACTURING.value not in existing_segs:
+            db.add(
+                UserBusinessSegment(
+                    user_id=turbo_silesia.id,
+                    segment=BusinessSegment.REMANUFACTURING.value,
+                )
+            )
+
+        existing_parts = {
+            r.part_category
+            for r in db.query(UserPartSpecialization)
+            .filter(UserPartSpecialization.user_id == turbo_silesia.id)
+            .all()
+        }
+        for cat in (
+            PartCategory.TURBOCHARGER.value,
+            PartCategory.INJECTOR.value,
+            PartCategory.DPF_FAP.value,
+        ):
+            if cat not in existing_parts:
+                db.add(UserPartSpecialization(user_id=turbo_silesia.id, part_category=cat))
+
+    if vag_warsztat is not None:
+        existing_segs = {
+            r.segment
+            for r in db.query(UserBusinessSegment)
+            .filter(UserBusinessSegment.user_id == vag_warsztat.id)
+            .all()
+        }
+        for seg in (
+            BusinessSegment.MECHANICAL_SERVICE.value,
+            BusinessSegment.ELECTRONICS_DIAGNOSTICS.value,
+        ):
+            if seg not in existing_segs:
+                db.add(UserBusinessSegment(user_id=vag_warsztat.id, segment=seg))
+
+        existing_parts = {
+            r.part_category
+            for r in db.query(UserPartSpecialization)
+            .filter(UserPartSpecialization.user_id == vag_warsztat.id)
+            .all()
+        }
+        for cat in (
+            PartCategory.TURBOCHARGER.value,
+            PartCategory.ALTERNATOR.value,
+            PartCategory.ECU_ELECTRONICS.value,
+            PartCategory.ENGINE_COMPONENT.value,
+        ):
+            if cat not in existing_parts:
+                db.add(UserPartSpecialization(user_id=vag_warsztat.id, part_category=cat))
+
+        seat_id = makes.get("SEAT")
+        if seat_id is not None:
+            has_seat = (
+                db.query(UserBrandSpecialization)
+                .filter(
+                    UserBrandSpecialization.user_id == vag_warsztat.id,
+                    UserBrandSpecialization.vehicle_make_id == seat_id,
+                )
+                .first()
+                is not None
+            )
+            if not has_seat:
+                db.add(UserBrandSpecialization(user_id=vag_warsztat.id, vehicle_make_id=seat_id))
+
+        comp_diag_id = caps.get("COMPUTER_DIAGNOSTICS")
+        if comp_diag_id is not None:
+            has_comp_diag = (
+                db.query(UserCapability)
+                .filter(
+                    UserCapability.user_id == vag_warsztat.id,
+                    UserCapability.capability_id == comp_diag_id,
+                )
+                .first()
+                is not None
+            )
+            if not has_comp_diag:
+                db.add(
+                    UserCapability(
+                        user_id=vag_warsztat.id,
+                        capability_id=comp_diag_id,
+                        proficiency_level=5,
+                    )
+                )
+
+    if kierowca is not None:
+        has_vehicles = (
+            db.query(UserVehicle).filter(UserVehicle.user_id == kierowca.id).first() is not None
+        )
+        bmw_id = makes.get("BMW")
+        if not has_vehicles and bmw_id is not None:
+            db.add(
+                UserVehicle(
+                    user_id=kierowca.id,
+                    vehicle_make_id=bmw_id,
+                    model_name="Seria 3 E90",
+                    year=2009,
+                    engine_spec="2.0d N47D20",
+                    fuel_type=FuelType.DIESEL.value,
+                    nickname="Moje E90",
+                    is_primary=True,
+                    created_at=now - timedelta(days=14),
+                    updated_at=now - timedelta(days=14),
+                )
+            )
+
+    db.commit()
+
+
 def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None:
     """Populate realistic Polish automotive B2B workshops, private users, and listings."""
     refs = seed_reference_catalogs(db)
@@ -111,6 +242,7 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
     caps = refs["capabilities"]
 
     if db.query(User).filter(User.email == "biuro@turbosilesia.pl").first():
+        _ensure_demo_stage4_profiles(db, makes, caps)
         return
 
     now = datetime.now(UTC)
@@ -217,9 +349,6 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
                 user_id=turbo_silesia.id, capability_id=caps["DPF_CLEANING"], proficiency_level=5
             ),
             UserCapability(
-                user_id=vag_warsztat.id, capability_id=caps["VAG_DIAGNOSTICS"], proficiency_level=5
-            ),
-            UserCapability(
                 user_id=vag_warsztat.id, capability_id=caps["ECU_CODING"], proficiency_level=4
             ),
             UserCapability(
@@ -233,6 +362,8 @@ def seed_demo_data(db: Session, demo_password: str = "AutoCoreDemo123!") -> None
             UserBrandSpecialization(user_id=vag_warsztat.id, vehicle_make_id=makes["SKODA"]),
         ]
     )
+    db.flush()
+    _ensure_demo_stage4_profiles(db, makes, caps)
 
     # Listings
     l1 = Listing(

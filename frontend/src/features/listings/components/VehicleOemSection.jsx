@@ -1,7 +1,32 @@
-export default function VehicleOemSection({ form, vehicleMakes, idPrefix, onFieldChange }) {
+export default function VehicleOemSection({
+  form,
+  vehicleMakes,
+  idPrefix,
+  onFieldChange,
+  myVehicles = [],
+  onApplyVehicle = null,
+}) {
   return (
     <div className="form-section-box stack-md">
       <div className="field-label">Dane pojazdu i numer katalogowy OEM</div>
+
+      {myVehicles.length > 0 && onApplyVehicle && (
+        <div className="garage-autofill-bar">
+          <span className="text-xs font-bold text-muted">Wypełnij z Mojego garażu:</span>
+          <div className="chip-grid">
+            {myVehicles.map((veh) => (
+              <button
+                key={veh.id}
+                type="button"
+                className="chip-toggle-btn"
+                onClick={() => onApplyVehicle(veh)}
+              >
+                {veh.vehicle_make?.name} {veh.model_name} ({veh.year})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="auth-grid-3">
         <div className="field-group">

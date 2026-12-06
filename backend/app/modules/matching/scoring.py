@@ -1,12 +1,17 @@
 import math
+import re
 from collections import Counter
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
 from app.core.enums import (
+    BusinessSegment,
     CashPayer,
     FulfillmentMode,
     ListingStatus,
+    ListingType,
+    PartCategory,
     SettlementMode,
     UrgencyMode,
     VerificationStatus,
@@ -14,9 +19,41 @@ from app.core.enums import (
 )
 from app.core.geo import format_grosze_pln, haversine_km
 from app.core.time import to_utc, utcnow
-from app.modules.identity.models import User, UserBrandSpecialization, UserCapability
-from app.modules.listings.models import Listing, ListingOemRef, ListingWant
+from app.modules.identity.models import (
+    User,
+    UserBrandSpecialization,
+    UserBusinessSegment,
+    UserCapability,
+    UserPartSpecialization,
+    UserVehicle,
+)
+from app.modules.listings.models import Listing, ListingOemRef, ListingWant, VehicleMake
 from app.modules.matching.schemas import ListingMatchEvaluation, ScoreBreakdown
+
+_PART_CATEGORY_PL = {
+    PartCategory.TURBOCHARGER.value: "Turbosprężarki",
+    PartCategory.INJECTOR.value: "Wtryskiwacze i pompy",
+    PartCategory.ALTERNATOR.value: "Alternatory",
+    PartCategory.STARTER.value: "Rozruszniki",
+    PartCategory.STEERING_RACK.value: "Przekładnie kierownicze",
+    PartCategory.DPF_FAP.value: "Filtry DPF / FAP",
+    PartCategory.ECU_ELECTRONICS.value: "Sterowniki ECU i elektronika",
+    PartCategory.BRAKE_CALIPER.value: "Zaciski hamulcowe",
+    PartCategory.GEARBOX.value: "Skrzynie biegów",
+    PartCategory.AC_COMPRESSOR.value: "Kompresory klimatyzacji",
+    PartCategory.ENGINE_COMPONENT.value: "Osprzęt i części silnika",
+    PartCategory.BODY_LIGHTING.value: "Karoseria i oświetlenie",
+}
+
+
+@dataclass(slots=True)
+class _UserMatchProfile:
+    cap_ids: set[int]
+    brand_ids: set[int]
+    supports_all_brands: bool
+    part_categories: set[str]
+    business_segments: set[str]
+    vehicles: list[tuple[UserVehicle, str]]
 
 
 def _char_ngram_vector(text: str) -> Counter[str]:
@@ -167,11 +204,57 @@ def _score_value_balance(
     return max(2, min(14, round(14 * max(0.0, 1.0 - ratio_diff * 0.9)))), abs_delta, payer_hint
 
 
+def _significant_tokens(text: str | None) -> set[str]:
+    if not text:
+        return set()
+    return {tok for tok in re.findall(r"[a-z0-9]+", text.lower()) if len(tok) >= 2}
+
+
+def _evaluate_garage_fit(
+    vehicles: list[tuple[UserVehicle, str]], target: Listing
+) -> tuple[float, str | None]:
+    if not vehicles or target.vehicle_make_id is None:
+        return 0.0, None
+
+    target_model_engine = " ".join(
+        filter(None, [target.model_name, target.engine_spec, target.title])
+    )
+    target_tokens = _significant_tokens(target_model_engine)
+
+    best_bonus = 0.0
+    best_reason: str | None = None
+    for vehicle, make_name in vehicles:
+        if vehicle.vehicle_make_id != target.vehicle_make_id:
+            continue
+
+        year_match = (target.year_from is None or target.year_from <= vehicle.year) and (
+            target.year_to is None or target.year_to >= vehicle.year
+        )
+        if not year_match:
+            bonus = 0.08
+            reason = f"Ta sama marka co Twoje auto ({make_name})"
+        else:
+            veh_text = " ".join(filter(None, [vehicle.model_name, vehicle.engine_spec]))
+            veh_tokens = _significant_tokens(veh_text)
+            model_engine_match = bool(veh_tokens & target_tokens) or (
+                bool(veh_text)
+                and bool(target_model_engine)
+                and _lexical_similarity(veh_text, target_model_engine) >= 0.22
+            )
+            bonus = 0.32 if model_engine_match else 0.20
+            reason = f"Pasuje do Twojego auta: {make_name} {vehicle.model_name} ({vehicle.year})"
+
+        if bonus > best_bonus:
+            best_bonus = bonus
+            best_reason = reason
+
+    return best_bonus, best_reason
+
+
 def _score_pair(
     *,
     user: User,
-    user_cap_ids: set[int],
-    user_brand_ids: set[int],
+    profile: _UserMatchProfile,
     target: Listing,
     target_author: User,
     target_oems: set[str],
@@ -190,24 +273,46 @@ def _score_pair(
         target_wants,
         offered_oems=own_oems,
         offered_category=own_listing.part_category if own_listing else None,
-        offered_capability_ids=user_cap_ids,
+        offered_capability_ids=profile.cap_ids,
         offered_text=own_text,
     )
     reasons.extend(forward_reasons)
 
     target_text = f"{target.title} {target.description} {target.oem_normalized or ''}"
-    brand_bonus = (
-        0.15 if (target.vehicle_make_id and target.vehicle_make_id in user_brand_ids) else 0.0
-    )
-    if brand_bonus > 0:
-        reasons.append("Specjalizacja w marce pojazdu")
 
+    brand_bonus = 0.0
+    if target.vehicle_make_id and target.vehicle_make_id in profile.brand_ids:
+        brand_bonus = 0.15
+        reasons.append("Obsługiwana marka pojazdu")
+    elif profile.supports_all_brands and target.vehicle_make_id is not None:
+        brand_bonus = 0.08
+
+    part_spec_bonus = 0.0
+    if target.part_category in profile.part_categories:
+        if (
+            BusinessSegment.REMANUFACTURING.value in profile.business_segments
+            and target.listing_type == ListingType.PART_CORE.value
+        ):
+            part_spec_bonus = 0.28
+            reasons.append("Rdzeń w Twojej specjalizacji regeneracji")
+        else:
+            part_spec_bonus = 0.20
+            cat_label = _PART_CATEGORY_PL.get(target.part_category, target.part_category)
+            reasons.append(f"Twoja specjalizacja: {cat_label}")
+
+    garage_bonus, garage_reason = _evaluate_garage_fit(profile.vehicles, target)
+    if garage_reason:
+        reasons.append(garage_reason)
+
+    profile_affinity = min(0.45, brand_bonus + part_spec_bonus + garage_bonus)
     lex_bonus = 0.15 * _lexical_similarity(target_text, own_text) if own_text else 0.0
 
     if not target_wants:
-        oem_wants_raw = round(45 * min(1.0, 0.4 + brand_bonus * 2 + lex_bonus * 2))
+        oem_wants_raw = round(45 * min(1.0, 0.35 + profile_affinity * 1.45 + lex_bonus * 2))
     else:
-        oem_wants_raw = round(45 * min(1.0, forward_ratio * 0.88 + brand_bonus + lex_bonus))
+        oem_wants_raw = round(
+            45 * min(1.0, forward_ratio * 0.85 + profile_affinity * 0.65 + lex_bonus)
+        )
     oem_and_wants_score = max(0, min(45, oem_wants_raw))
 
     # 2. Bilateral symmetry (0..20)
@@ -222,7 +327,7 @@ def _score_pair(
         if not own_wants and target_wants:
             reverse_ratio = 0.45 if forward_ratio > 0 else 0.25
         elif not own_wants and not target_wants:
-            reverse_ratio = 0.5 if brand_bonus > 0 else 0.3
+            reverse_ratio = 0.5 if (brand_bonus > 0 or part_spec_bonus > 0) else 0.3
 
         if forward_ratio >= 0.7 and reverse_ratio >= 0.7:
             symmetry_score = 20
@@ -231,7 +336,14 @@ def _score_pair(
             symmetry_score = max(0, min(20, round(20 * ((forward_ratio + reverse_ratio) / 2))))
         reasons.extend(reverse_reasons[:1])
     else:
-        symmetry_score = 8 if forward_ratio >= 0.7 else (4 if brand_bonus > 0 else 0)
+        if forward_ratio >= 0.7:
+            symmetry_score = 12 if (part_spec_bonus >= 0.20 or garage_bonus >= 0.20) else 8
+        elif garage_bonus >= 0.20 or part_spec_bonus >= 0.20:
+            symmetry_score = 10
+        elif brand_bonus > 0 or garage_bonus > 0:
+            symmetry_score = 4
+        else:
+            symmetry_score = 0
 
     # 3. PLN value balance (0..15)
     value_balance_score, abs_delta, payer_hint = _score_value_balance(target, own_listing, reasons)
@@ -304,20 +416,47 @@ def _score_pair(
     )
 
 
-def _load_user_match_profile(db: Session, user_id: int) -> tuple[set[int], set[int]]:
+def _load_user_match_profile(db: Session, user_id: int) -> _UserMatchProfile:
     cap_ids = {
         uc.capability_id
         for uc in db.query(UserCapability)
         .filter(UserCapability.user_id == user_id, UserCapability.is_active.is_(True))
         .all()
     }
-    brand_ids = {
-        ub.vehicle_make_id
-        for ub in db.query(UserBrandSpecialization)
+    brand_rows = (
+        db.query(UserBrandSpecialization.vehicle_make_id, VehicleMake.code)
+        .join(VehicleMake, VehicleMake.id == UserBrandSpecialization.vehicle_make_id)
         .filter(UserBrandSpecialization.user_id == user_id)
         .all()
+    )
+    brand_ids = {row[0] for row in brand_rows}
+    supports_all_brands = any(row[1] == "UNIVERSAL" for row in brand_rows)
+    part_categories = {
+        ps.part_category
+        for ps in db.query(UserPartSpecialization)
+        .filter(UserPartSpecialization.user_id == user_id)
+        .all()
     }
-    return cap_ids, brand_ids
+    business_segments = {
+        bs.segment
+        for bs in db.query(UserBusinessSegment)
+        .filter(UserBusinessSegment.user_id == user_id)
+        .all()
+    }
+    vehicles = (
+        db.query(UserVehicle, VehicleMake.name)
+        .join(VehicleMake, VehicleMake.id == UserVehicle.vehicle_make_id)
+        .filter(UserVehicle.user_id == user_id)
+        .all()
+    )
+    return _UserMatchProfile(
+        cap_ids=cap_ids,
+        brand_ids=brand_ids,
+        supports_all_brands=supports_all_brands,
+        part_categories=part_categories,
+        business_segments=business_segments,
+        vehicles=vehicles,
+    )
 
 
 def compute_match_for_user_and_listing(
@@ -327,7 +466,7 @@ def compute_match_for_user_and_listing(
     reference_listing_id: int | None = None,
 ) -> ListingMatchEvaluation:
     """Compute bilateral match score between an authenticated user and a target listing."""
-    user_cap_ids, user_brand_ids = _load_user_match_profile(db, user.id)
+    profile = _load_user_match_profile(db, user.id)
     target_author = db.query(User).filter(User.id == target_listing.author_id).first() or user
     target_refs = (
         db.query(ListingOemRef).filter(ListingOemRef.listing_id == target_listing.id).all()
@@ -360,8 +499,7 @@ def compute_match_for_user_and_listing(
         own_oems = _collect_oems(own, own_refs_map.get(own.id, [])) if own else set()
         ev = _score_pair(
             user=user,
-            user_cap_ids=user_cap_ids,
-            user_brand_ids=user_brand_ids,
+            profile=profile,
             target=target_listing,
             target_author=target_author,
             target_oems=target_oems,
@@ -389,7 +527,7 @@ def batch_evaluate_listings(
     if not target_listings:
         return {}
 
-    user_cap_ids, user_brand_ids = _load_user_match_profile(db, user.id)
+    profile = _load_user_match_profile(db, user.id)
     own_listings = (
         db.query(Listing)
         .filter(Listing.author_id == user.id, Listing.status == ListingStatus.ACTIVE.value)
@@ -420,8 +558,7 @@ def batch_evaluate_listings(
             own_oems = _collect_oems(own, refs_map.get(own.id, [])) if own else set()
             ev = _score_pair(
                 user=user,
-                user_cap_ids=user_cap_ids,
-                user_brand_ids=user_brand_ids,
+                profile=profile,
                 target=target,
                 target_author=target_author,
                 target_oems=target_oems,

@@ -4,7 +4,12 @@ import { AuthRequiredCard } from "../../shared/ui/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
 import ListingForm from "./ListingForm.jsx";
 
-export default function CreateListingView({ user, onRequireAuth, onListingCreated }) {
+export default function CreateListingView({
+  user,
+  initialVehiclePreset = null,
+  onRequireAuth,
+  onListingCreated,
+}) {
   const { loadingRefs, refsError, reloadRefs } = useReferenceData();
   const [submitting, setSubmitting] = useState(false);
 
@@ -56,6 +61,7 @@ export default function CreateListingView({ user, onRequireAuth, onListingCreate
       ) : (
         <ListingForm
           user={user}
+          initialVehiclePreset={initialVehiclePreset}
           submitting={submitting}
           submitLabel="Opublikuj ogłoszenie"
           onSubmit={handleCreate}

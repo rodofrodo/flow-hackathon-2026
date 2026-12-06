@@ -27,14 +27,40 @@ export default function App() {
   const [detailListing, setDetailListing] = useState(null);
   const [proposeListing, setProposeListing] = useState(null);
   const [publicProfileUserId, setPublicProfileUserId] = useState(null);
+  const [feedPreset, setFeedPreset] = useState(null);
+  const [createVehiclePreset, setCreateVehiclePreset] = useState(null);
 
   function handleSelectTab(tabId) {
     setDetailListing(null);
+    if (tabId !== "create") {
+      setCreateVehiclePreset(null);
+    }
     setActiveTab(tabId);
+  }
+
+  function handleSearchForVehicle(vehicle) {
+    setDetailListing(null);
+    setFeedPreset({
+      vehicleMakeId: vehicle?.vehicle_make?.id ? String(vehicle.vehicle_make.id) : "",
+      year: vehicle?.year ? String(vehicle.year) : "",
+      token: Date.now(),
+    });
+    setActiveTab("listings");
+  }
+
+  function handleCreateListingForVehicle(vehicle) {
+    setDetailListing(null);
+    setCreateVehiclePreset({
+      vehicle,
+      token: Date.now(),
+    });
+    setActiveTab("create");
   }
 
   async function handleLogout() {
     setDetailListing(null);
+    setFeedPreset(null);
+    setCreateVehiclePreset(null);
     await logout();
   }
 
@@ -81,6 +107,9 @@ export default function App() {
             />
           ) : activeTab === "listings" ? (
             <ListingsFeedView
+              key={feedPreset ? `feed-${feedPreset.token}` : "feed-default"}
+              initialFilterPreset={feedPreset}
+              onClearPreset={() => setFeedPreset(null)}
               onOpenDetail={setDetailListing}
               onOpenAuthor={setPublicProfileUserId}
               onGoToCreate={() => handleSelectTab("create")}
@@ -97,9 +126,12 @@ export default function App() {
             />
           ) : activeTab === "create" ? (
             <CreateListingView
+              key={createVehiclePreset ? `create-${createVehiclePreset.token}` : "create-default"}
               user={user}
+              initialVehiclePreset={createVehiclePreset?.vehicle || null}
               onRequireAuth={() => handleSelectTab("profile")}
               onListingCreated={async () => {
+                setCreateVehiclePreset(null);
                 await refreshMyListings();
                 handleSelectTab("my-listings");
               }}
@@ -120,6 +152,8 @@ export default function App() {
               onAuthSuccess={handleAuthSuccess}
               onLogout={handleLogout}
               onProfileUpdated={setUser}
+              onSearchForVehicle={handleSearchForVehicle}
+              onCreateListingForVehicle={handleCreateListingForVehicle}
             />
           )}
         </div>
