@@ -20,7 +20,7 @@ class Proposal(Base):
     __tablename__ = "proposals"
     __table_args__ = (
         CheckConstraint(
-            "settlement_mode IN ('BARTER_ONLY', 'BARTER_WITH_CASH')",
+            "settlement_mode IN ('BARTER_ONLY', 'BARTER_WITH_CASH', 'CASH_ONLY')",
             name="ck_proposals_settlement_mode",
         ),
         CheckConstraint("cash_adjustment_grosze >= 0", name="ck_proposals_cash_adjustment"),

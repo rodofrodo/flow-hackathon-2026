@@ -162,7 +162,7 @@ export function validateAndBuildListingPayload(
     status: effectiveStatus,
     settlement_mode: form.settlementMode,
     estimated_value_grosze: valueGrosze,
-    max_cash_adjustment_grosze: form.settlementMode === "BARTER_ONLY" ? null : maxCashGrosze,
+    max_cash_adjustment_grosze: form.settlementMode === "BARTER_WITH_CASH" ? maxCashGrosze : null,
     oem_number: isService ? null : form.oemNumber.trim() || null,
     vehicle_make_id: form.vehicleMakeId ? Number(form.vehicleMakeId) : null,
     model_name: form.modelName.trim() || null,
@@ -176,7 +176,7 @@ export function validateAndBuildListingPayload(
     fulfillment_mode: form.fulfillmentMode,
     city: form.city.trim() || fallbackCity || DEFAULT_LOCATION.city,
     oem_refs: isService ? [] : form.oemRefs,
-    wants: form.wants,
+    wants: form.settlementMode === "CASH_ONLY" ? [] : form.wants,
     media_ids: form.mediaList.map((m) => m.id),
   };
 

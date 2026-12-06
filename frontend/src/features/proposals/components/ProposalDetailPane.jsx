@@ -315,7 +315,7 @@ export default function ProposalDetailPane({
               </dd>
             </div>
             <div className="prop-term-row">
-              <dt>Dopłata</dt>
+              <dt>{proposal.settlement_mode === "CASH_ONLY" ? "Kwota" : "Dopłata"}</dt>
               <dd>
                 <div>
                   {proposal.cash_adjustment_grosze > 0
@@ -323,8 +323,10 @@ export default function ProposalDetailPane({
                     : "Bez dopłaty"}
                 </div>
                 <div className="prop-term-sub">
-                  {CASH_PAYER_LABELS[proposal.cash_payer] ||
-                    SETTLEMENT_MODE_LABELS[proposal.settlement_mode]}
+                  {proposal.settlement_mode === "CASH_ONLY"
+                    ? SETTLEMENT_MODE_LABELS.CASH_ONLY
+                    : CASH_PAYER_LABELS[proposal.cash_payer] ||
+                      SETTLEMENT_MODE_LABELS[proposal.settlement_mode]}
                 </div>
               </dd>
             </div>

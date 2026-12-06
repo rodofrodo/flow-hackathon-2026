@@ -110,6 +110,7 @@ class PartCondition(StrEnum):
 class SettlementMode(StrEnum):
     BARTER_ONLY = "BARTER_ONLY"
     BARTER_WITH_CASH = "BARTER_WITH_CASH"
+    CASH_ONLY = "CASH_ONLY"
 
 
 class UrgencyMode(StrEnum):

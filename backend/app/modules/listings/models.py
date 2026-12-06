@@ -60,7 +60,7 @@ class Listing(Base):
             name="ck_listings_status",
         ),
         CheckConstraint(
-            "settlement_mode IN ('BARTER_ONLY', 'BARTER_WITH_CASH')",
+            "settlement_mode IN ('BARTER_ONLY', 'BARTER_WITH_CASH', 'CASH_ONLY')",
             name="ck_listings_settlement_mode",
         ),
         CheckConstraint("estimated_value_grosze >= 0", name="ck_listings_estimated_value"),

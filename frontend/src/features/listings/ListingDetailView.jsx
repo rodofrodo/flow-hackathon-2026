@@ -14,7 +14,7 @@ import {
 import { getMediaUrl } from "../../services/api/index.js";
 import { useEscapeKey } from "../../shared/hooks/index.js";
 import { Avatar } from "../../shared/ui/index.js";
-import { formatDateTime, haversineKm } from "../../shared/utils/index.js";
+import { formatDateTime, formatGroszeToPln, haversineKm } from "../../shared/utils/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
 import { useWorkspace } from "../../state/workspaceContext.js";
 import MatchScorePanel from "./components/MatchScorePanel.jsx";
@@ -302,6 +302,14 @@ export default function ListingDetailView({
                 <dt>Rozliczenie</dt>
                 <dd>{SETTLEMENT_MODE_LABELS[listing.settlement_mode] || listing.settlement_mode}</dd>
               </div>
+              {listing.settlement_mode === "CASH_ONLY" && listing.estimated_value_grosze > 0 && (
+                <div className="detail-meta-row">
+                  <dt>Cena</dt>
+                  <dd>
+                    <strong>{formatGroszeToPln(listing.estimated_value_grosze)}</strong>
+                  </dd>
+                </div>
+              )}
               <div className="detail-meta-row">
                 <dt>Termin</dt>
                 <dd className={isUrgent ? "detail-meta-urgent" : ""}>
@@ -344,7 +352,9 @@ export default function ListingDetailView({
                       className="btn btn-primary btn-full"
                       onClick={() => onPropose(listing)}
                     >
-                      Złóż propozycję wymiany
+                      {listing.settlement_mode === "CASH_ONLY"
+                        ? "Kup za gotówkę / Złóż ofertę"
+                        : "Złóż propozycję wymiany"}
                     </button>
                   )}
                   <button

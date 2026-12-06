@@ -244,7 +244,8 @@ def update_proposal(
     )
 
     if (
-        next_offered_listing_id is None
+        not (next_settlement == SettlementMode.CASH_ONLY and next_cash > 0)
+        and next_offered_listing_id is None
         and next_offered_capability_id is None
         and not next_offered_summary
     ):

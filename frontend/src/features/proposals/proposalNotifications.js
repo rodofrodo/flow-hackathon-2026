@@ -67,6 +67,7 @@ export function formatSystemMessageBody(body) {
   return String(body)
     .replaceAll("BARTER_WITH_CASH", "wymiana z dopłatą")
     .replaceAll("BARTER_ONLY", "czysta wymiana")
+    .replaceAll("CASH_ONLY", "płatność gotówką")
     .replaceAll("LISTING_AUTHOR", "właściciel ogłoszenia")
     .replaceAll("PROPOSER", "składający propozycję");
 }
@@ -76,6 +77,9 @@ export function getProposalOfferLabel(proposal, capabilityLabels = {}) {
   if (proposal.offered_listing?.title) return proposal.offered_listing.title;
   if (proposal.offered_capability_code) {
     return capabilityLabels[proposal.offered_capability_code] || proposal.offered_capability_code;
+  }
+  if (proposal.settlement_mode === "CASH_ONLY" && !proposal.offered_summary) {
+    return "Płatność gotówką (PLN)";
   }
   return proposal.offered_summary || "Propozycja wymiany";
 }

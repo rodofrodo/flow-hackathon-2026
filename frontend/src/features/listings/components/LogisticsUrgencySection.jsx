@@ -8,6 +8,7 @@ function toLocalDatetimeValue(date) {
 const SETTLEMENT_OPTIONS = [
   { key: "BARTER_WITH_CASH", label: "Wymiana + dopłata" },
   { key: "BARTER_ONLY", label: "Tylko wymiana" },
+  { key: "CASH_ONLY", label: "Gotówka" },
 ];
 
 const PART_FULFILLMENT_OPTIONS = [

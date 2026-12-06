@@ -28,19 +28,24 @@ class ProposalCreateRequest(BaseModel):
     def validate_proposal_payload(self):
         self.offered_summary = self.offered_summary.strip()
         self.initial_message = self.initial_message.strip()
+        is_cash_only = self.settlement_mode == SettlementMode.CASH_ONLY
         if (
-            self.offered_listing_id is None
+            not is_cash_only
+            and self.offered_listing_id is None
             and self.offered_capability_id is None
             and not self.offered_summary
         ):
             raise ValueError(
                 "Podaj oferowane ogłoszenie, specjalizację warsztatową lub opis propozycji."
             )
-        if self.cash_adjustment_grosze == 0 and self.cash_payer != CashPayer.NONE:
-            raise ValueError("Dla zerowej dopłaty pole cash_payer musi mieć wartość NONE.")
+        if self.cash_adjustment_grosze == 0:
+            if is_cash_only:
+                raise ValueError("Tryb CASH_ONLY wymaga podania kwoty zakupu w PLN > 0.")
+            if self.cash_payer != CashPayer.NONE:
+                raise ValueError("Dla zerowej dopłaty pole cash_payer musi mieć wartość NONE.")
         if self.cash_adjustment_grosze > 0:
-            if self.settlement_mode != SettlementMode.BARTER_WITH_CASH:
-                raise ValueError("Dopłata > 0 wymaga trybu BARTER_WITH_CASH.")
+            if self.settlement_mode == SettlementMode.BARTER_ONLY:
+                raise ValueError("Tryb BARTER_ONLY nie dopuszcza dopłaty > 0.")
             if self.cash_payer == CashPayer.NONE:
                 raise ValueError(
                     "Dla dopłaty > 0 wskaż stronę dopłacającą (PROPOSER lub LISTING_AUTHOR)."

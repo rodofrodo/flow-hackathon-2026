@@ -80,6 +80,7 @@ export const ALLOWED_CONDITIONS_BY_TYPE = {
 export const SETTLEMENT_MODE_LABELS = {
   BARTER_WITH_CASH: "Wymiana z opcją dopłaty w PLN",
   BARTER_ONLY: "Tylko czysta wymiana (bez dopłat)",
+  CASH_ONLY: "Tylko gotówka (PLN)",
 };
 
 export const URGENCY_MODE_LABELS = {

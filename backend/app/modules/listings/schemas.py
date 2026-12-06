@@ -185,8 +185,10 @@ def _validate_listing_invariants(
         )
     if year_from is not None and year_to is not None and year_to < year_from:
         raise ValueError("Rok końca produkcji (year_to) nie może być mniejszy niż year_from.")
-    if settlement_mode == SettlementMode.BARTER_ONLY and (max_cash_adjustment_grosze or 0) > 0:
-        raise ValueError("Tryb BARTER_ONLY nie dopuszcza dopłaty max_cash_adjustment_grosze > 0.")
+    if settlement_mode != SettlementMode.BARTER_WITH_CASH and (max_cash_adjustment_grosze or 0) > 0:
+        raise ValueError(
+            f"Tryb {settlement_mode.value} nie dopuszcza dopłaty max_cash_adjustment_grosze > 0."
+        )
 
     from_utc = to_utc(available_from)
     until_utc = to_utc(available_until)

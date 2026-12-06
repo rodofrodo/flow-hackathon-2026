@@ -79,6 +79,8 @@ export default function ListingForm({
 
   const idPrefix = isEdit ? `edit-listing-${initialListing.id}` : "create-listing";
   const isService = form.listingType === "SERVICE";
+  const isCashOnly = form.settlementMode === "CASH_ONLY";
+  const valuationOpen = showValuation || isCashOnly;
   const editStatusOptions = ["ACTIVE", "PAUSED", "DRAFT", "ARCHIVED"];
 
   return (
@@ -176,70 +178,74 @@ export default function ListingForm({
         />
 
         <div className="lf-accordion-list">
-          <div className="lf-accordion-item">
-            <button
-              type="button"
-              className="lf-accordion-row"
-              aria-expanded={showWants}
-              onClick={() => setShowWants((prev) => !prev)}
-            >
-              <span className="lf-accordion-title">
-                Czego szukasz w zamian (opcjonalnie)
-              </span>
-              <span className="lf-accordion-meta">
-                {form.wants.length > 0 && (
-                  <span className="pill-badge pill-green">{form.wants.length}</span>
-                )}
-                <span className="lf-accordion-plus" aria-hidden="true">
-                  {showWants ? "−" : "+"}
+          {!isCashOnly && (
+            <div className="lf-accordion-item">
+              <button
+                type="button"
+                className="lf-accordion-row"
+                aria-expanded={showWants}
+                onClick={() => setShowWants((prev) => !prev)}
+              >
+                <span className="lf-accordion-title">
+                  Czego szukasz w zamian (opcjonalnie)
                 </span>
-              </span>
-            </button>
+                <span className="lf-accordion-meta">
+                  {form.wants.length > 0 && (
+                    <span className="pill-badge pill-green">{form.wants.length}</span>
+                  )}
+                  <span className="lf-accordion-plus" aria-hidden="true">
+                    {showWants ? "−" : "+"}
+                  </span>
+                </span>
+              </button>
 
-            <CollapseReveal open={showWants}>
-              <div className="lf-accordion-body">
-                <WantsEditor
-                  wants={form.wants}
-                  capabilities={capabilities}
-                  onChange={(next) => setField("wants", next)}
-                />
-              </div>
-            </CollapseReveal>
-          </div>
+              <CollapseReveal open={showWants}>
+                <div className="lf-accordion-body">
+                  <WantsEditor
+                    wants={form.wants}
+                    capabilities={capabilities}
+                    onChange={(next) => setField("wants", next)}
+                  />
+                </div>
+              </CollapseReveal>
+            </div>
+          )}
 
           <div className="lf-accordion-item">
             <button
               type="button"
               className="lf-accordion-row"
-              aria-expanded={showValuation}
+              aria-expanded={valuationOpen}
               onClick={() => setShowValuation((prev) => !prev)}
             >
               <span className="lf-accordion-title">
-                Wycena orientacyjna do rozliczeń (opcjonalnie)
+                {isCashOnly
+                  ? "Cena w gotówce (PLN)"
+                  : "Wycena orientacyjna do rozliczeń (opcjonalnie)"}
               </span>
               <span className="lf-accordion-meta">
                 {form.estimatedValuePln.trim() && (
                   <span className="pill-badge pill-gray">{form.estimatedValuePln.trim()} zł</span>
                 )}
                 <span className="lf-accordion-plus" aria-hidden="true">
-                  {showValuation ? "−" : "+"}
+                  {valuationOpen ? "−" : "+"}
                 </span>
               </span>
             </button>
 
-            <CollapseReveal open={showValuation}>
+            <CollapseReveal open={valuationOpen}>
               <div className="lf-accordion-body">
                 <div className="auth-grid-2">
                   <div className="field-group">
                     <label className="field-label" htmlFor={`${idPrefix}-value-pln`}>
-                      Szacowana wartość
+                      {isCashOnly ? "Cena sprzedaży / usługi (PLN)" : "Szacowana wartość"}
                     </label>
                     <div className="lf-input-unit">
                       <input
                         id={`${idPrefix}-value-pln`}
                         type="text"
                         className="auth-input"
-                        placeholder="np. 450 (opcjonalnie)"
+                        placeholder={isCashOnly ? "np. 450" : "np. 450 (opcjonalnie)"}
                         value={form.estimatedValuePln}
                         onChange={(e) => setField("estimatedValuePln", e.target.value)}
                       />

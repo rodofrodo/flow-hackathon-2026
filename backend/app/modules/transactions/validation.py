@@ -21,6 +21,7 @@ from app.modules.transactions.models import ProposalMessage
 _SETTLEMENT_LABELS: dict[SettlementMode, str] = {
     SettlementMode.BARTER_ONLY: "czysty barter (bez dopłaty)",
     SettlementMode.BARTER_WITH_CASH: "wymiana z opcją dopłaty w PLN",
+    SettlementMode.CASH_ONLY: "płatność gotówką (PLN)",
 }
 
 
@@ -32,6 +33,13 @@ def format_terms_summary(
     cash_adjustment_grosze: int,
     cash_payer: CashPayer,
 ) -> str:
+    settlement_label = _SETTLEMENT_LABELS.get(settlement_mode, settlement_mode.value)
+    if settlement_mode == SettlementMode.CASH_ONLY:
+        extra = f" ({offered_label})" if offered_label and offered_label != settlement_label else ""
+        return (
+            f"Warunki zakupu dla „{target_title}”: {settlement_label} "
+            f"{format_grosze_pln(cash_adjustment_grosze)} po stronie kupującego{extra}."
+        )
     if cash_adjustment_grosze == 0:
         cash_text = "bez dopłaty pieniężnej (czysty barter)"
     elif cash_payer == CashPayer.PROPOSER:
@@ -43,7 +51,6 @@ def format_terms_summary(
         cash_text = (
             f"dopłata {format_grosze_pln(cash_adjustment_grosze)} po stronie autora ogłoszenia"
         )
-    settlement_label = _SETTLEMENT_LABELS.get(settlement_mode, settlement_mode.value)
     return (
         f"Warunki wymiany dla „{target_title}”: oferowane „{offered_label}”, "
         f"rozliczenie: {settlement_label}, {cash_text}."
@@ -56,25 +63,43 @@ def validate_settlement_against_listing(
     cash_adjustment_grosze: int,
     cash_payer: CashPayer,
 ) -> None:
-    if cash_adjustment_grosze == 0 and cash_payer != CashPayer.NONE:
-        raise unprocessable(
-            ERR_PROPOSAL_INVALID_SETTLEMENT,
-            "Dla zerowej dopłaty pole cash_payer musi mieć wartość NONE.",
-            {"cash_payer": "Wymagane NONE przy zerowej dopłacie."},
-        )
+    if cash_adjustment_grosze == 0:
+        if settlement_mode == SettlementMode.CASH_ONLY:
+            raise unprocessable(
+                ERR_PROPOSAL_INVALID_SETTLEMENT,
+                "Tryb gotówkowy (CASH_ONLY) wymaga podania kwoty zakupu w PLN > 0.",
+                {"cash_adjustment_grosze": "Podaj kwotę zakupu większą niż 0 zł."},
+            )
+        if cash_payer != CashPayer.NONE:
+            raise unprocessable(
+                ERR_PROPOSAL_INVALID_SETTLEMENT,
+                "Dla zerowej dopłaty pole cash_payer musi mieć wartość NONE.",
+                {"cash_payer": "Wymagane NONE przy zerowej dopłacie."},
+            )
     if cash_adjustment_grosze > 0 and (
-        settlement_mode != SettlementMode.BARTER_WITH_CASH or cash_payer == CashPayer.NONE
+        settlement_mode == SettlementMode.BARTER_ONLY or cash_payer == CashPayer.NONE
     ):
         raise unprocessable(
             ERR_PROPOSAL_INVALID_SETTLEMENT,
-            "Dopłata > 0 wymaga trybu BARTER_WITH_CASH i wskazania cash_payer.",
+            "Dopłata > 0 wymaga trybu BARTER_WITH_CASH lub CASH_ONLY oraz wskazania cash_payer.",
             {"cash_adjustment_grosze": "Niepoprawna konfiguracja dopłaty."},
         )
-    if listing.settlement_mode == SettlementMode.BARTER_ONLY.value and cash_adjustment_grosze > 0:
+    if listing.settlement_mode == SettlementMode.BARTER_ONLY.value and (
+        cash_adjustment_grosze > 0 or settlement_mode == SettlementMode.CASH_ONLY
+    ):
         raise unprocessable(
             ERR_PROPOSAL_INVALID_SETTLEMENT,
             "To ogłoszenie akceptuje wyłącznie wymianę bezgotówkową (BARTER_ONLY).",
             {"cash_adjustment_grosze": "Ogłoszenie nie dopuszcza dopłaty w PLN."},
+        )
+    if (
+        listing.settlement_mode == SettlementMode.CASH_ONLY.value
+        and settlement_mode != SettlementMode.CASH_ONLY
+    ):
+        raise unprocessable(
+            ERR_PROPOSAL_INVALID_SETTLEMENT,
+            "To ogłoszenie dopuszcza wyłącznie płatność gotówką (CASH_ONLY).",
+            {"settlement_mode": "Ogłoszenie wymaga rozliczenia gotówkowego."},
         )
 
 
@@ -138,10 +163,19 @@ def add_terms_summary_message(
     now: datetime,
     prefix: str = "",
 ) -> None:
+    cash_fallback = (
+        _SETTLEMENT_LABELS[SettlementMode.CASH_ONLY]
+        if settlement_mode == SettlementMode.CASH_ONLY
+        else ""
+    )
     offered_label = (
         offered_listing.title
         if offered_listing
-        else (offered_capability.code if offered_capability else offered_summary)
+        else (
+            offered_capability.code
+            if offered_capability
+            else (offered_summary or cash_fallback)
+        )
     )
     terms_body = format_terms_summary(
         target_title=target_listing.title,

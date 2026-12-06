@@ -227,3 +227,71 @@ def test_anti_farming_same_nip_and_dispute_penalties(client, create_user):
     assert trust_u2["trust_tier"] == "RESTRICTED"
     assert trust_u2["breakdown"]["penalty_points"] == 36
     assert trust_u2["trust_score"] < 30
+
+
+def test_cash_only_listing_and_proposal_flow(client, create_user):
+    create_user(email="seller-cash@autocore.pl", password="StrongPassword123")
+    create_user(email="buyer-cash@autocore.pl", password="StrongPassword123")
+    h1 = login_and_get_headers(client, "seller-cash@autocore.pl", "StrongPassword123")
+    h2 = login_and_get_headers(client, "buyer-cash@autocore.pl", "StrongPassword123")
+
+    cash_listing = _create_turbo_listing(
+        client,
+        h1,
+        title="Zacisk hamulcowy BMW E90 przód",
+        value=45000,
+        settlement="CASH_ONLY",
+    )
+    assert cash_listing["settlement_mode"] == "CASH_ONLY"
+
+    # CASH_ONLY listing rejects non-cash barter proposal
+    bad_prop = client.post(
+        f"/api/v1/listings/{cash_listing['id']}/proposals",
+        headers=h2,
+        json={
+            "offered_summary": "Zepsuty alternator",
+            "settlement_mode": "BARTER_ONLY",
+            "cash_adjustment_grosze": 0,
+            "cash_payer": "NONE",
+        },
+    )
+    assert bad_prop.status_code == 422
+
+    # Valid pure cash proposal without any barter item
+    ok_prop = client.post(
+        f"/api/v1/listings/{cash_listing['id']}/proposals",
+        headers=h2,
+        json={
+            "offered_summary": "",
+            "settlement_mode": "CASH_ONLY",
+            "cash_adjustment_grosze": 45000,
+            "cash_payer": "PROPOSER",
+            "initial_message": "Biorę od ręki za 450 zł z wysyłką.",
+        },
+    )
+    assert ok_prop.status_code == 201
+    prop_data = ok_prop.json()
+    assert prop_data["settlement_mode"] == "CASH_ONLY"
+    assert prop_data["cash_adjustment_grosze"] == 45000
+    assert "450,00" in prop_data["messages"][0]["body"]
+
+    # BARTER_WITH_CASH listing also accepts CASH_ONLY offer from a buyer
+    barter_cash_listing = _create_turbo_listing(
+        client,
+        h1,
+        title="Turbosprężarka VW 2.0 TDI",
+        value=120000,
+        settlement="BARTER_WITH_CASH",
+    )
+    buy_barter_cash = client.post(
+        f"/api/v1/listings/{barter_cash_listing['id']}/proposals",
+        headers=h2,
+        json={
+            "offered_summary": "",
+            "settlement_mode": "CASH_ONLY",
+            "cash_adjustment_grosze": 120000,
+            "cash_payer": "PROPOSER",
+        },
+    )
+    assert buy_barter_cash.status_code == 201
+    assert buy_barter_cash.json()["settlement_mode"] == "CASH_ONLY"

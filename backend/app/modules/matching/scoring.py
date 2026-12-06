@@ -169,6 +169,13 @@ def _wants_satisfied_score(
 def _score_value_balance(
     target: Listing, own_listing: Listing | None, reasons: list[str]
 ) -> tuple[int, int, CashPayer]:
+    if target.settlement_mode == SettlementMode.CASH_ONLY.value:
+        if target.estimated_value_grosze == 0:
+            return 8, 0, CashPayer.NONE
+        abs_delta = target.estimated_value_grosze
+        reasons.append(f"Sprzedaż za gotówkę ({format_grosze_pln(abs_delta)})")
+        return 10, abs_delta, CashPayer.PROPOSER
+
     if target.estimated_value_grosze == 0 or (
         own_listing is not None and own_listing.estimated_value_grosze == 0
     ):
