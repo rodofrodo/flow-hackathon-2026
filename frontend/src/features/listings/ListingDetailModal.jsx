@@ -1,19 +1,23 @@
 import { useState } from "react";
 import {
   ACCOUNT_TYPE_SHORT_LABELS,
-  CAPABILITY_CODE_LABELS,
   CHECKLIST_FIELD_LABELS,
+  DEFAULT_TRUST_SCORE,
   FULFILLMENT_MODE_LABELS,
-  LISTING_STATUS_META,
   LISTING_TYPE_LABELS,
   OEM_REF_TYPE_LABELS,
   PART_CATEGORY_LABELS,
   PART_CONDITION_LABELS,
   SETTLEMENT_MODE_LABELS,
 } from "../../config/constants.js";
-import { getMediaUrl } from "../../services/api/index.js";
 import { Modal } from "../../shared/ui/index.js";
 import { formatDateTime, formatGroszeToPln } from "../../shared/utils/index.js";
+import {
+  formatWantLabel,
+  getAuthorDisplayName,
+  getListingStatusMeta,
+  getMediaAssetUrl,
+} from "./listingHelpers.js";
 
 function formatChecklistValue(val) {
   if (val === true) return "Tak";
@@ -27,10 +31,7 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
   const media = listing.media || [];
   const activeAsset = media[activeImageIdx] || media[0] || null;
   const author = listing.author || {};
-  const statusMeta = LISTING_STATUS_META[listing.status] || {
-    label: listing.status,
-    className: "pill-gray",
-  };
+  const statusMeta = getListingStatusMeta(listing.status);
 
   return (
     <Modal
@@ -55,10 +56,10 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
           )}
         </div>
 
-        {media.length > 0 && (
+        {media.length > 0 && activeAsset && (
           <div className="detail-gallery">
             <img
-              src={activeAsset.url || getMediaUrl(activeAsset.id)}
+              src={getMediaAssetUrl(activeAsset)}
               alt={listing.title}
               className="detail-gallery-main"
             />
@@ -69,10 +70,11 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
                     key={asset.id}
                     type="button"
                     className={`detail-thumb-btn ${idx === activeImageIdx ? "active" : ""}`}
+                    aria-label={`Pokaż zdjęcie ${idx + 1}`}
                     onClick={() => setActiveImageIdx(idx)}
                   >
                     <img
-                      src={asset.url || getMediaUrl(asset.id)}
+                      src={getMediaAssetUrl(asset)}
                       alt={`Miniatura ${idx + 1}`}
                       className="detail-thumb-img"
                     />
@@ -83,9 +85,7 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
           </div>
         )}
 
-        {listing.description && (
-          <div className="profile-bio-box">{listing.description}</div>
-        )}
+        {listing.description && <div className="profile-bio-box">{listing.description}</div>}
 
         <div className="auth-grid-2">
           <div className="form-section-box">
@@ -146,7 +146,9 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
             <span className="pill-badge pill-gray">
               {SETTLEMENT_MODE_LABELS[listing.settlement_mode] || listing.settlement_mode}
             </span>
-            <span className={`pill-badge ${listing.urgency_mode === "URGENT" ? "pill-red" : "pill-blue"}`}>
+            <span
+              className={`pill-badge ${listing.urgency_mode === "URGENT" ? "pill-red" : "pill-blue"}`}
+            >
               {listing.urgency_mode === "URGENT"
                 ? `Pilne do ${formatDateTime(listing.available_until)}`
                 : "Elastyczny termin"}
@@ -160,14 +162,7 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
             <div className="flex-row">
               {listing.wants.map((w) => (
                 <span key={w.id} className="pill-badge pill-green">
-                  {w.want_type === "PART_CATEGORY" &&
-                    (PART_CATEGORY_LABELS[w.part_category] || w.part_category)}
-                  {w.want_type === "OEM" && `OEM: ${w.oem_normalized}`}
-                  {w.want_type === "CAPABILITY" &&
-                    (CAPABILITY_CODE_LABELS[w.capability_code] || w.capability_code)}
-                  {w.desired_condition
-                    ? ` (${PART_CONDITION_LABELS[w.desired_condition] || w.desired_condition})`
-                    : ""}
+                  {formatWantLabel(w)}
                   {w.notes ? ` — ${w.notes}` : ""}
                 </span>
               ))}
@@ -180,8 +175,10 @@ export default function ListingDetailModal({ listing, onClose, onOpenAuthor }) {
             <span className="pill-badge pill-blue">
               {ACCOUNT_TYPE_SHORT_LABELS[author.account_type] || author.account_type}
             </span>
-            <strong>{author.company_name || author.display_name}</strong>
-            <span className="text-xs text-muted">• Zaufanie: {author.trust_score ?? 36}/100</span>
+            <strong>{getAuthorDisplayName(author)}</strong>
+            <span className="text-xs text-muted">
+              • Zaufanie: {author.trust_score ?? DEFAULT_TRUST_SCORE}/100
+            </span>
           </div>
           <div className="flex-row">
             <button

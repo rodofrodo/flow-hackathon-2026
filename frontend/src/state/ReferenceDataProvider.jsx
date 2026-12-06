@@ -66,5 +66,5 @@ export default function ReferenceDataProvider({ children }) {
     [vehicleMakes, capabilities, loadingRefs, refsError, reloadRefs],
   );
 
-  return <ReferenceDataContext.Provider value={value}>{children}</ReferenceDataContext.Provider>;
+  return <ReferenceDataContext value={value}>{children}</ReferenceDataContext>;
 }

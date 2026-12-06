@@ -24,11 +24,12 @@ def haversine_km(
     d_phi = phi2 - phi1
     d_lam = lam2 - lam1
     a = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lam / 2) ** 2
-    return round(2 * r_earth_km * math.asin(math.sqrt(a)), 2)
+    clamped_a = min(1.0, max(0.0, a))
+    return round(2 * r_earth_km * math.asin(math.sqrt(clamped_a)), 2)
 
 
 def format_grosze_pln(grosze: int) -> str:
     """Format integer grosze into human-readable Polish PLN string."""
-    zl = grosze // 100
-    gr = abs(grosze) % 100
-    return f"{zl},{gr:02d} zł"
+    sign = "-" if grosze < 0 else ""
+    abs_g = abs(grosze)
+    return f"{sign}{abs_g // 100},{abs_g % 100:02d} zł"

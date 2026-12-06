@@ -3,7 +3,7 @@ import sys
 from logging.config import fileConfig
 from pathlib import Path
 
-from sqlalchemy import pool
+from sqlalchemy import create_engine, pool
 
 from alembic import context
 
@@ -11,10 +11,10 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-import app.modules.identity.models  # noqa: E402, F401
-import app.modules.listings.models  # noqa: E402, F401
-import app.modules.media.models  # noqa: E402, F401
-import app.modules.reputation.models  # noqa: E402, F401
+import app.modules.identity.models  # noqa: E402
+import app.modules.listings.models  # noqa: E402
+import app.modules.media.models  # noqa: E402
+import app.modules.reputation.models  # noqa: E402
 import app.modules.transactions.models  # noqa: E402, F401
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base, normalize_postgres_driver  # noqa: E402
@@ -48,8 +48,6 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    from sqlalchemy import create_engine
-
     url = _resolve_database_url()
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
     connectable = create_engine(url, poolclass=pool.NullPool, connect_args=connect_args)

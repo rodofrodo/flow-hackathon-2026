@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 async function resolveCityLabel(lat, lng) {
   try {
@@ -23,6 +23,14 @@ export function useGeolocation(onCityResolved) {
   const [usingGps, setUsingGps] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoHint, setGeoHint] = useState({ type: "", text: "" });
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   function resetGps() {
     if (usingGps) {
@@ -58,18 +66,26 @@ export function useGeolocation(onCityResolved) {
           lng: Number(pos.coords.longitude.toFixed(4)),
         };
         const city = await resolveCityLabel(nextCoords.lat, nextCoords.lng);
+        if (!isMountedRef.current) return;
+
         setCoords(nextCoords);
         setUsingGps(true);
-        onCityResolved(city || "Moja bieżąca lokalizacja (GPS)");
-        setGeoHint({
-          type: "ok",
-          text: city
-            ? `✓ Wykryto: ${city} (GPS aktywny)`
-            : "✓ Pobrano bieżącą lokalizację z przeglądarki",
-        });
+        if (city) {
+          onCityResolved(city);
+          setGeoHint({
+            type: "ok",
+            text: `✓ Wykryto: ${city} (GPS aktywny)`,
+          });
+        } else {
+          setGeoHint({
+            type: "neutral",
+            text: "✓ Pobrano współrzędne GPS — wpisz nazwę miasta ręcznie.",
+          });
+        }
         setGeoLoading(false);
       },
       () => {
+        if (!isMountedRef.current) return;
         setUsingGps(false);
         setGeoLoading(false);
         setGeoHint({

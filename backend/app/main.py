@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +11,7 @@ from app.core.errors import (
     ERR_AUTH_REQUIRED,
     ERR_FORBIDDEN,
     ERR_HTTP_ERROR,
+    ERR_INTERNAL_ERROR,
     ERR_NOT_FOUND,
     ERR_VALIDATION_FAILED,
     AppError,
@@ -22,6 +25,8 @@ from app.modules.reputation.router import router as reputation_router
 from app.modules.transactions.admin_router import router as transactions_admin_router
 from app.modules.transactions.router import router as transactions_router
 from app.routers.health import router as health_router
+
+_logger = logging.getLogger(__name__)
 
 
 def _status_to_error_code(status_code: int) -> str:
@@ -90,6 +95,20 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             content={
                 "error_code": _status_to_error_code(exc.status_code),
                 "detail": detail,
+                "fields": {},
+            },
+        )
+
+    @application.exception_handler(Exception)
+    async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        _logger.exception(
+            "Unhandled exception on %s %s", request.method, request.url.path, exc_info=exc
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "error_code": ERR_INTERNAL_ERROR,
+                "detail": "Wewnętrzny błąd serwera.",
                 "fields": {},
             },
         )

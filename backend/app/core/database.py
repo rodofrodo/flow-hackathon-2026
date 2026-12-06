@@ -1,5 +1,5 @@
 import importlib.util
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import (
     JSON,
@@ -18,16 +18,17 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
+from app.core.time import to_utc
 
 
 def normalize_postgres_driver(database_url: str) -> str:
     """Use psycopg2 driver when generic postgresql:// URL lacks psycopg v3."""
-    if database_url.startswith("postgresql://"):
-        if (
-            importlib.util.find_spec("psycopg") is None
-            and importlib.util.find_spec("psycopg2") is not None
-        ):
-            return database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    if (
+        database_url.startswith("postgresql://")
+        and importlib.util.find_spec("psycopg") is None
+        and importlib.util.find_spec("psycopg2") is not None
+    ):
+        return database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
     return database_url
 
 
@@ -38,22 +39,15 @@ class UTCDateTime(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value: datetime | None, dialect):
-        if value is None:
+        utc_val = to_utc(value)
+        if utc_val is None:
             return None
-        if value.tzinfo is None:
-            utc_val = value.replace(tzinfo=UTC)
-        else:
-            utc_val = value.astimezone(UTC)
         if dialect.name == "sqlite":
             return utc_val.replace(tzinfo=None)
         return utc_val
 
-    def process_result_value(self, value: datetime | None, dialect):
-        if value is None:
-            return None
-        if value.tzinfo is None:
-            return value.replace(tzinfo=UTC)
-        return value.astimezone(UTC)
+    def process_result_value(self, value: datetime | None, _dialect):
+        return to_utc(value)
 
 
 JSONType = JSONB().with_variant(JSON(), "sqlite")

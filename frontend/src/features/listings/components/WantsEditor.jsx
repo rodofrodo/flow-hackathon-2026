@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   CAPABILITY_CODE_LABELS,
   PART_CATEGORY_LABELS,
@@ -6,8 +6,10 @@ import {
   WANT_TYPE_LABELS,
 } from "../../../config/constants.js";
 import { normalizeOemInput } from "../../../shared/utils/index.js";
+import { formatWantLabel } from "../listingHelpers.js";
 
 export default function WantsEditor({ wants, capabilities, onChange }) {
+  const baseId = useId();
   const [wantType, setWantType] = useState("PART_CATEGORY");
   const [partCategory, setPartCategory] = useState("TURBOCHARGER");
   const [capabilityId, setCapabilityId] = useState("");
@@ -44,17 +46,6 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
     onChange(wants.filter((_, idx) => idx !== index));
   }
 
-  function describeWant(want) {
-    if (want.want_type === "PART_CATEGORY") {
-      return PART_CATEGORY_LABELS[want.part_category] || want.part_category;
-    }
-    if (want.want_type === "OEM") {
-      return `OEM: ${want.oem_number}`;
-    }
-    const foundCap = capabilities.find((c) => Number(c.id) === Number(want.capability_id));
-    return foundCap ? CAPABILITY_CODE_LABELS[foundCap.code] || foundCap.code : `Usługa #${want.capability_id}`;
-  }
-
   const effectiveCapId = capabilityId || String(capabilities[0]?.id || "");
   const canAdd =
     wants.length < 10 &&
@@ -66,12 +57,12 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
       <div className="field-label mb-xs">Czego szukasz w zamian (opcjonalnie, max 10)</div>
 
       <div className="auth-grid-2">
-        <div className="field-group" style={{ marginBottom: 0 }}>
-          <label className="field-label" htmlFor="want-type-select">
+        <div className="field-group">
+          <label className="field-label" htmlFor={`${baseId}-type`}>
             Typ oczekiwania
           </label>
           <select
-            id="want-type-select"
+            id={`${baseId}-type`}
             className="auth-input"
             value={wantType}
             onChange={(e) => setWantType(e.target.value)}
@@ -84,14 +75,14 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
           </select>
         </div>
 
-        <div className="field-group" style={{ marginBottom: 0 }}>
+        <div className="field-group">
           {wantType === "PART_CATEGORY" && (
             <>
-              <label className="field-label" htmlFor="want-category-select">
+              <label className="field-label" htmlFor={`${baseId}-category`}>
                 Kategoria poszukiwanej części
               </label>
               <select
-                id="want-category-select"
+                id={`${baseId}-category`}
                 className="auth-input"
                 value={partCategory}
                 onChange={(e) => setPartCategory(e.target.value)}
@@ -107,11 +98,11 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
 
           {wantType === "OEM" && (
             <>
-              <label className="field-label" htmlFor="want-oem-input">
+              <label className="field-label" htmlFor={`${baseId}-oem`}>
                 Numer OEM poszukiwanej części
               </label>
               <input
-                id="want-oem-input"
+                id={`${baseId}-oem`}
                 type="text"
                 className="auth-input"
                 placeholder="np. 03L253016T"
@@ -123,11 +114,11 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
 
           {wantType === "CAPABILITY" && (
             <>
-              <label className="field-label" htmlFor="want-cap-select">
+              <label className="field-label" htmlFor={`${baseId}-cap`}>
                 Poszukiwana usługa / specjalizacja
               </label>
               <select
-                id="want-cap-select"
+                id={`${baseId}-cap`}
                 className="auth-input"
                 value={effectiveCapId}
                 onChange={(e) => setCapabilityId(e.target.value)}
@@ -144,12 +135,12 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
       </div>
 
       <div className="auth-grid-2 mt-sm">
-        <div className="field-group" style={{ marginBottom: 0 }}>
-          <label className="field-label" htmlFor="want-condition-select">
+        <div className="field-group">
+          <label className="field-label" htmlFor={`${baseId}-condition`}>
             Preferowany stan (opcjonalnie)
           </label>
           <select
-            id="want-condition-select"
+            id={`${baseId}-condition`}
             className="auth-input"
             value={desiredCondition}
             onChange={(e) => setDesiredCondition(e.target.value)}
@@ -163,13 +154,13 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
           </select>
         </div>
 
-        <div className="field-group" style={{ marginBottom: 0 }}>
-          <label className="field-label" htmlFor="want-notes-input">
+        <div className="field-group">
+          <label className="field-label" htmlFor={`${baseId}-notes`}>
             Uwagi (opcjonalnie)
           </label>
           <div className="inline-add-row">
             <input
-              id="want-notes-input"
+              id={`${baseId}-notes`}
               type="text"
               className="auth-input flex-grow-md"
               maxLength={200}
@@ -188,10 +179,7 @@ export default function WantsEditor({ wants, capabilities, onChange }) {
         <div className="flex-row mt-sm">
           {wants.map((want, idx) => (
             <span key={`${want.want_type}-${idx}`} className="pill-badge pill-green">
-              {describeWant(want)}
-              {want.desired_condition
-                ? ` (${PART_CONDITION_LABELS[want.desired_condition] || want.desired_condition})`
-                : ""}
+              {formatWantLabel(want, capabilities)}
               {want.notes ? ` — ${want.notes}` : ""}
               <button
                 type="button"

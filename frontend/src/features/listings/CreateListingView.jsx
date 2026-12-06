@@ -5,7 +5,7 @@ import { useReferenceData } from "../../state/referenceDataContext.js";
 import ListingForm from "./ListingForm.jsx";
 
 export default function CreateListingView({ user, onRequireAuth, onListingCreated }) {
-  const { loadingRefs, refsError } = useReferenceData();
+  const { loadingRefs, refsError, reloadRefs } = useReferenceData();
   const [submitting, setSubmitting] = useState(false);
 
   if (!user) {
@@ -43,7 +43,14 @@ export default function CreateListingView({ user, onRequireAuth, onListingCreate
         </div>
       </div>
 
-      {refsError && <div className="alert-box alert-error">{refsError}</div>}
+      {refsError && (
+        <div className="alert-box alert-error flex-between mb-md" role="alert">
+          <span>{refsError}</span>
+          <button type="button" className="btn btn-sm" onClick={reloadRefs}>
+            Spróbuj ponownie
+          </button>
+        </div>
+      )}
       {loadingRefs ? (
         <div className="alert-box alert-info">Ładowanie katalogu marek i specjalizacji...</div>
       ) : (

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -18,6 +18,7 @@ from app.core.enums import (
     WantType,
 )
 from app.core.geo import normalize_oem
+from app.core.time import to_utc, utcnow
 from app.modules.media.schemas import MediaAssetResponse
 
 
@@ -142,7 +143,14 @@ def _validate_checklist_for_type(listing_type: ListingType, raw_checklist: dict)
     try:
         validated = model_cls.model_validate(raw_checklist)
     except ValidationError as exc:
-        raise ValueError(f"Niepoprawna checklista stanu dla {listing_type.value}: {exc}") from exc
+        parts = [
+            f"{'.'.join(str(p) for p in err.get('loc', ()))}: {err.get('msg', 'błędna wartość')}"
+            for err in exc.errors()
+        ]
+        summary = "; ".join(parts[:3]) if parts else "błędne pola checklisty"
+        raise ValueError(
+            f"Niepoprawna checklista stanu dla {listing_type.value}: {summary}"
+        ) from exc
     return validated.model_dump()
 
 
@@ -169,32 +177,19 @@ def _validate_listing_invariants(
     if settlement_mode == SettlementMode.BARTER_ONLY and (max_cash_adjustment_grosze or 0) > 0:
         raise ValueError("Tryb BARTER_ONLY nie dopuszcza dopłaty max_cash_adjustment_grosze > 0.")
 
+    from_utc = to_utc(available_from)
+    until_utc = to_utc(available_until)
+
     if urgency_mode == UrgencyMode.URGENT:
-        if available_until is None:
+        if until_utc is None:
             raise ValueError("Tryb pilny (URGENT) wymaga podania terminu available_until.")
-        until_utc = (
-            available_until.replace(tzinfo=UTC)
-            if available_until.tzinfo is None
-            else available_until.astimezone(UTC)
-        )
-        if status == ListingStatus.ACTIVE and until_utc <= datetime.now(UTC):
+        if status == ListingStatus.ACTIVE and until_utc <= utcnow():
             raise ValueError(
                 "Dla aktywnego ogłoszenia URGENT termin available_until musi być w przyszłości."
             )
 
-    if available_from is not None and available_until is not None:
-        from_utc = (
-            available_from.replace(tzinfo=UTC)
-            if available_from.tzinfo is None
-            else available_from.astimezone(UTC)
-        )
-        until_utc = (
-            available_until.replace(tzinfo=UTC)
-            if available_until.tzinfo is None
-            else available_until.astimezone(UTC)
-        )
-        if until_utc <= from_utc:
-            raise ValueError("Termin available_until musi być późniejszy niż available_from.")
+    if from_utc is not None and until_utc is not None and until_utc <= from_utc:
+        raise ValueError("Termin available_until musi być późniejszy niż available_from.")
 
     return _validate_checklist_for_type(listing_type, condition_checklist)
 
@@ -207,8 +202,8 @@ class ListingCreateRequest(BaseModel):
     description: str = Field(default="", max_length=4000)
     status: ListingStatus = ListingStatus.ACTIVE
     settlement_mode: SettlementMode = SettlementMode.BARTER_WITH_CASH
-    estimated_value_grosze: int = Field(ge=0)
-    max_cash_adjustment_grosze: int | None = Field(default=None, ge=0)
+    estimated_value_grosze: int = Field(ge=0, le=2_147_483_647)
+    max_cash_adjustment_grosze: int | None = Field(default=None, ge=0, le=2_147_483_647)
     oem_number: str | None = Field(default=None, max_length=64)
     vehicle_make_id: int | None = Field(default=None, ge=1)
     model_name: str | None = Field(default=None, max_length=80)
@@ -270,8 +265,8 @@ class ListingUpdateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=4000)
     status: ListingStatus | None = None
     settlement_mode: SettlementMode | None = None
-    estimated_value_grosze: int | None = Field(default=None, ge=0)
-    max_cash_adjustment_grosze: int | None = Field(default=None, ge=0)
+    estimated_value_grosze: int | None = Field(default=None, ge=0, le=2_147_483_647)
+    max_cash_adjustment_grosze: int | None = Field(default=None, ge=0, le=2_147_483_647)
     oem_number: str | None = Field(default=None, max_length=64)
     vehicle_make_id: int | None = Field(default=None, ge=1)
     model_name: str | None = Field(default=None, max_length=80)

@@ -1,23 +1,19 @@
 import {
   ACCOUNT_TYPE_SHORT_LABELS,
+  DEFAULT_TRUST_SCORE,
   FULFILLMENT_MODE_LABELS,
   LISTING_TYPE_LABELS,
   PART_CATEGORY_LABELS,
   PART_CONDITION_LABELS,
   SETTLEMENT_MODE_LABELS,
 } from "../../../config/constants.js";
-import { getMediaUrl } from "../../../services/api/index.js";
 import { formatDateTime, formatGroszeToPln } from "../../../shared/utils/index.js";
-
-function formatWantChip(want) {
-  if (want.want_type === "PART_CATEGORY") {
-    return PART_CATEGORY_LABELS[want.part_category] || want.part_category;
-  }
-  if (want.want_type === "OEM") {
-    return `OEM ${want.oem_normalized}`;
-  }
-  return want.capability_code || "Usługa";
-}
+import {
+  formatVehicleSummary,
+  formatWantLabel,
+  getAuthorDisplayName,
+  getMediaAssetUrl,
+} from "../listingHelpers.js";
 
 export default function ListingCard({
   listing,
@@ -30,33 +26,30 @@ export default function ListingCard({
   const isBusiness = author.account_type === "BUSINESS";
   const isVerifiedBiz = author.verification_status === "BUSINESS_VERIFIED";
   const isUrgent = listing.urgency_mode === "URGENT";
-  const coverAsset = listing.media?.[0] || null;
-  const coverSrc = coverAsset ? coverAsset.url || getMediaUrl(coverAsset.id) : "";
-
-  const vehicleParts = [
-    listing.vehicle_make?.name,
-    listing.model_name,
-    listing.engine_spec,
-    listing.year_from || listing.year_to
-      ? `${listing.year_from || "?"}–${listing.year_to || "?"}`
-      : null,
-  ].filter(Boolean);
+  const coverSrc = getMediaAssetUrl(listing.media?.[0]);
+  const vehicleSummary = formatVehicleSummary(listing);
+  const authorName = getAuthorDisplayName(author);
 
   return (
     <article className="listing-card">
       <div className="listing-card-body-row">
-        <div className="listing-cover-box" onClick={() => onOpenDetail?.(listing)}>
+        <button
+          type="button"
+          className="listing-cover-box cover-trigger-btn"
+          aria-label={`Otwórz szczegóły ogłoszenia: ${listing.title}`}
+          onClick={() => onOpenDetail?.(listing)}
+        >
           {coverSrc ? (
             <img src={coverSrc} alt={listing.title} className="listing-cover-img" />
           ) : (
-            <div className="listing-cover-placeholder">
-              <span>{PART_CATEGORY_LABELS[listing.part_category] || listing.part_category}</span>
-            </div>
+            <span className="listing-cover-placeholder">
+              {PART_CATEGORY_LABELS[listing.part_category] || listing.part_category}
+            </span>
           )}
           {listing.media?.length > 1 && (
             <span className="listing-photo-count">📷 {listing.media.length}</span>
           )}
-        </div>
+        </button>
 
         <div className="listing-main-col">
           <div className="listing-card-top">
@@ -89,12 +82,14 @@ export default function ListingCard({
           </div>
 
           <div>
-            <h2
-              className="card-title-lg"
-              style={{ cursor: onOpenDetail ? "pointer" : "default" }}
-              onClick={() => onOpenDetail?.(listing)}
-            >
-              {listing.title}
+            <h2 className="card-title-lg">
+              <button
+                type="button"
+                className="listing-title-btn"
+                onClick={() => onOpenDetail?.(listing)}
+              >
+                {listing.title}
+              </button>
             </h2>
             {listing.description && <p className="card-desc">{listing.description}</p>}
           </div>
@@ -106,22 +101,18 @@ export default function ListingCard({
             {listing.oem_number && (
               <span className="pill-badge pill-blue">OEM: {listing.oem_number}</span>
             )}
-            {vehicleParts.length > 0 && (
-              <span className="pill-badge pill-gray">🚗 {vehicleParts.join(" · ")}</span>
-            )}
+            {vehicleSummary && <span className="pill-badge pill-gray">🚗 {vehicleSummary}</span>}
             <span className="pill-badge pill-gray">
               📦 {FULFILLMENT_MODE_LABELS[listing.fulfillment_mode] || listing.fulfillment_mode}
             </span>
           </div>
 
           {listing.wants?.length > 0 && (
-            <div className="flex-row mt-xs">
-              <span className="text-xs text-muted" style={{ alignSelf: "center" }}>
-                Szuka w zamian:
-              </span>
+            <div className="flex-row mt-xs flex-center">
+              <span className="text-xs text-muted">Szuka w zamian:</span>
               {listing.wants.map((w) => (
                 <span key={w.id} className="pill-badge pill-green">
-                  {formatWantChip(w)}
+                  {formatWantLabel(w)}
                 </span>
               ))}
             </div>
@@ -134,10 +125,11 @@ export default function ListingCard({
                 className="author-link-btn"
                 onClick={() => onOpenAuthor?.(author.id)}
               >
-                👤 <strong>{author.company_name || author.display_name}</strong>
+                👤 <strong>{authorName}</strong>
               </button>
               <span className="text-xs text-muted">
-                • Zaufanie: <strong>{author.trust_score ?? 36}/100</strong> • 📍 {listing.city}
+                • Zaufanie: <strong>{author.trust_score ?? DEFAULT_TRUST_SCORE}/100</strong> • 📍{" "}
+                {listing.city}
                 {listing.distance_km != null ? ` (${listing.distance_km} km)` : ""}
               </span>
             </div>

@@ -4,10 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-import app.modules.identity.models  # noqa: F401
-import app.modules.listings.models  # noqa: F401
-import app.modules.media.models  # noqa: F401
-import app.modules.reputation.models  # noqa: F401
+import app.modules.identity.models
+import app.modules.listings.models
+import app.modules.media.models
+import app.modules.reputation.models
 import app.modules.transactions.models  # noqa: F401
 from app.core.config import Settings
 from app.core.database import Base, create_db_engine, get_db

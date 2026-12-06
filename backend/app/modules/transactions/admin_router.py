@@ -1,10 +1,6 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from app.core.database import get_db
-from app.core.enums import UserRole
-from app.core.security import require_roles
-from app.modules.identity.models import User
+from app.core.deps import AdminUser, DbSession
 from app.modules.transactions import service
 from app.modules.transactions.schemas import AdminDisputeResolveRequest, ProposalResponse
 
@@ -15,7 +11,7 @@ router = APIRouter(prefix="/api/v1/admin", tags=["admin-transactions"])
 def resolve_dispute(
     proposal_id: int,
     data: AdminDisputeResolveRequest,
-    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
-    db: Session = Depends(get_db),
+    admin_user: AdminUser,
+    db: DbSession,
 ):
     return service.resolve_dispute_admin(db, proposal_id, admin_user, data)

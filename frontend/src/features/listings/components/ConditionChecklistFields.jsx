@@ -3,7 +3,7 @@ import { CHECKLIST_FIELD_LABELS } from "../../../config/constants.js";
 function TriStateSelect({ id, label, value, onChange }) {
   const stringVal = value === true ? "true" : value === false ? "false" : "null";
   return (
-    <div className="field-group" style={{ marginBottom: 0 }}>
+    <div className="field-group">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
@@ -40,10 +40,7 @@ function BoolCheckbox({ id, label, checked, onChange }) {
 
 export default function ConditionChecklistFields({ listingType, checklist, onChange, idPrefix }) {
   function setField(key, val) {
-    onChange({
-      ...checklist,
-      [key]: val,
-    });
+    onChange({ ...checklist, [key]: val });
   }
 
   return (
@@ -113,7 +110,7 @@ export default function ConditionChecklistFields({ listingType, checklist, onCha
             />
           </div>
 
-          <div className="field-group" style={{ maxWidth: "280px", marginBottom: 0 }}>
+          <div className="field-group checklist-warranty-field">
             <label className="field-label" htmlFor={`${idPrefix}-warranty-days`}>
               {CHECKLIST_FIELD_LABELS.warranty_days}
             </label>
@@ -151,7 +148,7 @@ export default function ConditionChecklistFields({ listingType, checklist, onCha
           </div>
 
           <div className="auth-grid-2">
-            <div className="field-group" style={{ marginBottom: 0 }}>
+            <div className="field-group">
               <label className="field-label" htmlFor={`${idPrefix}-lead-time`}>
                 {CHECKLIST_FIELD_LABELS.estimated_lead_time_days}
               </label>
@@ -172,7 +169,7 @@ export default function ConditionChecklistFields({ listingType, checklist, onCha
               />
             </div>
 
-            <div className="field-group" style={{ marginBottom: 0 }}>
+            <div className="field-group">
               <label className="field-label" htmlFor={`${idPrefix}-warranty-months`}>
                 {CHECKLIST_FIELD_LABELS.warranty_months}
               </label>

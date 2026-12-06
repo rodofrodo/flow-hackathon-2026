@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Query
 
-from app.core.database import get_db
+from app.core.deps import DbSession, OptionalUser
 from app.core.enums import (
     AccountType,
     FulfillmentMode,
@@ -13,8 +12,6 @@ from app.core.enums import (
     UrgencyMode,
 )
 from app.core.pagination import PaginationParams
-from app.core.security import get_optional_user
-from app.modules.identity.models import User
 from app.modules.matching import service
 from app.modules.matching.schemas import ListingFeedResponse
 
@@ -23,6 +20,8 @@ router = APIRouter(prefix="/api/v1", tags=["matching"])
 
 @router.get("/listings", response_model=ListingFeedResponse)
 def list_listings(
+    current_user: OptionalUser,
+    db: DbSession,
     q: str | None = Query(default=None, max_length=120),
     account_type: AccountType | None = Query(default=None),
     listing_type: ListingType | None = Query(default=None),
@@ -40,8 +39,6 @@ def list_listings(
     sort: ListingSort = Query(default=ListingSort.NEWEST),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    current_user: User | None = Depends(get_optional_user),
-    db: Session = Depends(get_db),
 ):
     return service.search_listings(
         db,

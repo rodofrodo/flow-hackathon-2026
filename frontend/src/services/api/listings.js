@@ -20,9 +20,6 @@ export const listingsApi = {
   getMyListings(status = null) {
     return apiRequest(`/api/v1/listings/mine${buildQuery({ status })}`);
   },
-  getListing(listingId) {
-    return apiRequest(`/api/v1/listings/${listingId}`);
-  },
   createListing(payload) {
     return apiRequest("/api/v1/listings", {
       method: "POST",

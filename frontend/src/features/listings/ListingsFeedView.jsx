@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { LISTING_TYPE_LABELS } from "../../config/constants.js";
 import { listingsApi } from "../../services/api/index.js";
 import { EmptyStateCard } from "../../shared/ui/index.js";
@@ -18,25 +18,12 @@ export default function ListingsFeedView({
   const [b2bOnly, setB2bOnly] = useState(false);
   const [listingType, setListingType] = useState("");
   const [page, setPage] = useState(1);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const loadListings = useCallback(async (params) => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await listingsApi.listListings(params);
-      setItems(Array.isArray(res?.items) ? res.items : []);
-      setTotal(Number(res?.total) || 0);
-    } catch (err) {
-      setError(err.message || "Nie udało się pobrać listy ogłoszeń.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -63,13 +50,20 @@ export default function ListingsFeedView({
     return () => {
       active = false;
     };
-  }, [b2bOnly, listingType, page]);
+  }, [b2bOnly, listingType, page, reloadTick]);
 
   function applyFilterChange({ nextB2b = b2bOnly, nextType = listingType, nextPage = 1 }) {
     setLoading(true);
+    setError("");
     setB2bOnly(nextB2b);
     setListingType(nextType);
     setPage(nextPage);
+  }
+
+  function handleRefresh() {
+    setLoading(true);
+    setError("");
+    setReloadTick((n) => n + 1);
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -125,15 +119,7 @@ export default function ListingsFeedView({
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() =>
-                loadListings({
-                  account_type: b2bOnly ? "BUSINESS" : null,
-                  listing_type: listingType || null,
-                  sort: "NEWEST",
-                  page,
-                  page_size: PAGE_SIZE,
-                })
-              }
+              onClick={handleRefresh}
               disabled={loading}
             >
               ↻ Odśwież
@@ -147,7 +133,11 @@ export default function ListingsFeedView({
         </div>
       </section>
 
-      {error && <div className="alert-box alert-error">{error}</div>}
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <main className="stack-lg">
         {loading ? (

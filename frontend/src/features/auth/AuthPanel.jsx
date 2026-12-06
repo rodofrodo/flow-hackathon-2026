@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { ACCOUNT_TYPE_LABELS, AUTH_QUICK_CITIES, DEFAULT_LOCATION } from "../../config/constants.js";
+import { DEFAULT_LOCATION } from "../../config/constants.js";
 import { authApi } from "../../services/api/index.js";
 import { CollapseReveal } from "../../shared/ui/index.js";
+import LocationCityField from "./components/LocationCityField.jsx";
 import PasswordStrength from "./components/PasswordStrength.jsx";
+import RegisterIdentityFields from "./components/RegisterIdentityFields.jsx";
 import { evaluatePassword } from "./passwordUtils.js";
 import { useGeolocation } from "./useGeolocation.js";
 
@@ -62,11 +64,8 @@ export default function AuthPanel({ onAuthSuccess }) {
 
       setSubmitting(true);
       try {
-        const authData = await authApi.login({
-          email: cleanEmail,
-          password,
-        });
-        onAuthSuccess(authData.user, { isNewUser: false });
+        const authData = await authApi.login({ email: cleanEmail, password });
+        onAuthSuccess(authData.user);
       } catch (err) {
         setError(err.message || "Nie udało się zalogować.");
       } finally {
@@ -109,7 +108,7 @@ export default function AuthPanel({ onAuthSuccess }) {
         location_lat: geo.coords?.lat ?? DEFAULT_LOCATION.lat,
         location_lng: geo.coords?.lng ?? DEFAULT_LOCATION.lng,
       });
-      onAuthSuccess(authData.user, { isNewUser: true });
+      onAuthSuccess(authData.user);
     } catch (err) {
       setError(err.message || "Nie udało się utworzyć konta.");
     } finally {
@@ -149,76 +148,24 @@ export default function AuthPanel({ onAuthSuccess }) {
             : "Wymiana części, rdzeni do regeneracji i usług motoryzacyjnych w Polsce."}
         </p>
 
-        {error && <div className="alert-box alert-error">{error}</div>}
+        {error && (
+          <div className="alert-box alert-error" role="alert">
+            {error}
+          </div>
+        )}
 
         <form key={mode} className="auth-form-body" onSubmit={handleSubmit}>
           {mode === "register" && (
-            <>
-              <div className="field-group">
-                <span className="field-label">Typ konta</span>
-                <div className="flex-row">
-                  {["BUSINESS", "PRIVATE"].map((typeKey) => (
-                    <button
-                      key={typeKey}
-                      type="button"
-                      className={`btn btn-sm ${accountType === typeKey ? "btn-primary" : ""}`}
-                      onClick={() => setAccountType(typeKey)}
-                    >
-                      {ACCOUNT_TYPE_LABELS[typeKey]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="field-group">
-                <label className="field-label" htmlFor="auth-display-name">
-                  {accountType === "BUSINESS" ? "Osoba kontaktowa" : "Imię i nazwisko"}
-                </label>
-                <input
-                  id="auth-display-name"
-                  type="text"
-                  className="auth-input"
-                  placeholder="Jan Kowalski"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  autoComplete="name"
-                  required
-                />
-              </div>
-
-              {accountType === "BUSINESS" && (
-                <div className="auth-grid-2">
-                  <div className="field-group">
-                    <label className="field-label" htmlFor="auth-company-name">
-                      Nazwa warsztatu / firmy
-                    </label>
-                    <input
-                      id="auth-company-name"
-                      type="text"
-                      className="auth-input"
-                      placeholder="TurboSerwis Gliwice Sp. z o.o."
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="field-group">
-                    <label className="field-label" htmlFor="auth-nip">
-                      NIP (opcjonalnie na start)
-                    </label>
-                    <input
-                      id="auth-nip"
-                      type="text"
-                      className="auth-input"
-                      placeholder="np. 123-456-32-18"
-                      value={nip}
-                      onChange={(e) => setNip(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-            </>
+            <RegisterIdentityFields
+              accountType={accountType}
+              onAccountTypeChange={setAccountType}
+              displayName={displayName}
+              onDisplayNameChange={setDisplayName}
+              companyName={companyName}
+              onCompanyNameChange={setCompanyName}
+              nip={nip}
+              onNipChange={setNip}
+            />
           )}
 
           <div className="field-group">
@@ -278,6 +225,7 @@ export default function AuthPanel({ onAuthSuccess }) {
               <button
                 type="button"
                 className="auth-password-toggle"
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword((prev) => !prev)}
               >
                 {showPassword ? "Ukryj" : "Pokaż"}
@@ -290,59 +238,7 @@ export default function AuthPanel({ onAuthSuccess }) {
           </div>
 
           {mode === "register" && (
-            <div className="field-group">
-              <label className="field-label" htmlFor="auth-city">
-                Miejscowość (Polska)
-              </label>
-              <div className="auth-location-row">
-                <input
-                  id="auth-city"
-                  type="text"
-                  className={`auth-input ${city.trim() ? "is-valid" : ""}`}
-                  placeholder="Wpisz miasto lub użyj GPS"
-                  value={city}
-                  onChange={(e) => {
-                    setCity(e.target.value);
-                    geo.resetGps();
-                  }}
-                  required
-                />
-                <button
-                  type="button"
-                  className={`auth-location-btn ${geo.usingGps ? "active" : ""}`}
-                  disabled={geo.geoLoading}
-                  onClick={geo.detectLocation}
-                >
-                  {geo.geoLoading
-                    ? "Pobieranie..."
-                    : geo.usingGps
-                      ? "✓ Moja lokalizacja"
-                      : "📍 Moja lokalizacja"}
-                </button>
-              </div>
-
-              {geo.geoHint.text ? (
-                <div className="field-hint-row mt-xs">
-                  <span className={`hint-pill hint-${geo.geoHint.type || "neutral"}`}>
-                    {geo.geoHint.text}
-                  </span>
-                </div>
-              ) : !city.trim() ? (
-                <div className="quick-city-row">
-                  <span className="text-2xs text-subtle">Szybki wybór:</span>
-                  {AUTH_QUICK_CITIES.map((quickCity) => (
-                    <button
-                      key={quickCity}
-                      type="button"
-                      className="quick-city-btn"
-                      onClick={() => geo.selectQuickCity(quickCity)}
-                    >
-                      {quickCity}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <LocationCityField city={city} onCityChange={setCity} geo={geo} />
           )}
 
           <button type="submit" className="auth-submit-btn" disabled={submitting}>

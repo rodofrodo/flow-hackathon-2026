@@ -23,8 +23,7 @@ export default function App() {
   }
 
   async function handleAuthSuccess(loggedUser) {
-    setUser(loggedUser);
-    await refreshWorkspace();
+    await refreshWorkspace(loggedUser);
     setActiveTab("profile");
   }
 
@@ -96,6 +95,7 @@ export default function App() {
 
         {detailListing && (
           <ListingDetailModal
+            key={detailListing.id}
             listing={detailListing}
             onClose={() => setDetailListing(null)}
             onOpenAuthor={(authorId) => {

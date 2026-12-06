@@ -1,21 +1,14 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from app.core.database import get_db
-from app.core.enums import UserRole
-from app.core.security import require_roles
+from app.core.deps import AdminUser, DbSession
 from app.modules.identity import service
-from app.modules.identity.models import User
 from app.modules.identity.schemas import AdminVerificationUpdateRequest, UserResponse
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin-identity"])
 
 
 @router.get("/users", response_model=list[UserResponse])
-def list_users(
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
-    db: Session = Depends(get_db),
-):
+def list_users(_admin: AdminUser, db: DbSession):
     return service.list_users_admin(db)
 
 
@@ -23,7 +16,7 @@ def list_users(
 def update_user_verification(
     user_id: int,
     data: AdminVerificationUpdateRequest,
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
-    db: Session = Depends(get_db),
+    _admin: AdminUser,
+    db: DbSession,
 ):
     return service.update_user_verification_admin(db, user_id, data)

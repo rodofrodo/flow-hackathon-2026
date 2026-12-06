@@ -20,7 +20,7 @@ class ProposalCreateRequest(BaseModel):
     offered_capability_id: int | None = Field(default=None, ge=1)
     offered_summary: str = Field(default="", max_length=300)
     settlement_mode: SettlementMode = SettlementMode.BARTER_WITH_CASH
-    cash_adjustment_grosze: int = Field(default=0, ge=0)
+    cash_adjustment_grosze: int = Field(default=0, ge=0, le=2_147_483_647)
     cash_payer: CashPayer = CashPayer.NONE
     initial_message: str = Field(default="", max_length=2000)
 
@@ -53,7 +53,7 @@ class ProposalUpdateRequest(BaseModel):
     offered_capability_id: int | None = Field(default=None, ge=1)
     offered_summary: str | None = Field(default=None, max_length=300)
     settlement_mode: SettlementMode | None = None
-    cash_adjustment_grosze: int | None = Field(default=None, ge=0)
+    cash_adjustment_grosze: int | None = Field(default=None, ge=0, le=2_147_483_647)
     cash_payer: CashPayer | None = None
 
 

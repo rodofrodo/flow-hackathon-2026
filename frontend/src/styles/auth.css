@@ -1,0 +1,300 @@
+/* --- Auth Feature --- */
+.auth-wrapper {
+  max-width: 540px;
+  margin: 12px auto 0;
+}
+
+.auth-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-card .field-group {
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.auth-segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  background-color: var(--color-surface-hover);
+  border-radius: var(--radius-md);
+  margin-bottom: 22px;
+}
+
+.auth-segmented-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.auth-segmented.register .auth-segmented-thumb {
+  transform: translateX(100%);
+}
+
+.auth-segmented-btn {
+  position: relative;
+  z-index: 1;
+  padding: 9px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.auth-segmented-btn:hover,
+.auth-segmented-btn.active {
+  color: var(--color-ink);
+}
+
+.auth-form-body {
+  animation: viewFadeSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-heading {
+  margin: 0 0 4px 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.auth-lead {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  color: var(--color-subtle);
+  line-height: 1.45;
+}
+
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap .auth-input {
+  padding-right: 64px;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  right: 8px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-password-toggle:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.auth-location-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.auth-location-row .auth-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auth-location-btn {
+  height: 42px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink);
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.auth-location-btn:hover:not(:disabled) {
+  background-color: var(--color-surface-hover);
+}
+
+.auth-location-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.auth-location-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.auth-location-btn.active {
+  background-color: var(--color-success-bg-soft);
+  border-color: var(--color-success-border-strong);
+  color: var(--color-success);
+}
+
+.quick-city-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.quick-city-btn {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.quick-city-btn:hover {
+  background-color: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.auth-submit-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-ink);
+  color: var(--color-surface);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+}
+
+.auth-submit-btn:hover:not(:disabled) {
+  background-color: var(--color-ink-hover);
+}
+
+.auth-submit-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.auth-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.auth-footer {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-light);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-subtle);
+}
+
+.auth-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.strength-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.strength-segment {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-border);
+  transition: background-color 0.22s ease;
+}
+
+.strength-segment.lvl-1 {
+  background-color: #ef4444;
+}
+
+.strength-segment.lvl-2 {
+  background-color: var(--color-accent-amber);
+}
+
+.strength-segment.lvl-3 {
+  background-color: #0284c7;
+}
+
+.strength-segment.lvl-4 {
+  background-color: var(--color-success-solid);
+}
+
+.strength-checks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.strength-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.strength-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  background-color: var(--color-surface-hover);
+  color: var(--color-subtle);
+  border: 1px solid var(--color-border);
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.strength-tag.met {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border-color: var(--color-success-border-strong);
+}

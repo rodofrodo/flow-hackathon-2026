@@ -29,6 +29,7 @@ export default function FilterToolbar({
         type="text"
         className="auth-input flex-grow-md"
         style={{ maxWidth: "280px", height: "36px" }}
+        aria-label={searchPlaceholder}
         placeholder={searchPlaceholder}
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}

@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
-import {
-  ACCOUNT_TYPE_LABELS,
-  CAPABILITY_CODE_LABELS,
-  TRUST_TIER_LABELS,
-  VERIFICATION_STATUS_LABELS,
-} from "../../config/constants.js";
-import { authApi, getMediaUrl } from "../../services/api/index.js";
-import { Avatar, Modal, StatsGrid } from "../../shared/ui/index.js";
+import { CAPABILITY_CODE_LABELS, TRUST_TIER_LABELS } from "../../config/constants.js";
+import { authApi } from "../../services/api/index.js";
+import { Modal, StatsGrid } from "../../shared/ui/index.js";
+import ProfileIdentityHeader from "./components/ProfileIdentityHeader.jsx";
 
 export default function PublicProfileModal({ userId, onClose }) {
   const [profile, setProfile] = useState(null);
@@ -41,39 +37,12 @@ export default function PublicProfileModal({ userId, onClose }) {
       {loading ? (
         <div className="alert-box alert-info">Ładowanie profilu...</div>
       ) : error ? (
-        <div className="alert-box alert-error">{error}</div>
+        <div className="alert-box alert-error" role="alert">
+          {error}
+        </div>
       ) : profile ? (
         <div className="stack-md">
-          <div className="profile-identity">
-            <Avatar src={getMediaUrl(profile.avatar_media_id)} name={titleName} size="md" />
-            <div>
-              <div className="profile-name-row">
-                <span className="pill-badge pill-blue">
-                  {ACCOUNT_TYPE_LABELS[profile.account_type] || profile.account_type}
-                </span>
-                <span
-                  className={`pill-badge ${
-                    profile.verification_status === "BUSINESS_VERIFIED"
-                      ? "pill-green"
-                      : "pill-gray"
-                  }`}
-                >
-                  {VERIFICATION_STATUS_LABELS[profile.verification_status] ||
-                    profile.verification_status}
-                </span>
-              </div>
-              <div className="profile-meta-pills">
-                <span className="profile-meta-pill">👤 {profile.display_name}</span>
-                <span className="profile-meta-pill">📍 {profile.city || "Polska"}</span>
-                {profile.nip && <span className="profile-meta-pill">🏢 NIP: {profile.nip}</span>}
-                <span className="profile-meta-pill">
-                  {profile.supports_shipping
-                    ? `📦 Wysyłka PL • ${profile.service_radius_km} km`
-                    : `🚗 Odbiór do ${profile.service_radius_km} km`}
-                </span>
-              </div>
-            </div>
-          </div>
+          <ProfileIdentityHeader account={profile} showHeading={false} showFulfillment />
 
           <StatsGrid
             items={[

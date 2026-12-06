@@ -7,7 +7,6 @@ export default function BioField({
   onChange,
   maxLength = MAX_BIO_LENGTH,
   placeholder = "Napisz czym się zajmujesz i czego szukasz na platformie...",
-  templates = null,
   statusHint = null,
   meterTargetLen = 120,
   goodThreshold = 30,
@@ -45,21 +44,6 @@ export default function BioField({
       {statusHint && (
         <div className="field-hint-row">
           <span className={`hint-pill hint-${statusHint.type}`}>{statusHint.text}</span>
-        </div>
-      )}
-
-      {Array.isArray(templates) && templates.length > 0 && (
-        <div className="prompt-chip-row">
-          {templates.map((tpl) => (
-            <button
-              key={tpl.label}
-              type="button"
-              className="prompt-chip"
-              onClick={() => onChange(tpl.text)}
-            >
-              {tpl.label}
-            </button>
-          ))}
         </div>
       )}
     </div>

@@ -16,7 +16,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import settings
 from app.core.database import Base, PKType, UTCDateTime, UUIDType
-from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
+from app.core.enums import (
+    INITIAL_TRUST_SCORE,
+    AccountType,
+    TrustTier,
+    UserRole,
+    VerificationStatus,
+)
 
 
 class User(Base):
@@ -77,7 +83,9 @@ class User(Base):
         String(24), nullable=False, default=VerificationStatus.UNVERIFIED.value
     )
     verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, default=None)
-    trust_score: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=36)
+    trust_score: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=INITIAL_TRUST_SCORE
+    )
     trust_tier: Mapped[str] = mapped_column(String(24), nullable=False, default=TrustTier.NEW.value)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

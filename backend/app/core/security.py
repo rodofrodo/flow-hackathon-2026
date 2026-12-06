@@ -161,14 +161,7 @@ def get_optional_user(
     return user
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
-    cfg: Settings = Depends(get_app_settings),
-    db: Session = Depends(get_db),
-):
-    if credentials is None or not credentials.credentials:
-        raise unauthorized(ERR_AUTH_REQUIRED, "Wymagane uwierzytelnienie.")
-    user = get_optional_user(credentials=credentials, cfg=cfg, db=db)
+def get_current_user(user=Depends(get_optional_user)):
     if user is None:
         raise unauthorized(ERR_AUTH_REQUIRED, "Wymagane uwierzytelnienie.")
     return user

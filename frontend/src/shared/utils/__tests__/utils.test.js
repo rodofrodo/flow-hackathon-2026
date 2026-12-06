@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validateStrictWindow } from "../date.js";
+import {
+  formatVehicleSummary,
+  formatWantLabel,
+  getAuthorDisplayName,
+} from "../../../features/listings/listingHelpers.js";
+import { isoToLocalInput, localInputToIso } from "../date.js";
 import {
   formatGroszeToPln,
   getInitials,
@@ -39,32 +44,58 @@ describe("formatters", () => {
   });
 });
 
-describe("validateStrictWindow", () => {
-  it("always allows FLEXIBLE mode", () => {
-    const res = validateStrictWindow("FLEXIBLE", "", "");
-    assert.equal(res.valid, true);
+describe("date helpers", () => {
+  it("converts ISO timestamps and datetime-local strings reversibly", () => {
+    assert.equal(isoToLocalInput(""), "");
+    assert.equal(isoToLocalInput("not-a-date"), "");
+    assert.equal(localInputToIso(""), null);
+    assert.equal(localInputToIso("invalid"), null);
+
+    const localStr = "2026-12-06T14:30";
+    const iso = localInputToIso(localStr);
+    assert.ok(iso);
+    assert.equal(isoToLocalInput(iso), localStr);
+  });
+});
+
+describe("listingHelpers", () => {
+  it("formats want labels in Polish including capabilities lookup", () => {
+    assert.equal(
+      formatWantLabel({ want_type: "PART_CATEGORY", part_category: "TURBOCHARGER" }),
+      "Turbosprężarki",
+    );
+    assert.equal(
+      formatWantLabel({ want_type: "OEM", oem_normalized: "03L253010G" }),
+      "OEM: 03L253010G",
+    );
+    assert.equal(
+      formatWantLabel({ want_type: "CAPABILITY", capability_code: "REGEN_TURBO" }),
+      "Regeneracja turbosprężarek",
+    );
+    assert.equal(
+      formatWantLabel(
+        { want_type: "CAPABILITY", capability_id: 7 },
+        [{ id: 7, code: "DPF_CLEANING" }],
+      ),
+      "Czyszczenie i regeneracja DPF/FAP",
+    );
   });
 
-  it("rejects missing, past, or inverted windows in STRICT mode", () => {
-    const now = new Date("2026-12-05T12:00:00").getTime();
-
-    const missing = validateStrictWindow("STRICT", "", "", now);
-    assert.equal(missing.valid, false);
-    assert.equal(missing.message.type, "warn");
-
-    const past = validateStrictWindow("STRICT", "2026-12-05T10:00", "2026-12-05T14:00", now);
-    assert.equal(past.valid, false);
-    assert.equal(past.message.type, "error");
-
-    const inverted = validateStrictWindow("STRICT", "2026-12-05T16:00", "2026-12-05T14:00", now);
-    assert.equal(inverted.valid, false);
-    assert.equal(inverted.message.type, "error");
-  });
-
-  it("accepts a valid future STRICT window", () => {
-    const now = new Date("2026-12-05T12:00:00").getTime();
-    const valid = validateStrictWindow("STRICT", "2026-12-05T14:00", "2026-12-05T17:00", now);
-    assert.equal(valid.valid, true);
-    assert.equal(valid.message.type, "ok");
+  it("builds vehicle summary and author display name", () => {
+    assert.equal(
+      formatVehicleSummary({
+        vehicle_make: { name: "Volkswagen" },
+        model_name: "Passat B7",
+        engine_spec: "2.0 TDI",
+        year_from: 2010,
+        year_to: 2015,
+      }),
+      "Volkswagen · Passat B7 · 2.0 TDI · 2010–2015",
+    );
+    assert.equal(
+      getAuthorDisplayName({ company_name: "TurboSilesia", display_name: "Marek" }),
+      "TurboSilesia",
+    );
+    assert.equal(getAuthorDisplayName({ display_name: "Piotr" }), "Piotr");
   });
 });

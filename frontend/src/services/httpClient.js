@@ -15,7 +15,7 @@ export function clearAuthToken() {
   inMemoryAccessToken = "";
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message, status = 500, errorCode = "ERR_HTTP_ERROR", details = null) {
     super(message);
     this.name = "ApiError";

@@ -32,6 +32,7 @@ export default function OemRefsEditor({ oemRefs, onChange }) {
         <input
           type="text"
           className="auth-input flex-grow-md"
+          aria-label="Numer zamiennika lub referencja OEM"
           placeholder="np. 54399700136 lub 03L253056A"
           value={oemInput}
           onChange={(e) => setOemInput(e.target.value)}
@@ -43,8 +44,8 @@ export default function OemRefsEditor({ oemRefs, onChange }) {
           }}
         />
         <select
-          className="auth-input"
-          style={{ width: "auto", minWidth: "180px" }}
+          className="auth-input oem-ref-type-select"
+          aria-label="Typ numeru zamiennika"
           value={refType}
           onChange={(e) => setRefType(e.target.value)}
         >

@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react";
-import {
-  CAPABILITY_CATEGORY_LABELS,
-  CAPABILITY_CODE_LABELS,
-  PROFICIENCY_LEVEL_LABELS,
-} from "../../config/constants.js";
 import { authApi } from "../../services/api/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
 import { useWorkspace } from "../../state/workspaceContext.js";
+import BrandSpecializationsPicker from "./components/BrandSpecializationsPicker.jsx";
+import CapabilityCategoryGroup from "./components/CapabilityCategoryGroup.jsx";
 
 function toCapMap(capabilitiesList) {
   const capMap = {};
@@ -20,7 +17,13 @@ function toCapMap(capabilitiesList) {
 }
 
 export default function CapabilitiesManager() {
-  const { capabilities: allCapabilities, vehicleMakes, loadingRefs } = useReferenceData();
+  const {
+    capabilities: allCapabilities,
+    vehicleMakes,
+    loadingRefs,
+    refsError,
+    reloadRefs,
+  } = useReferenceData();
   const { myCapabilities, setMyCapabilities } = useWorkspace();
 
   const [draftCaps, setDraftCaps] = useState(null);
@@ -40,6 +43,7 @@ export default function CapabilitiesManager() {
 
   const selectedCaps = draftCaps ?? savedCaps;
   const selectedMakeIds = draftMakeIds ?? savedMakeIds;
+  const isDirty = draftCaps !== null || draftMakeIds !== null;
 
   const groupedCapabilities = useMemo(() => {
     const groups = new Map();
@@ -89,6 +93,13 @@ export default function CapabilitiesManager() {
     });
   }
 
+  function handleResetDraft() {
+    setDraftCaps(null);
+    setDraftMakeIds(null);
+    setError("");
+    setNotice("");
+  }
+
   async function handleSave() {
     setSaving(true);
     setNotice("");
@@ -125,21 +136,48 @@ export default function CapabilitiesManager() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          disabled={saving || loadingRefs}
-          onClick={handleSave}
-        >
-          {saving ? "Zapisywanie..." : "Zapisz specjalizacje i marki"}
-        </button>
+        <div className="flex-row-sm">
+          {isDirty && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={saving}
+              onClick={handleResetDraft}
+            >
+              Cofnij zmiany
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={saving || loadingRefs || Boolean(refsError) || !isDirty}
+            onClick={handleSave}
+          >
+            {saving ? "Zapisywanie..." : "Zapisz specjalizacje i marki"}
+          </button>
+        </div>
       </div>
 
-      {notice && <div className="alert-box alert-success">{notice}</div>}
-      {error && <div className="alert-box alert-error">{error}</div>}
+      {notice && (
+        <div className="alert-box alert-success" role="status">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="alert-box alert-error" role="alert">
+          {error}
+        </div>
+      )}
 
       {loadingRefs ? (
         <div className="alert-box alert-info">Ładowanie katalogu specjalizacji i marek...</div>
+      ) : refsError ? (
+        <div className="alert-box alert-error flex-between" role="alert">
+          <span>{refsError}</span>
+          <button type="button" className="btn btn-sm" onClick={reloadRefs}>
+            Spróbuj ponownie
+          </button>
+        </div>
       ) : (
         <>
           <div className="mb-md">
@@ -148,91 +186,23 @@ export default function CapabilitiesManager() {
             </div>
             <div className="stack-md">
               {groupedCapabilities.map(([category, caps]) => (
-                <div key={category} className="capability-group-box">
-                  <div className="text-sm font-bold mb-xs">
-                    {CAPABILITY_CATEGORY_LABELS[category] || category}
-                  </div>
-                  <div className="chip-grid">
-                    {caps.map((cap) => {
-                      const activeEntry = selectedCaps[cap.id];
-                      const isSelected = Boolean(activeEntry);
-                      return (
-                        <div
-                          key={cap.id}
-                          className={`capability-item-card ${isSelected ? "selected" : ""}`}
-                        >
-                          <div className="flex-between">
-                            <button
-                              type="button"
-                              className={`chip-toggle-btn ${isSelected ? "active" : ""}`}
-                              onClick={() => toggleCapability(cap.id)}
-                            >
-                              {isSelected ? "✓ " : "+ "}
-                              {CAPABILITY_CODE_LABELS[cap.code] || cap.code}
-                            </button>
-                          </div>
-
-                          {isSelected && (
-                            <div className="capability-controls-row">
-                              <select
-                                className="auth-input auth-input-compact"
-                                aria-label={`Poziom biegłości dla ${CAPABILITY_CODE_LABELS[cap.code] || cap.code}`}
-                                value={activeEntry.proficiency_level}
-                                onChange={(e) =>
-                                  updateCapabilityField(cap.id, {
-                                    proficiency_level: Number(e.target.value),
-                                  })
-                                }
-                              >
-                                {[1, 2, 3, 4, 5].map((lvl) => (
-                                  <option key={lvl} value={lvl}>
-                                    {PROFICIENCY_LEVEL_LABELS[lvl]}
-                                  </option>
-                                ))}
-                              </select>
-
-                              <label className="inline-checkbox">
-                                <input
-                                  type="checkbox"
-                                  checked={activeEntry.is_active}
-                                  onChange={(e) =>
-                                    updateCapabilityField(cap.id, { is_active: e.target.checked })
-                                  }
-                                />
-                                <span>Aktywna w tle</span>
-                              </label>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <CapabilityCategoryGroup
+                  key={category}
+                  category={category}
+                  capabilities={caps}
+                  selectedCaps={selectedCaps}
+                  onToggleCapability={toggleCapability}
+                  onUpdateCapabilityField={updateCapabilityField}
+                />
               ))}
             </div>
           </div>
 
-          <div>
-            <div className="field-label mb-sm">
-              Obsługiwane marki pojazdów ({selectedMakeIds.length})
-            </div>
-            <div className="chip-grid">
-              {vehicleMakes.map((make) => {
-                const selected = selectedMakeIds.includes(make.id);
-                return (
-                  <button
-                    key={make.id}
-                    type="button"
-                    className={`chip-toggle-btn ${selected ? "active" : ""}`}
-                    onClick={() => toggleBrand(make.id)}
-                  >
-                    {selected ? "✓ " : ""}
-                    {make.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <BrandSpecializationsPicker
+            vehicleMakes={vehicleMakes}
+            selectedMakeIds={selectedMakeIds}
+            onToggleBrand={toggleBrand}
+          />
         </>
       )}
     </section>

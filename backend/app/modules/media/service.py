@@ -1,6 +1,5 @@
 import io
 import uuid
-from datetime import UTC, datetime
 
 from fastapi import UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -19,10 +18,25 @@ from app.core.errors import (
     unprocessable,
 )
 from app.core.storage import get_storage_backend
+from app.core.time import utcnow
+from app.modules.listings.models import Listing
 from app.modules.media.models import MediaAsset
 from app.modules.media.schemas import MediaAssetResponse
 
 _MAX_IMAGE_DIMENSION = 1920
+
+
+def _parse_media_uuid(media_id: str) -> str:
+    try:
+        return str(uuid.UUID(media_id.strip()))
+    except (ValueError, AttributeError) as exc:
+        raise not_found(ERR_NOT_FOUND, "Nie znaleziono pliku multimedialnego.") from exc
+
+
+def _format_max_upload_size(max_bytes: int) -> str:
+    if max_bytes >= 1024 * 1024:
+        return f"{max_bytes // (1024 * 1024)} MB"
+    return f"{max(1, max_bytes // 1024)} KB"
 
 
 def _detect_magic_image_type(raw_bytes: bytes) -> str | None:
@@ -91,19 +105,17 @@ async def upload_media_asset(
     listing_id: int | None = None,
     sort_order: int = 0,
 ) -> MediaAssetResponse:
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(cfg.media_max_bytes + 1)
     if not raw_bytes:
         raise bad_request(ERR_MEDIA_INVALID_TYPE, "Przesłany plik jest pusty.")
     if len(raw_bytes) > cfg.media_max_bytes:
         raise unprocessable(
             ERR_MEDIA_TOO_LARGE,
-            f"Maksymalny rozmiar pliku to {cfg.media_max_bytes // (1024 * 1024)} MB.",
+            f"Maksymalny rozmiar pliku to {_format_max_upload_size(cfg.media_max_bytes)}.",
             {"file": "Plik przekracza dopuszczalny rozmiar."},
         )
 
     if listing_id is not None:
-        from app.modules.listings.models import Listing
-
         listing = db.query(Listing).filter(Listing.id == listing_id).first()
         if listing is None:
             raise not_found(ERR_NOT_FOUND, "Nie znaleziono ogłoszenia.")
@@ -133,16 +145,22 @@ async def upload_media_asset(
         width=width,
         height=height,
         sort_order=max(0, sort_order),
-        created_at=datetime.now(UTC),
+        created_at=utcnow(),
     )
-    db.add(asset)
-    db.commit()
-    db.refresh(asset)
+    try:
+        db.add(asset)
+        db.commit()
+        db.refresh(asset)
+    except Exception:
+        db.rollback()
+        storage.delete(storage_key)
+        raise
     return media_to_response(asset)
 
 
 def get_media_bytes(db: Session, media_id: str, cfg: Settings) -> tuple[MediaAsset, bytes]:
-    asset = db.query(MediaAsset).filter(MediaAsset.id == media_id).first()
+    normalized_id = _parse_media_uuid(media_id)
+    asset = db.query(MediaAsset).filter(MediaAsset.id == normalized_id).first()
     if asset is None:
         raise not_found(ERR_NOT_FOUND, "Nie znaleziono pliku multimedialnego.")
     storage = get_storage_backend(cfg)
@@ -158,7 +176,8 @@ def delete_media_asset(
     is_admin: bool,
     cfg: Settings,
 ) -> dict[str, str]:
-    asset = db.query(MediaAsset).filter(MediaAsset.id == media_id).first()
+    normalized_id = _parse_media_uuid(media_id)
+    asset = db.query(MediaAsset).filter(MediaAsset.id == normalized_id).first()
     if asset is None:
         raise not_found(ERR_NOT_FOUND, "Nie znaleziono pliku multimedialnego.")
     if asset.owner_id != actor_id and not is_admin:
@@ -168,11 +187,21 @@ def delete_media_asset(
     db.delete(asset)
     db.commit()
     get_storage_backend(cfg).delete(storage_key)
-    return {"status": "deleted", "id": media_id}
+    return {"status": "deleted", "id": normalized_id}
+
+
+def delete_media_files(storage_keys: list[str], cfg: Settings) -> None:
+    """Best-effort cleanup of stored media files after cascading listing deletion."""
+    if not storage_keys:
+        return
+    storage = get_storage_backend(cfg)
+    for key in storage_keys:
+        storage.delete(key)
 
 
 def verify_owned_media(db: Session, owner_id: int, media_id: str) -> MediaAsset:
-    asset = db.query(MediaAsset).filter(MediaAsset.id == media_id).first()
+    normalized_id = _parse_media_uuid(media_id)
+    asset = db.query(MediaAsset).filter(MediaAsset.id == normalized_id).first()
     if asset is None:
         raise not_found(ERR_NOT_FOUND, "Nie znaleziono pliku multimedialnego.")
     if asset.owner_id != owner_id:
@@ -187,7 +216,7 @@ def sync_listing_media(
     media_ids: list[str],
     max_per_listing: int = 5,
 ) -> list[MediaAsset]:
-    unique_ids = list(dict.fromkeys(media_ids))
+    unique_ids = list(dict.fromkeys(_parse_media_uuid(mid) for mid in media_ids))
     if len(unique_ids) > max_per_listing:
         raise unprocessable(
             ERR_MEDIA_LIMIT_EXCEEDED,
@@ -200,9 +229,21 @@ def sync_listing_media(
         if str(asset.id) not in unique_ids:
             asset.listing_id = None
 
+    if not unique_ids:
+        return []
+
+    assets_by_id = {
+        str(row.id): row
+        for row in db.query(MediaAsset).filter(MediaAsset.id.in_(unique_ids)).all()
+    }
+
     attached: list[MediaAsset] = []
     for idx, media_id in enumerate(unique_ids):
-        asset = verify_owned_media(db, owner_id, media_id)
+        asset = assets_by_id.get(media_id)
+        if asset is None:
+            raise not_found(ERR_NOT_FOUND, "Nie znaleziono pliku multimedialnego.")
+        if asset.owner_id != owner_id:
+            raise forbidden(ERR_FORBIDDEN, "Brak uprawnień do użycia tego pliku.")
         if asset.listing_id is not None and asset.listing_id != listing_id:
             raise forbidden(ERR_FORBIDDEN, "Zdjęcie jest już przypisane do innego ogłoszenia.")
         asset.listing_id = listing_id
@@ -224,6 +265,5 @@ def list_media_for_listings(
     )
     grouped: dict[int, list[MediaAssetResponse]] = {lid: [] for lid in listing_ids}
     for row in rows:
-        if row.listing_id is not None:
-            grouped.setdefault(row.listing_id, []).append(media_to_response(row))
+        grouped[row.listing_id].append(media_to_response(row))
     return grouped

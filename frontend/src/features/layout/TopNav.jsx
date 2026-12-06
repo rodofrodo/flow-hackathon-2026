@@ -21,6 +21,7 @@ export default function TopNav({ activeTab, onSelectTab, user, myListingsCount =
             key={tab.id}
             type="button"
             className={`nav-tab ${activeTab === tab.id ? "active" : ""}`}
+            aria-current={activeTab === tab.id ? "page" : undefined}
             onClick={() => onSelectTab(tab.id)}
           >
             <span>{tab.label}</span>

@@ -1,21 +1,14 @@
 import { useMemo, useState } from "react";
-import {
-  LISTING_STATUS_META,
-  LISTING_TYPE_LABELS,
-  PART_CATEGORY_LABELS,
-  PART_CONDITION_LABELS,
-} from "../../config/constants.js";
-import { getMediaUrl, listingsApi } from "../../services/api/index.js";
+import { listingsApi } from "../../services/api/index.js";
 import { useAsyncAction } from "../../shared/hooks/index.js";
 import {
   AuthRequiredCard,
-  ConfirmActionButton,
   EmptyStateCard,
   FilterToolbar,
   StatsGrid,
 } from "../../shared/ui/index.js";
-import { formatDateTime, formatGroszeToPln } from "../../shared/utils/index.js";
 import EditListingModal from "./EditListingModal.jsx";
+import MyListingItemCard from "./components/MyListingItemCard.jsx";
 
 const FILTER_TABS = [
   { id: "ALL", label: "Wszystkie" },
@@ -55,7 +48,9 @@ export default function MyListingsView({
     return myListings.filter((l) => {
       if (filterTab === "ACTIVE" && l.status !== "ACTIVE") return false;
       if (filterTab === "DRAFT" && l.status !== "DRAFT") return false;
-      if (filterTab === "INACTIVE" && (l.status === "ACTIVE" || l.status === "DRAFT")) return false;
+      if (filterTab === "INACTIVE" && (l.status === "ACTIVE" || l.status === "DRAFT")) {
+        return false;
+      }
       if (!q) return true;
       return (
         l.title?.toLowerCase().includes(q) ||
@@ -131,8 +126,16 @@ export default function MyListingsView({
         )}
       </section>
 
-      {action.notice && <div className="alert-box alert-success">{action.notice}</div>}
-      {action.error && <div className="alert-box alert-error">{action.error}</div>}
+      {action.notice && (
+        <div className="alert-box alert-success" role="status">
+          {action.notice}
+        </div>
+      )}
+      {action.error && (
+        <div className="alert-box alert-error" role="alert">
+          {action.error}
+        </div>
+      )}
 
       {myListings.length === 0 ? (
         <EmptyStateCard
@@ -154,127 +157,23 @@ export default function MyListingsView({
         />
       ) : (
         <div className="stack-lg">
-          {filtered.map((listing) => {
-            const stMeta = LISTING_STATUS_META[listing.status] || {
-              label: listing.status,
-              className: "pill-gray",
-            };
-            const isBusy = action.busyId === listing.id;
-            const cover = listing.media?.[0];
-            const canEdit = listing.status !== "COMPLETED";
-
-            return (
-              <article key={listing.id} className="my-listing-card">
-                <div className="listing-card-body-row">
-                  {cover && (
-                    <div className="listing-cover-box" onClick={() => onOpenDetail?.(listing)}>
-                      <img
-                        src={cover.url || getMediaUrl(cover.id)}
-                        alt={listing.title}
-                        className="listing-cover-img"
-                      />
-                    </div>
-                  )}
-
-                  <div className="listing-main-col">
-                    <div className="listing-card-top">
-                      <div className="flex-row">
-                        <span className={`pill-badge ${stMeta.className}`}>{stMeta.label}</span>
-                        <span className="pill-badge pill-gray">
-                          {LISTING_TYPE_LABELS[listing.listing_type] || listing.listing_type}
-                        </span>
-                        <span className="pill-badge pill-gray">
-                          {PART_CATEGORY_LABELS[listing.part_category] || listing.part_category}
-                        </span>
-                        {listing.urgency_mode === "URGENT" && (
-                          <span className="pill-badge pill-red">
-                            ⏰ Do {formatDateTime(listing.available_until)}
-                          </span>
-                        )}
-                      </div>
-
-                      <strong className="text-sm">
-                        {formatGroszeToPln(listing.estimated_value_grosze)}
-                      </strong>
-                    </div>
-
-                    <div>
-                      <h3 className="card-title-md">{listing.title}</h3>
-                      <div className="flex-row text-xs text-muted mt-xs">
-                        <span>{PART_CONDITION_LABELS[listing.condition] || listing.condition}</span>
-                        {listing.oem_number && <span>• OEM: {listing.oem_number}</span>}
-                        <span>• Zdjęcia: {listing.media?.length || 0}/5</span>
-                        <span>• 📍 {listing.city}</span>
-                      </div>
-                    </div>
-
-                    <div className="my-listing-actions">
-                      <div className="flex-row">
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => onOpenDetail?.(listing)}
-                        >
-                          Podgląd
-                        </button>
-                        {canEdit && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={isBusy}
-                            onClick={() => setEditingListing(listing)}
-                          >
-                            ✏️ Edytuj
-                          </button>
-                        )}
-                        {listing.status === "ACTIVE" ? (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={isBusy}
-                            onClick={() => handleStatusChange(listing, "PAUSED")}
-                          >
-                            ⏸ Wstrzymaj
-                          </button>
-                        ) : canEdit && listing.status !== "EXPIRED" ? (
-                          <button
-                            type="button"
-                            className="btn btn-success btn-sm"
-                            disabled={isBusy}
-                            onClick={() => handleStatusChange(listing, "ACTIVE")}
-                          >
-                            ▶ Aktywuj
-                          </button>
-                        ) : null}
-                        {listing.status !== "ARCHIVED" && canEdit && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={isBusy}
-                            onClick={() => handleStatusChange(listing, "ARCHIVED")}
-                          >
-                            Archiwizuj
-                          </button>
-                        )}
-                        <ConfirmActionButton
-                          label="🗑 Usuń"
-                          confirmLabel="Potwierdź usunięcie"
-                          busyLabel="Usuwanie..."
-                          busy={isBusy}
-                          onConfirm={() => handleDelete(listing)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          {filtered.map((listing) => (
+            <MyListingItemCard
+              key={listing.id}
+              listing={listing}
+              isBusy={action.busyId === listing.id}
+              onOpenDetail={onOpenDetail}
+              onEdit={setEditingListing}
+              onStatusChange={handleStatusChange}
+              onDelete={handleDelete}
+            />
+          ))}
         </div>
       )}
 
       {editingListing && (
         <EditListingModal
+          key={editingListing.id}
           listing={editingListing}
           user={user}
           onClose={() => setEditingListing(null)}

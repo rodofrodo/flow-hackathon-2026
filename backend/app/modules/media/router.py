@@ -1,11 +1,7 @@
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, File, Form, Response, UploadFile, status
 
-from app.core.config import Settings
-from app.core.database import get_db
+from app.core.deps import AppSettings, CurrentUser, DbSession
 from app.core.enums import UserRole
-from app.core.security import get_app_settings, get_current_user
-from app.modules.identity.models import User
 from app.modules.media import service
 from app.modules.media.schemas import MediaAssetResponse
 
@@ -14,12 +10,12 @@ router = APIRouter(prefix="/api/v1/media", tags=["media"])
 
 @router.post("/upload", response_model=MediaAssetResponse, status_code=status.HTTP_201_CREATED)
 async def upload_media(
+    current_user: CurrentUser,
+    cfg: AppSettings,
+    db: DbSession,
     file: UploadFile = File(...),
     listing_id: int | None = Form(default=None),
-    sort_order: int = Form(default=0),
-    current_user: User = Depends(get_current_user),
-    cfg: Settings = Depends(get_app_settings),
-    db: Session = Depends(get_db),
+    sort_order: int = Form(default=0, ge=0, le=32767),
 ):
     return await service.upload_media_asset(
         db=db,
@@ -32,11 +28,7 @@ async def upload_media(
 
 
 @router.get("/{media_id}")
-def get_media(
-    media_id: str,
-    cfg: Settings = Depends(get_app_settings),
-    db: Session = Depends(get_db),
-):
+def get_media(media_id: str, cfg: AppSettings, db: DbSession):
     asset, content = service.get_media_bytes(db, media_id, cfg)
     return Response(
         content=content,
@@ -48,9 +40,9 @@ def get_media(
 @router.delete("/{media_id}")
 def delete_media(
     media_id: str,
-    current_user: User = Depends(get_current_user),
-    cfg: Settings = Depends(get_app_settings),
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
+    cfg: AppSettings,
+    db: DbSession,
 ):
     return service.delete_media_asset(
         db=db,

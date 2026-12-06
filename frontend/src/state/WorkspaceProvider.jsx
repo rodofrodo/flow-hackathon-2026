@@ -30,16 +30,33 @@ async function fetchUserData() {
   };
 }
 
+async function loadWorkspaceSnapshot(knownUser = undefined) {
+  const currentUser = knownUser !== undefined ? knownUser : await restoreSessionUser();
+  if (!currentUser) {
+    return {
+      currentUser: null,
+      myCapabilities: EMPTY_CAPABILITIES,
+      myListings: [],
+    };
+  }
+  const extra = await fetchUserData();
+  return {
+    currentUser,
+    myCapabilities: extra.myCapabilities,
+    myListings: extra.myListings,
+  };
+}
+
 export default function WorkspaceProvider({ children }) {
   const [user, setUser] = useState(null);
   const [myCapabilities, setMyCapabilities] = useState(EMPTY_CAPABILITIES);
   const [myListings, setMyListings] = useState([]);
   const [loadingSession, setLoadingSession] = useState(true);
 
-  const refreshMyCapabilities = useCallback(async () => {
-    const caps = await authApi.getMyCapabilities().catch(() => EMPTY_CAPABILITIES);
-    setMyCapabilities(caps || EMPTY_CAPABILITIES);
-    return caps || EMPTY_CAPABILITIES;
+  const applySnapshot = useCallback((snapshot) => {
+    setUser(snapshot.currentUser);
+    setMyCapabilities(snapshot.myCapabilities);
+    setMyListings(snapshot.myListings);
   }, []);
 
   const refreshMyListings = useCallback(async () => {
@@ -49,47 +66,31 @@ export default function WorkspaceProvider({ children }) {
     return list;
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
-    try {
-      const currentUser = await restoreSessionUser();
-      setUser(currentUser);
-      if (currentUser) {
-        const extra = await fetchUserData();
-        setMyCapabilities(extra.myCapabilities);
-        setMyListings(extra.myListings);
-      } else {
-        setMyCapabilities(EMPTY_CAPABILITIES);
-        setMyListings([]);
+  const refreshWorkspace = useCallback(
+    async (knownUser = undefined) => {
+      try {
+        const snapshot = await loadWorkspaceSnapshot(knownUser);
+        applySnapshot(snapshot);
+      } finally {
+        setLoadingSession(false);
       }
-    } finally {
-      setLoadingSession(false);
-    }
-  }, []);
+    },
+    [applySnapshot],
+  );
 
   useEffect(() => {
     let active = true;
-    (async () => {
-      try {
-        const currentUser = await restoreSessionUser();
-        if (!active) return;
-        setUser(currentUser);
-        if (currentUser) {
-          const extra = await fetchUserData();
-          if (!active) return;
-          setMyCapabilities(extra.myCapabilities);
-          setMyListings(extra.myListings);
-        } else {
-          setMyCapabilities(EMPTY_CAPABILITIES);
-          setMyListings([]);
-        }
-      } finally {
+    loadWorkspaceSnapshot()
+      .then((snapshot) => {
+        if (active) applySnapshot(snapshot);
+      })
+      .finally(() => {
         if (active) setLoadingSession(false);
-      }
-    })();
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [applySnapshot]);
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => null);
@@ -105,9 +106,7 @@ export default function WorkspaceProvider({ children }) {
       myCapabilities,
       setMyCapabilities,
       myListings,
-      setMyListings,
       loadingSession,
-      refreshMyCapabilities,
       refreshMyListings,
       refreshWorkspace,
       logout,
@@ -117,12 +116,11 @@ export default function WorkspaceProvider({ children }) {
       myCapabilities,
       myListings,
       loadingSession,
-      refreshMyCapabilities,
       refreshMyListings,
       refreshWorkspace,
       logout,
     ],
   );
 
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }
