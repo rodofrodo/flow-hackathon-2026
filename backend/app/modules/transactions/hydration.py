@@ -40,6 +40,7 @@ def to_party_summary(user: User) -> ProposalPartySummary:
         account_type=AccountType(user.account_type),
         display_name=user.display_name,
         company_name=user.company_name,
+        avatar_media_id=user.avatar_media_id,
         verification_status=VerificationStatus(user.verification_status),
         trust_score=user.trust_score,
         trust_tier=TrustTier(user.trust_tier),

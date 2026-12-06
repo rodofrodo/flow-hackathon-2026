@@ -1,66 +1,78 @@
 import {
-  ALLOWED_CONDITIONS_BY_TYPE,
+  CAPABILITY_CATEGORY_LABELS,
+  CAPABILITY_CODE_LABELS,
+  LEGACY_HIDDEN_CAPABILITY_CODES,
   LISTING_PART_CATEGORY_GROUPS,
-  LISTING_TYPE_LABELS,
   MAX_DESCRIPTION_LENGTH,
   PART_CATEGORY_LABELS,
-  PART_CONDITION_LABELS,
 } from "../../../config/constants.js";
 
-const TYPE_DESCRIPTIONS = {
-  PART_WORKING: "Używana, po regeneracji lub nowa",
-  PART_CORE: "Uszkodzona lub z demontażu",
-  SERVICE: "Diagnostyka, regeneracja, naprawa",
-};
+const OFFER_KIND_OPTIONS = [
+  {
+    key: "PART",
+    title: "Część samochodowa",
+    description: "Nowa, używana, po regeneracji lub uszkodzona",
+  },
+  {
+    key: "SERVICE",
+    title: "Usługa motoryzacyjna",
+    description: "Diagnostyka, regeneracja, naprawa lub serwis",
+  },
+];
 
-const TITLE_PLACEHOLDERS = {
-  PART_WORKING: "np. Turbosprężarka po regeneracji 2.0 TDI CFFB (03L253010G)",
-  PART_CORE: "np. Turbosprężarka 2.0 TDI CFFB do regeneracji (03L253016T)",
-  SERVICE: "np. Kodowanie sterowników ECU i adaptacje VAG (Gliwice / wysyłkowo)",
-};
+function groupCapabilities(capabilities) {
+  const groups = new Map();
+  for (const cap of capabilities) {
+    if (!cap || LEGACY_HIDDEN_CAPABILITY_CODES.includes(cap.code)) continue;
+    const category = cap.category || "OTHER";
+    if (!groups.has(category)) {
+      groups.set(category, []);
+    }
+    groups.get(category).push(cap);
+  }
+  return Array.from(groups.entries()).map(([category, items]) => ({
+    category,
+    label: CAPABILITY_CATEGORY_LABELS[category] || category,
+    items,
+  }));
+}
 
 export default function ListingCoreFieldsSection({
   form,
-  user,
+  capabilities = [],
   isEdit,
   idPrefix,
   onFieldChange,
   onListingTypeChange,
 }) {
-  const isBusiness = user?.account_type === "BUSINESS";
-  const showServiceOption = isBusiness || form.listingType === "SERVICE";
-  const visibleTypes = showServiceOption
-    ? ["PART_WORKING", "PART_CORE", "SERVICE"]
-    : ["PART_WORKING", "PART_CORE"];
-
-  const allowedConditions = ALLOWED_CONDITIONS_BY_TYPE[form.listingType] || [];
   const isService = form.listingType === "SERVICE";
+  const capabilityGroups = isService ? groupCapabilities(capabilities) : [];
 
   return (
     <div className="stack-md">
       <div>
         <div className="field-label mb-xs">Co chcesz wystawić?</div>
-        <div className="lf-type-grid" role="group" aria-label="Typ ogłoszenia">
-          {visibleTypes.map((typeKey) => {
-            const active = form.listingType === typeKey;
+        <div className="lf-type-grid" role="group" aria-label="Rodzaj ogłoszenia">
+          {OFFER_KIND_OPTIONS.map((opt) => {
+            const active = opt.key === "SERVICE" ? isService : !isService;
             return (
               <button
-                key={typeKey}
+                key={opt.key}
                 type="button"
                 disabled={isEdit}
                 aria-pressed={active}
                 className={`lf-type-card ${active ? "active" : ""}`}
-                onClick={() => onListingTypeChange(typeKey)}
+                onClick={() => onListingTypeChange(opt.key)}
               >
-                <span className="lf-type-title">{LISTING_TYPE_LABELS[typeKey]}</span>
-                <span className="lf-type-desc">{TYPE_DESCRIPTIONS[typeKey]}</span>
+                <span className="lf-type-title">{opt.title}</span>
+                <span className="lf-type-desc">{opt.description}</span>
               </button>
             );
           })}
         </div>
         {isEdit && (
           <div className="text-xs text-subtle mt-xs">
-            Typ ogłoszenia jest stały po utworzeniu.
+            Rodzaj ogłoszenia (część / usługa) jest stały po utworzeniu.
           </div>
         )}
       </div>
@@ -74,63 +86,73 @@ export default function ListingCoreFieldsSection({
           type="text"
           className="auth-input"
           maxLength={160}
-          placeholder={TITLE_PLACEHOLDERS[form.listingType] || TITLE_PLACEHOLDERS.PART_WORKING}
+          placeholder={
+            isService
+              ? "np. Kodowanie sterowników ECU i adaptacje VAG (Gliwice / wysyłkowo)"
+              : "np. Turbosprężarka po regeneracji 2.0 TDI CFFB (03L253010G)"
+          }
           value={form.title}
           onChange={(e) => onFieldChange("title", e.target.value)}
           required
         />
       </div>
 
-      {!isService && (
-        <div className="auth-grid-2">
-          <div className="field-group">
-            <label className="field-label" htmlFor={`${idPrefix}-category`}>
-              Kategoria części *
-            </label>
-            <select
-              id={`${idPrefix}-category`}
-              className="auth-input"
-              value={form.partCategory}
-              onChange={(e) => onFieldChange("partCategory", e.target.value)}
-            >
-              {LISTING_PART_CATEGORY_GROUPS.map((group) => (
-                <optgroup key={group.id} label={group.label}>
-                  {group.categories.map((catKey) => (
-                    <option key={catKey} value={catKey}>
-                      {PART_CATEGORY_LABELS[catKey] || catKey}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-
-          <div className="field-group">
-            <div className="field-label">Stan części *</div>
-            <div className="chip-grid" role="group" aria-label="Stan części">
-              {allowedConditions.map((condKey) => {
-                const selected = form.condition === condKey;
-                return (
-                  <button
-                    key={condKey}
-                    type="button"
-                    aria-pressed={selected}
-                    className={`chip-toggle-btn ${selected ? "active" : ""}`}
-                    onClick={() => onFieldChange("condition", condKey)}
-                  >
-                    {PART_CONDITION_LABELS[condKey] || condKey}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+      {isService ? (
+        <div className="field-group">
+          <label className="field-label" htmlFor={`${idPrefix}-service-type`}>
+            Rodzaj usługi
+          </label>
+          <select
+            id={`${idPrefix}-service-type`}
+            className="auth-input"
+            value={form.checklist?.service_type || ""}
+            onChange={(e) =>
+              onFieldChange("checklist", {
+                ...form.checklist,
+                service_type: e.target.value,
+              })
+            }
+          >
+            <option value="">Inna usługa motoryzacyjna</option>
+            {capabilityGroups.map((group) => (
+              <optgroup key={group.category} label={group.label}>
+                {group.items.map((cap) => (
+                  <option key={cap.id} value={cap.code}>
+                    {CAPABILITY_CODE_LABELS[cap.code] || cap.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <div className="field-group">
+          <label className="field-label" htmlFor={`${idPrefix}-category`}>
+            Kategoria części *
+          </label>
+          <select
+            id={`${idPrefix}-category`}
+            className="auth-input"
+            value={form.partCategory}
+            onChange={(e) => onFieldChange("partCategory", e.target.value)}
+          >
+            {LISTING_PART_CATEGORY_GROUPS.map((group) => (
+              <optgroup key={group.id} label={group.label}>
+                {group.categories.map((catKey) => (
+                  <option key={catKey} value={catKey}>
+                    {PART_CATEGORY_LABELS[catKey] || catKey}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
       )}
 
       <div className="field-group">
         <div className="flex-between mb-xs">
           <label className="field-label mb-0" htmlFor={`${idPrefix}-description`}>
-            Opis (opcjonalnie)
+            Opis ogłoszenia (opcjonalnie)
           </label>
           <span className="text-2xs text-subtle">
             {form.description.length}/{MAX_DESCRIPTION_LENGTH}
@@ -143,7 +165,7 @@ export default function ListingCoreFieldsSection({
           placeholder={
             isService
               ? "Opisz zakres usługi, obsługiwane sterowniki/układy i warunki realizacji..."
-              : "Opisz stan techniczny, przebieg, powód demontażu lub dodatkowe informacje..."
+              : "Opisz ogólne informacje o części, zastosowanie lub historię montażu..."
           }
           value={form.description}
           onChange={(e) => onFieldChange("description", e.target.value)}

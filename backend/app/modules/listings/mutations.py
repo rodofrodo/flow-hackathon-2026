@@ -2,7 +2,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.enums import (
-    AccountType,
     ListingStatus,
     ListingType,
     PartCategory,
@@ -128,15 +127,6 @@ def create_listing(
     data: ListingCreateRequest,
     cfg: Settings,
 ) -> ListingResponse:
-    if (
-        data.listing_type == ListingType.SERVICE
-        and current_user.account_type != AccountType.BUSINESS.value
-    ):
-        raise forbidden(
-            ERR_FORBIDDEN,
-            "Usługi warsztatowe mogą wystawiać wyłącznie konta firmowe (B2B).",
-        )
-
     assert data.part_category is not None
     _validate_vehicle_make(db, data.vehicle_make_id)
     _validate_wants_capabilities(db, data.wants)
@@ -328,6 +318,15 @@ def update_listing(
         )
 
     fields_set = data.model_fields_set
+    if "listing_type" in fields_set and data.listing_type is not None:
+        if (listing.listing_type == ListingType.SERVICE.value) != (
+            data.listing_type == ListingType.SERVICE
+        ):
+            raise unprocessable(
+                detail="Nie można zmienić ogłoszenia między częścią a usługą.",
+                fields={"listing_type": "Niedozwolona zmiana typu ogłoszenia."},
+            )
+        listing.listing_type = data.listing_type.value
     if "vehicle_make_id" in fields_set:
         _validate_vehicle_make(db, data.vehicle_make_id)
         listing.vehicle_make_id = data.vehicle_make_id

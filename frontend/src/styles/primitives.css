@@ -464,6 +464,145 @@
   font-size: 11px;
 }
 
+.avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  padding: 2px;
+}
+
+.avatar-wrap-lg {
+  padding: 2.5px;
+}
+
+.avatar-wrap-xs {
+  padding: 1.5px;
+}
+
+.avatar-verified-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  animation: verifiedRingSpin 6s linear infinite;
+}
+
+.verified-business .avatar-verified-ring {
+  background: conic-gradient(
+    from 0deg,
+    #16a34a 0deg,
+    #4ade80 90deg,
+    #bbf7d0 180deg,
+    #22c55e 270deg,
+    #16a34a 360deg
+  );
+}
+
+.verified-contact .avatar-verified-ring {
+  background: conic-gradient(
+    from 0deg,
+    #0284c7 0deg,
+    #38bdf8 90deg,
+    #bae6fd 180deg,
+    #0ea5e9 270deg,
+    #0284c7 360deg
+  );
+}
+
+.avatar-verified-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  padding: 2px;
+  background-color: var(--color-surface);
+}
+
+.avatar-wrap-xs .avatar-verified-inner {
+  padding: 1.5px;
+}
+
+.avatar-verified-inner .avatar-circle-lg,
+.avatar-verified-inner .avatar-circle-md,
+.avatar-verified-inner .avatar-circle-sm,
+.avatar-verified-inner .avatar-circle-xs {
+  border: none;
+  box-shadow: none;
+}
+
+.avatar-verified-inner .avatar-circle-lg:hover,
+.avatar-verified-inner .avatar-circle-md:hover {
+  transform: none;
+}
+
+.avatar-verified-check {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: 19px;
+  height: 19px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}
+
+.avatar-verified-check svg {
+  width: 11px;
+  height: 11px;
+}
+
+.verified-business .avatar-verified-check {
+  background-color: #16a34a;
+}
+
+.verified-contact .avatar-verified-check {
+  background-color: #0284c7;
+}
+
+.avatar-wrap-lg .avatar-verified-check {
+  width: 24px;
+  height: 24px;
+  bottom: -5px;
+}
+
+.avatar-wrap-lg .avatar-verified-check svg {
+  width: 13px;
+  height: 13px;
+}
+
+.avatar-wrap-sm .avatar-verified-check {
+  width: 18px;
+  height: 18px;
+  bottom: -4px;
+}
+
+.avatar-wrap-sm .avatar-verified-check svg {
+  width: 10px;
+  height: 10px;
+}
+
+.avatar-wrap-xs .avatar-verified-check {
+  width: 13px;
+  height: 13px;
+  bottom: -3px;
+  border-width: 1.5px;
+}
+
+.avatar-wrap-xs .avatar-verified-check svg {
+  width: 8px;
+  height: 8px;
+}
+
 /* --- Bio Meter & Stats Grid --- */
 .bio-meter-track {
   width: 100%;
