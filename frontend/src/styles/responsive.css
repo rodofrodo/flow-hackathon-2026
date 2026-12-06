@@ -1,4 +1,39 @@
+@media (max-width: 860px) {
+  .feed-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .feed-search-bar {
+    position: static;
+  }
+
+  .feed-search-bar::before {
+    display: none;
+  }
+
+  .feed-sidebar {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    width: 100%;
+  }
+
+  .feed-sidebar-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 780px) {
+  .app-shell {
+    padding-top: 0;
+  }
+
+  .top-nav-bar {
+    position: sticky;
+    top: 0;
+  }
+
   .top-nav {
     grid-template-columns: auto auto;
     padding: 10px 16px;
@@ -50,6 +85,7 @@
 @media (max-width: 540px) {
   .auth-grid-2,
   .feed-advanced-grid,
+  .feed-sidebar-fields,
   .match-bar-grid {
     grid-template-columns: 1fr;
   }

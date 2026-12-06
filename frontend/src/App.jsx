@@ -53,6 +53,8 @@ export default function App() {
     setProposeListing(listing);
   }
 
+  const isFeedView = !loadingSession && !detailListing && activeTab === "listings";
+
   return (
     <div className="app-shell">
       <TopNav
@@ -60,10 +62,9 @@ export default function App() {
         isViewingDetail={Boolean(detailListing)}
         onSelectTab={handleSelectTab}
         user={user}
-        myListingsCount={myListings.length}
       />
 
-      <div className="app-container">
+      <div className={`app-container ${isFeedView ? "app-container-feed" : ""}`}>
         <div key={detailListing ? `detail-${detailListing.id}` : activeTab} className="view-transition">
           {loadingSession ? (
             <div className="profile-card">Przywracanie sesji użytkownika...</div>

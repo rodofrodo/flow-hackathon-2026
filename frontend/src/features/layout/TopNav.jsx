@@ -3,13 +3,12 @@ export default function TopNav({
   isViewingDetail = false,
   onSelectTab,
   user,
-  myListingsCount = 0,
 }) {
   const tabs = [
-    { id: "listings", label: "Ogłoszenia" },
-    { id: "my-listings", label: `Moje ogłoszenia (${myListingsCount})` },
-    { id: "create", label: "+ Dodaj ogłoszenie" },
-    { id: "proposals", label: "Propozycje" },
+    { id: "listings", label: "Ogłoszenia", requiresAuth: false },
+    { id: "my-listings", label: "Moje ogłoszenia", requiresAuth: true },
+    { id: "create", label: "Dodaj ogłoszenie", requiresAuth: true },
+    { id: "proposals", label: "Propozycje", requiresAuth: true },
   ];
 
   const userDisplay = user ? user.company_name || user.display_name : "";
@@ -27,14 +26,19 @@ export default function TopNav({
 
         <div className="top-nav-tabs">
           {tabs.map((tab) => {
-            const isActive = !isViewingDetail && activeTab === tab.id;
+            const isDisabled = !user && tab.requiresAuth;
+            const isActive = !isViewingDetail && !isDisabled && activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                className={`nav-tab ${isActive ? "active" : ""}`}
+                disabled={isDisabled}
+                title={isDisabled ? "Zaloguj się, aby skorzystać z tej sekcji" : undefined}
+                className={`nav-tab ${isActive ? "active" : ""} ${isDisabled ? "is-disabled" : ""}`}
                 aria-current={isActive ? "page" : undefined}
-                onClick={() => onSelectTab(tab.id)}
+                onClick={() => {
+                  if (!isDisabled) onSelectTab(tab.id);
+                }}
               >
                 {tab.label}
               </button>

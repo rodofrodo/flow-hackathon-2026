@@ -21,14 +21,18 @@ body {
 .app-shell {
   min-height: 100vh;
   background-color: var(--color-bg);
-  padding: 0 0 48px;
+  padding: 64px 0 48px;
   color: var(--color-ink);
 }
 
 .app-container {
-  max-width: 860px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 24px 16px 0;
+  padding: 24px 24px 0;
+}
+
+.app-container-feed {
+  max-width: 1360px;
 }
 
 .app-subtitle {
@@ -38,16 +42,18 @@ body {
 }
 
 .top-nav-bar {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 40;
+  left: 0;
+  right: 0;
+  z-index: 50;
   width: 100%;
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
 
 .top-nav {
-  max-width: 1040px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 0 24px;
   min-height: 64px;
@@ -96,13 +102,20 @@ body {
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
-.nav-tab:hover {
+.nav-tab:hover:not(:disabled) {
   color: #0066ff;
 }
 
 .nav-tab.active {
   color: #0066ff;
   border-bottom-color: #0066ff;
+}
+
+.nav-tab:disabled,
+.nav-tab.is-disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.7;
 }
 
 .top-nav-profile-pill {

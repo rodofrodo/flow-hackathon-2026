@@ -3,7 +3,8 @@ import { listingsApi } from "../../services/api/index.js";
 import { EmptyStateCard } from "../../shared/ui/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
 import { useWorkspace } from "../../state/workspaceContext.js";
-import FeedFiltersBar from "./components/FeedFiltersBar.jsx";
+import FeedFiltersSidebar from "./components/FeedFiltersSidebar.jsx";
+import FeedSearchBar from "./components/FeedSearchBar.jsx";
 import ListingCard from "./components/ListingCard.jsx";
 import {
   buildListingsSearchParams,
@@ -124,12 +125,9 @@ export default function ListingsFeedView({
   const anyFilter = hasAnyActiveFilter(filters);
 
   return (
-    <>
-      <FeedFiltersBar
+    <div className="feed-layout">
+      <FeedFiltersSidebar
         filters={filters}
-        searchInput={searchInput}
-        onSearchInputChange={handleSearchInputChange}
-        onSearchSubmit={handleSearchSubmit}
         onFilterChange={(patch) => applyFilterPatch(patch, 1)}
         onResetFilters={handleResetFilters}
         vehicleMakes={vehicleMakes}
@@ -139,81 +137,88 @@ export default function ListingsFeedView({
         totalPages={totalPages}
         loading={loading}
         onRefresh={handleRefresh}
-        onGoToCreate={onGoToCreate}
       />
 
-      {!user && (
-        <div className="match-guest-banner">
-          <div className="text-sm">
-            <strong>Dopasowanie obustronne (%) i szacunek dopłaty PLN:</strong> Zaloguj się, aby
-            zobaczyć trafność każdej oferty względem Twoich ogłoszeń i specjalizacji warsztatu.
+      <div className="feed-content-col stack-lg">
+        <FeedSearchBar
+          searchInput={searchInput}
+          onSearchInputChange={handleSearchInputChange}
+          onSearchSubmit={handleSearchSubmit}
+        />
+
+        {!user && (
+          <div className="match-guest-banner">
+            <div className="text-sm">
+              <strong>Dopasowanie obustronne (%) i szacunek dopłaty PLN:</strong> Zaloguj się, aby
+              zobaczyć trafność każdej oferty względem Twoich ogłoszeń i specjalizacji warsztatu.
+            </div>
+            {onRequireAuth && (
+              <button type="button" className="btn btn-sm" onClick={onRequireAuth}>
+                Zaloguj się
+              </button>
+            )}
           </div>
-          {onRequireAuth && (
-            <button type="button" className="btn btn-sm" onClick={onRequireAuth}>
-              Zaloguj się
-            </button>
-          )}
-        </div>
-      )}
-
-      {error && (
-        <div className="alert-box alert-error" role="alert">
-          {error}
-        </div>
-      )}
-
-      <main className="stack-lg">
-        {loading ? (
-          <div className="profile-card">Ładowanie ogłoszeń motoryzacyjnych...</div>
-        ) : items.length === 0 ? (
-          <EmptyStateCard
-            compact
-            title="Brak ogłoszeń dla wybranych filtrów"
-            description="Spróbuj rozszerzyć wyszukiwanie OEM, zmienić limit kilometrów lub wyczyścić filtry."
-            actionLabel={anyFilter ? "Wyczyść filtry" : "+ Dodaj ogłoszenie"}
-            onAction={() => {
-              if (anyFilter) {
-                handleResetFilters();
-              } else {
-                onGoToCreate();
-              }
-            }}
-          />
-        ) : (
-          items.map((listing) => (
-            <ListingCard
-              key={listing.id}
-              listing={listing}
-              onOpenDetail={onOpenDetail}
-              onOpenAuthor={onOpenAuthor}
-            />
-          ))
         )}
-      </main>
 
-      {totalPages > 1 && (
-        <div className="pagination-bar">
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={page <= 1 || loading}
-            onClick={() => handlePageChange(Math.max(1, page - 1))}
-          >
-            ← Poprzednia
-          </button>
-          <span className="text-sm text-muted">
-            Strona {page} z {totalPages}
-          </span>
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={page >= totalPages || loading}
-            onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
-          >
-            Następna →
-          </button>
-        </div>
-      )}
-    </>
+        {error && (
+          <div className="alert-box alert-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <main className="stack-lg">
+          {loading ? (
+            <div className="profile-card">Ładowanie ogłoszeń motoryzacyjnych...</div>
+          ) : items.length === 0 ? (
+            <EmptyStateCard
+              compact
+              title="Brak ogłoszeń dla wybranych filtrów"
+              description="Spróbuj rozszerzyć wyszukiwanie OEM, zmienić limit kilometrów lub wyczyścić filtry."
+              actionLabel={anyFilter ? "Wyczyść filtry" : "+ Dodaj ogłoszenie"}
+              onAction={() => {
+                if (anyFilter) {
+                  handleResetFilters();
+                } else {
+                  onGoToCreate();
+                }
+              }}
+            />
+          ) : (
+            items.map((listing) => (
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                onOpenDetail={onOpenDetail}
+                onOpenAuthor={onOpenAuthor}
+              />
+            ))
+          )}
+        </main>
+
+        {totalPages > 1 && (
+          <div className="pagination-bar">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={page <= 1 || loading}
+              onClick={() => handlePageChange(Math.max(1, page - 1))}
+            >
+              ← Poprzednia
+            </button>
+            <span className="text-sm text-muted">
+              Strona {page} z {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={page >= totalPages || loading}
+              onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
+            >
+              Następna →
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

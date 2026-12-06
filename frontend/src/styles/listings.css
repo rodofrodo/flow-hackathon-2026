@@ -1,22 +1,126 @@
 /* --- Listings Feed, Cards, Details & Editor --- */
-.feed-toolbar {
+.feed-search-bar {
+  position: sticky;
+  top: 76px;
+  z-index: 30;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 14px;
-  padding: 14px 16px;
-  margin-bottom: 18px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.feed-search-bar::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -14px;
+  height: 13px;
+  background-color: var(--color-bg);
+  pointer-events: none;
+}
+
+.feed-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.feed-sidebar {
+  position: sticky;
+  top: 76px;
+  max-height: calc(100vh - 124px);
+  overflow-y: auto;
+  width: 260px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 16px;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-.feed-toolbar-row {
+.feed-sidebar-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.feed-sidebar-title {
+  margin: 0 0 2px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.feed-sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-pill-group {
+  display: flex;
   flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sidebar-type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar-type-btn {
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-type-btn:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.sidebar-type-btn.active {
+  background-color: var(--color-info-bg);
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+  font-weight: 600;
+}
+
+.feed-sidebar-fields {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.feed-sidebar-fields .field-group {
+  margin-bottom: 0;
+}
+
+.feed-sidebar-refresh {
+  width: 100%;
+}
+
+.feed-content-col {
+  min-width: 0;
 }
 
 .listing-submit-bar {
