@@ -144,8 +144,6 @@ export default function MyListingsView({
         <EmptyStateCard
           title="Nie masz jeszcze żadnych ogłoszeń"
           description="Dodaj pierwsze ogłoszenie części do regeneracji, sprawnej części lub usługi warsztatowej."
-          actionLabel="+ Dodaj ogłoszenie"
-          onAction={onGoToCreate}
         />
       ) : filtered.length === 0 ? (
         <EmptyStateCard

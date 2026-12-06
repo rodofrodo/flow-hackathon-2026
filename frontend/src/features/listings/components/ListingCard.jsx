@@ -61,7 +61,6 @@ export default function ListingCard({ listing, onOpenDetail, onOpenAuthor }) {
               <span className="text-xs text-muted">
                 • Zaufanie: <strong>{author.trust_score ?? DEFAULT_TRUST_SCORE}/100</strong> • 📍{" "}
                 {listing.city}
-                {listing.distance_km != null ? ` (${listing.distance_km} km)` : ""}
               </span>
             </div>
           </div>

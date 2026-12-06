@@ -50,3 +50,29 @@ export function normalizeOemInput(raw) {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
 }
+
+export function haversineKm(lat1, lng1, lat2, lng2) {
+  if (lat1 === null || lat1 === undefined || lng1 === null || lng1 === undefined) return null;
+  if (lat2 === null || lat2 === undefined || lng2 === null || lng2 === undefined) return null;
+  const nLat1 = Number(lat1);
+  const nLng1 = Number(lng1);
+  const nLat2 = Number(lat2);
+  const nLng2 = Number(lng2);
+  if (
+    !Number.isFinite(nLat1) ||
+    !Number.isFinite(nLng1) ||
+    !Number.isFinite(nLat2) ||
+    !Number.isFinite(nLng2)
+  ) {
+    return null;
+  }
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const rEarthKm = 6371.0;
+  const dLat = toRad(nLat2 - nLat1);
+  const dLng = toRad(nLng2 - nLng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(nLat1)) * Math.cos(toRad(nLat2)) * Math.sin(dLng / 2) ** 2;
+  const clampedA = Math.min(1, Math.max(0, a));
+  return Number((2 * rEarthKm * Math.asin(Math.sqrt(clampedA))).toFixed(2));
+}

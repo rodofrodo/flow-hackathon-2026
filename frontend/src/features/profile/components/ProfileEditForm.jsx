@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { MAX_MEDIA_BYTES } from "../../../config/constants.js";
-import { authApi, mediaApi } from "../../../services/api/index.js";
-import { BioField } from "../../../shared/ui/index.js";
+import { authApi, locationsApi, mediaApi } from "../../../services/api/index.js";
+import { BioField, CityAutocompleteInput } from "../../../shared/ui/index.js";
 
 export default function ProfileEditForm({
   user,
@@ -74,13 +74,27 @@ export default function ProfileEditForm({
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
+    const cleanCity = city.trim();
+    if (!cleanCity) {
+      setError("Podaj istniejącą polską miejscowość.");
+      return;
+    }
     setSaving(true);
     try {
+      const cityCheck = await locationsApi.searchPolishCities(cleanCity, 1, postalCode.trim());
+      if (!cityCheck?.exact_match) {
+        setError(
+          cityCheck?.ambiguous
+            ? "W Polsce jest kilka miejscowości o tej nazwie — wybierz wariant z województwem z listy lub podaj kod pocztowy."
+            : "Podaj istniejącą polską miejscowość (np. Warszawa, Kraków, Gliwice).",
+        );
+        return;
+      }
       const updated = await authApi.updateProfile({
         display_name: displayName.trim(),
         company_name: isBusiness ? companyName.trim() || null : null,
         nip: isBusiness ? nip.trim() || "" : null,
-        city: city.trim(),
+        city: cityCheck.canonical_city || cleanCity,
         postal_code: postalCode.trim() || null,
         phone: phone.trim() || null,
         bio: bio.trim(),
@@ -211,12 +225,11 @@ export default function ProfileEditForm({
           <label className="field-label" htmlFor="profile-city">
             Miejscowość (domyślna dla ogłoszeń)
           </label>
-          <input
+          <CityAutocompleteInput
             id="profile-city"
-            type="text"
-            className="auth-input"
             value={city}
-            onChange={(e) => setCity(e.target.value)}
+            postalCode={postalCode}
+            onChange={setCity}
             required
           />
         </div>

@@ -25,6 +25,7 @@ from app.modules.reputation.router import router as reputation_router
 from app.modules.transactions.admin_router import router as transactions_admin_router
 from app.modules.transactions.router import router as transactions_router
 from app.routers.health import router as health_router
+from app.routers.locations import router as locations_router
 
 _logger = logging.getLogger(__name__)
 
@@ -114,6 +115,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health_router)
+    application.include_router(locations_router)
     application.include_router(reputation_router)
     application.include_router(identity_router)
     application.include_router(identity_admin_router)

@@ -1,6 +1,7 @@
 export { default as AuthRequiredCard } from "./AuthRequiredCard.jsx";
 export { default as Avatar } from "./Avatar.jsx";
 export { default as BioField } from "./BioField.jsx";
+export { default as CityAutocompleteInput } from "./CityAutocompleteInput.jsx";
 export { default as CollapseReveal } from "./CollapseReveal.jsx";
 export { default as ConfirmActionButton } from "./ConfirmActionButton.jsx";
 export { default as EmptyStateCard } from "./EmptyStateCard.jsx";
