@@ -4,18 +4,26 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+import app.modules.identity.models  # noqa: F401
+import app.modules.listings.models  # noqa: F401
+import app.modules.media.models  # noqa: F401
+import app.modules.reputation.models  # noqa: F401
+import app.modules.transactions.models  # noqa: F401
 from app.core.config import Settings
 from app.core.database import Base, create_db_engine, get_db
 from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
 from app.core.security import hash_password
 from app.main import create_app
 from app.modules.identity.models import User
+from app.seed import seed_reference_catalogs
 
 TEST_JWT_SECRET = "test-jwt-secret-key-at-least-32-characters-long"
 
 
 @pytest.fixture()
-def test_settings() -> Settings:
+def test_settings(tmp_path) -> Settings:
+    media_dir = tmp_path / "media_storage"
+    media_dir.mkdir(parents=True, exist_ok=True)
     return Settings(
         database_url=os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:"),
         jwt_secret_key=TEST_JWT_SECRET,
@@ -24,6 +32,7 @@ def test_settings() -> Settings:
         cors_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
         cookie_secure=False,
         cookie_samesite="lax",
+        media_storage_dir=str(media_dir),
     )
 
 
@@ -32,6 +41,12 @@ def db_engine(test_settings: Settings):
     engine = create_db_engine(test_settings.database_url)
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    SessionTesting = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+    seed_session = SessionTesting()
+    try:
+        seed_reference_catalogs(seed_session)
+    finally:
+        seed_session.close()
     yield engine
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
@@ -76,6 +91,12 @@ def create_user(db_session):
         display_name: str = "Jan Mechanik",
         company_name: str | None = "TurboSerwis Gliwice",
         nip: str | None = None,
+        city: str = "Gliwice",
+        location_lat: float = 50.2945,
+        location_lng: float = 18.6714,
+        supports_shipping: bool = True,
+        service_radius_km: int = 50,
+        verification_status: VerificationStatus = VerificationStatus.UNVERIFIED,
         is_active: bool = True,
     ) -> User:
         user = User(
@@ -86,8 +107,12 @@ def create_user(db_session):
             display_name=display_name,
             company_name=company_name,
             nip=nip,
-            city="Gliwice",
-            verification_status=VerificationStatus.UNVERIFIED.value,
+            city=city,
+            location_lat=location_lat,
+            location_lng=location_lng,
+            supports_shipping=supports_shipping,
+            service_radius_km=service_radius_km,
+            verification_status=verification_status.value,
             trust_score=36,
             trust_tier=TrustTier.NEW.value,
             is_active=is_active,

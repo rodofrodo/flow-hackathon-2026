@@ -128,10 +128,7 @@ def normalize_and_validate_nip(raw_nip: str) -> str:
             {"nip": "Wymagane 10 cyfr."},
         )
     checksum = (
-        sum(
-            weight * int(digit)
-            for weight, digit in zip(_NIP_WEIGHTS, cleaned[:9], strict=True)
-        )
+        sum(weight * int(digit) for weight, digit in zip(_NIP_WEIGHTS, cleaned[:9], strict=True))
         % 11
     )
     if checksum == 10 or checksum != int(cleaned[9]):
