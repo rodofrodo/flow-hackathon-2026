@@ -382,3 +382,32 @@ def test_polish_city_validation_autocomplete_and_profile_recalculation(client):
     assert prof_barg.status_code == 200
     assert prof_barg.json()["city"] == "Bargłówka (śląskie)"
     assert abs(prof_barg.json()["location_lat"] - 50.2276) < 0.02
+
+    created = client.post(
+        "/api/v1/listings",
+        headers=headers,
+        json={
+            "listing_type": "PART_WORKING",
+            "part_category": "TURBOCHARGER",
+            "condition": "USED_WORKING",
+            "title": "Testowa turbina przed edycją",
+            "description": "",
+            "status": "ACTIVE",
+            "settlement_mode": "BARTER_WITH_CASH",
+            "estimated_value_grosze": 50000,
+            "fulfillment_mode": "BOTH",
+            "city": "Kraków",
+            "condition_checklist": {"tested_on_bench": True},
+        },
+    )
+    assert created.status_code == 201, created.text
+    listing_id = created.json()["id"]
+
+    edited = client.put(
+        f"/api/v1/listings/{listing_id}",
+        headers=headers,
+        json={"title": "Zmieniony tytuł w edycji", "city": "Kraków"},
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["title"] == "Zmieniony tytuł w edycji"
+    assert edited.json()["city"] == "Kraków"

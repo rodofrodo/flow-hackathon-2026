@@ -228,7 +228,11 @@ def get_listing_detail(db: Session, listing_id: int) -> ListingResponse:
 
 
 def _apply_listing_field_updates(
-    listing: Listing, data: ListingUpdateRequest, fields_set: set[str]
+    listing: Listing,
+    data: ListingUpdateRequest,
+    fields_set: set[str],
+    *,
+    postal_code: str | None = None,
 ) -> None:
     enum_fields = (
         "part_category",
@@ -281,7 +285,7 @@ def _apply_listing_field_updates(
     city_lng: float | None = None
     if "city" in fields_set and data.city is not None:
         canonical_city, city_lat, city_lng = require_polish_city(
-            data.city, postal_code=listing.author.postal_code if listing.author else None
+            data.city, postal_code=postal_code
         )
         city_changed = normalize_city_key(canonical_city) != normalize_city_key(listing.city)
         listing.city = canonical_city
@@ -333,7 +337,9 @@ def update_listing(
     if "wants" in fields_set and data.wants is not None:
         _validate_wants_capabilities(db, data.wants)
 
-    _apply_listing_field_updates(listing, data, fields_set)
+    _apply_listing_field_updates(
+        listing, data, fields_set, postal_code=current_user.postal_code
+    )
 
     try:
         listing.condition_checklist = _validate_listing_invariants(
