@@ -1,15 +1,20 @@
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.database import get_db
+from app.core.enums import CapabilityCategory
 from app.core.security import get_app_settings, get_current_user
 from app.modules.identity import service
 from app.modules.identity.models import User
 from app.modules.identity.schemas import (
     AuthTokenResponse,
+    CapabilityResponse,
     LoginRequest,
+    PublicUserProfileResponse,
     RegisterRequest,
+    UserCapabilitiesResponse,
+    UserCapabilitiesUpdateRequest,
     UserResponse,
     UserUpdateRequest,
 )
@@ -78,3 +83,36 @@ def update_me(
     db: Session = Depends(get_db),
 ):
     return service.update_profile(db, current_user, data)
+
+
+@router.get("/capabilities", response_model=list[CapabilityResponse])
+def list_capabilities(
+    category: CapabilityCategory | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    return service.list_capabilities(db, category=category)
+
+
+@router.get("/users/me/capabilities", response_model=UserCapabilitiesResponse)
+def get_my_capabilities(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return service.get_user_capabilities_and_brands(db, current_user.id)
+
+
+@router.put("/users/me/capabilities", response_model=UserCapabilitiesResponse)
+def update_my_capabilities(
+    data: UserCapabilitiesUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return service.replace_user_capabilities_and_brands(db, current_user, data)
+
+
+@router.get("/users/{user_id}", response_model=PublicUserProfileResponse)
+def get_public_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+):
+    return service.get_public_user_profile(db, user_id)

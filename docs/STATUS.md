@@ -2,7 +2,7 @@
 
 > **Dokument architektury i wizji:** [ARCHITECTURE.md](ARCHITECTURE.md)  
 > **Aktualna gałąź robocza:** `mvp/stage-0-foundation` *(Zasada zespołu: nigdy nie pracujemy bezpośrednio na `main`)*  
-> **Aktualny etap:** **Etap 0 ukończony (`DONE`) — gotowy do weryfikacji Docker/PostgreSQL po pushu oraz startu Etapu 1**  
+> **Aktualny etap:** **Backend i baza danych Etapów 0–3 ukończone (`DONE`) i zweryfikowane na SQLite oraz PostgreSQL 16; widoki frontendowe Etapów 1–3 do wdrożenia**  
 > **Pozycjonowanie:** B2B-first (warsztaty i zakłady regeneracji w Polsce) + pełnoprawna furtka C2B / C2C dla osób prywatnych
 
 ---
@@ -23,9 +23,9 @@
 | Etap | Zakres | Status | Definition of Done |
 | :--- | :--- | :--- | :--- |
 | **Etap 0** | Dokumentacja, czyszczenie długu hackathonowego, Docker Compose + PostgreSQL + Alembic, szkielet Modular Monolith, Argon2id + JWT access/refresh + RBAC, minimalne przepięcie frontendu | `DONE` | Stare pliki C2C/XP usunięte, 13 testów `pytest` zielone, `ruff` zielony, `alembic upgrade/downgrade` zielone, `npm run lint` i `npm run build` zielone |
-| **Etap 1** | Domena motoryzacyjna (`BUSINESS`/`PRIVATE`, polski `nip`, specjalizacje warsztatu, `PART_CORE`/`PART_WORKING`/`SERVICE`, OEM + zamienniki, checklista stanu, `URGENT`/`FLEXIBLE`) + moduł `media` (1–5 zdjęć, magic bytes, WebP) + realistyczny seed PL | `NOT_STARTED` | Pełny CRUD ogłoszeń z uploadem zdjęć i walidacją checklisty, filtr `Wszystkie` / `Tylko firmy B2B`, seed PL, testy API + UI |
-| **Etap 2** | Wyszukiwanie po stronie backendu (`pg_trgm` po OEM, twarde filtry SQL, promień km / wysyłka, wygasanie `URGENT`, paginacja) + obustronny silnik dopasowań z bilansem PLN (`*_grosze`) i `ScoreBreakdown` w `%` | `NOT_STARTED` | Wyszukiwarka i matching działają na backendzie, bez logiki filtrowania po stronie przeglądarki, testy scenariuszy dopasowania |
-| **Etap 3** | Transakcje (`proposals` z powiązaniem do własnego ogłoszenia i jawną dopłatą `cash_adjustment_grosze` + `cash_payer`, podsumowanie ustaleń w czacie) + oceny po obustronnym `COMPLETED` + deterministyczny kalkulator `trust_score` / `trust_tier` | `NOT_STARTED` | Pełny cykl `PENDING → ACCEPTED → obustronne COMPLETED → ocena → przeliczenie trust_score/trust_tier` + testy anty-farmingowe |
+| **Etap 1** | Domena motoryzacyjna (`BUSINESS`/`PRIVATE`, polski `nip`, specjalizacje warsztatu, `PART_CORE`/`PART_WORKING`/`SERVICE`, OEM + zamienniki, checklista stanu, `URGENT`/`FLEXIBLE`) + moduł `media` (1–5 zdjęć, magic bytes, WebP) + realistyczny seed PL | `BACKEND_DONE` | Pełny CRUD ogłoszeń z uploadem zdjęć i walidacją checklisty, seed PL, migracja `0002`, testy API (`pytest` SQLite + PG) gotowe; widoki UI Etapu 1 do wdrożenia |
+| **Etap 2** | Wyszukiwanie po stronie backendu (`pg_trgm` po OEM, twarde filtry SQL, promień km / wysyłka, wygasanie `URGENT`, paginacja) + obustronny silnik dopasowań z bilansem PLN (`*_grosze`) i `ScoreBreakdown` w `%` | `BACKEND_DONE` | Wyszukiwarka (`pg_trgm`) i matching działają na backendzie, testy scenariuszy dopasowania i `pg_trgm` przechodzą na PG 16; widoki UI Etapu 2 do wdrożenia |
+| **Etap 3** | Transakcje (`proposals` z powiązaniem do własnego ogłoszenia i jawną dopłatą `cash_adjustment_grosze` + `cash_payer`, podsumowanie ustaleń w czacie) + oceny po obustronnym `COMPLETED` + deterministyczny kalkulator `trust_score` / `trust_tier` | `BACKEND_DONE` | Migracja `0003`, pełny cykl `PENDING → ACCEPTED → obustronne COMPLETED → ocena → przeliczenie trust_score/trust_tier` + testy anty-farmingowe gotowe na backendzie; widoki UI Etapu 3 do wdrożenia |
 
 ---
 
@@ -77,31 +77,30 @@
 
 ## 4. Roadmapa kolejnych etapów (Etapy 1–3)
 
-### Etap 1 — Domena motoryzacyjna i zdjęcia (`NOT_STARTED`)
-- [ ] Rozszerzenie profilu konta: specjalizacje (`capabilities`, `user_capabilities`), obsługiwane marki (`user_brand_specializations`), publiczny profil kontrahenta (`GET /api/v1/users/{id}`). *(Można rozwijać równolegle z wdrożeniem modułu `media`.)*
-- [ ] Migracja Alembic `0002_stage1_listings_and_media`: tabele `vehicle_makes`, `capabilities`, `user_capabilities`, `user_brand_specializations`, `listings`, `listing_oem_refs`, `listing_wants`, `media_assets` + indeksy `pg_trgm`.
-- [ ] CRUD ogłoszeń (`PART_CORE`, `PART_WORKING`, `SERVICE`), normalizacja numeru OEM, tabela zamienników, typowana walidacja `condition_checklist` w Pydantic, tryb `URGENT` z walidacją `available_until > now()`.
-- [ ] Moduł `media`: abstrakcja `StorageBackend` (`LocalDiskStorage`), upload 1–5 zdjęć, weryfikacja magic bytes (JPEG/PNG/WebP), strip EXIF i konwersja do WebP przez `Pillow`.
-- [ ] Realistyczny polski seed danych (warsztaty B2B z różnymi specjalizacjami + konta prywatne, popularne marki w PL, rdzenie turbin/wtryskiwaczy/alternatorów/DPF, usługi warsztatowe).
+### Etap 1 — Domena motoryzacyjna i zdjęcia (`BACKEND_DONE` / UI `NOT_STARTED`)
+- [x] Rozszerzenie profilu konta: specjalizacje (`capabilities`, `user_capabilities`), obsługiwane marki (`user_brand_specializations`), publiczny profil kontrahenta (`GET /api/v1/users/{id}`).
+- [x] Migracja Alembic `0002_stage1_listings_and_media`: tabele `vehicle_makes`, `capabilities`, `user_capabilities`, `user_brand_specializations`, `listings`, `listing_oem_refs`, `listing_wants`, `media_assets` + indeksy `pg_trgm`.
+- [x] CRUD ogłoszeń (`PART_CORE`, `PART_WORKING`, `SERVICE`), normalizacja numeru OEM, tabela zamienników, typowana walidacja `condition_checklist` w Pydantic, tryb `URGENT` z walidacją `available_until > now()`.
+- [x] Moduł `media`: abstrakcja `StorageBackend` (`LocalDiskStorage`), upload 1–5 zdjęć, weryfikacja magic bytes (JPEG/PNG/WebP), strip EXIF i konwersja do WebP przez `Pillow`.
+- [x] Realistyczny polski seed danych (`backend/app/seed.py`).
 - [ ] Frontend Etapu 1: rejestracja/profil firmy (NIP, specjalizacje, marki), kreator i edycja ogłoszenia z checklistą stanu i uploadem 1–5 zdjęć, karty ogłoszeń z oznaczeniem `BUSINESS`/`PRIVATE`.
 
-### Etap 2 — Wyszukiwarka i obustronny matching (`NOT_STARTED`)
-- [ ] Automatyczne wygaszanie ogłoszeń `URGENT` (`available_until < now()` → `EXPIRED`).
-- [ ] Endpoint `GET /api/v1/listings`: pełne filtrowanie SQL (`Tylko firmy B2B`, typ ogłoszenia, kategoria, stan, marka/rocznik, rozliczenie, dystans km z uwzględnieniem wysyłki), wyszukiwanie po OEM/zamiennikach/tytule, sortowanie (`MATCH`, `NEWEST`, `DISTANCE`, `URGENT_FIRST`) i paginacja.
-- [ ] Obustronny silnik dopasowań (`matching/service.py`): wykorzystanie dorobku z `prototypes/vdb_matching/`, dopasowanie 0–100%, wyliczenie różnicy wartości `estimated_cash_delta_grosze` i szczegółowe `ScoreBreakdown`.
+### Etap 2 — Wyszukiwarka i obustronny matching (`BACKEND_DONE` / UI `NOT_STARTED`)
+- [x] Automatyczne wygaszanie ogłoszeń `URGENT` (`available_until < now()` → `EXPIRED`).
+- [x] Endpoint `GET /api/v1/listings`: pełne filtrowanie SQL (`Tylko firmy B2B`, typ ogłoszenia, kategoria, stan, marka/rocznik, rozliczenie, dystans km z uwzględnieniem wysyłki), wyszukiwanie po OEM/zamiennikach/tytule (`pg_trgm`), sortowanie (`MATCH`, `NEWEST`, `DISTANCE`, `URGENT_FIRST`) i paginacja.
+- [x] Obustronny silnik dopasowań (`matching/service.py`): dopasowanie 0–100%, wyliczenie różnicy wartości `estimated_cash_delta_grosze` i szczegółowe `ScoreBreakdown`.
 - [ ] Frontend Etapu 2: pasek filtrów z przełącznikiem jednym kliknięciem „Tylko firmy B2B”, wyszukiwarka OEM, paginacja, wyświetlanie wyniku `%` + `ScoreBreakdown`.
 
-### Etap 3 — Transakcje, oceny i system zaufania (`NOT_STARTED`)
-- [ ] Migracja Alembic `0003_stage3_transactions_reputation`: tabele `proposals`, `proposal_messages`, `reviews`, `trust_events`.
-- [ ] Moduł `transactions`: składanie propozycji z powiązaniem do własnego ogłoszenia (`offered_listing_id`) lub specjalizacji (`offered_capability_id`), jawna dopłata (`cash_adjustment_grosze` + `cash_payer`), automatyczny wpis `TERMS_SUMMARY` w wątku, obustronne potwierdzanie zakończenia (`proposer_confirmed_at` + `author_confirmed_at` → `COMPLETED`).
-- [ ] Moduł `reputation`: wystawianie ocen po `COMPLETED` (blokada wzajemnych ocen dla tego samego `nip`), pełna implementacja wzoru `trust_score` (0–100) i progów `trust_tier` + audyt `trust_events`.
+### Etap 3 — Transakcje, oceny i system zaufania (`BACKEND_DONE` / UI `NOT_STARTED`)
+- [x] Migracja Alembic `0003_stage3_transactions_reputation`: tabele `proposals`, `proposal_messages`, `reviews`, `trust_events`.
+- [x] Moduł `transactions`: składanie propozycji z powiązaniem do własnego ogłoszenia (`offered_listing_id`) lub specjalizacji (`offered_capability_id`), jawna dopłata (`cash_adjustment_grosze` + `cash_payer`), automatyczny wpis `TERMS_SUMMARY` w wątku, obustronne potwierdzanie zakończenia (`proposer_confirmed_at` + `author_confirmed_at` → `COMPLETED`) oraz rozstrzyganie sporów przez admina.
+- [x] Moduł `reputation`: wystawianie ocen po `COMPLETED` (blokada wzajemnych ocen dla tego samego `nip`), pełna implementacja wzoru `trust_score` (0–100) i progów `trust_tier` + audyt `trust_events`.
 - [ ] Frontend Etapu 3: modal propozycji z wyborem własnej części/usługi i polem dopłaty PLN, wątek ustaleń, karta zaufania i lista ocen na profilu kontrahenta.
 
 ---
 
 ## 5. Znane ryzyka i ustalenia środowiskowe
 
-1. **Brak Dockera i PostgreSQL na maszynie deweloperskiej:** lokalnie testy `pytest` uruchamiane są przeciwko in-memory SQLite (`TEST_DATABASE_URL` domyślnie `:memory:`). Po pushu należy uruchomić `alembic upgrade head` i `TEST_DATABASE_URL=postgresql://... pytest -v` w środowisku z Dockerem/PostgreSQL.
 2. **Python 3.14.8 na Windows:** wszystkie pakiety Etapu 0 (`argon2-cffi`, `alembic`, `PyJWT`, `pydantic-settings`, `httpx`, `ruff`) zainstalowały się poprawnie z gotowych wheeli. W Etapie 1 należy zweryfikować instalację `Pillow` pod Python 3.14.
 3. **Weryfikacja NIP w Etapie 1:** w MVP planujemy walidację sumy kontrolnej NIP + zmianę statusu na `BUSINESS_VERIFIED` przez administratora (`RBAC: ADMIN`); ewentualne automatyczne odpytywanie Białej Listy VAT MF zostaje jako opcjonalne usprawnienie po MVP.
 4. **Prototyp `prototypes/vdb_matching/`:** zostaje w repozytorium nietknięty do Etapu 2, gdzie jego logika obustronnego parowania, okien czasowych i promienia km zostanie włączona do `app/modules/matching/`.

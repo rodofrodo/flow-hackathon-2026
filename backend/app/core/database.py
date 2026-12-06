@@ -1,8 +1,18 @@
 import importlib.util
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, BigInteger, DateTime, Integer, TypeDecorator, create_engine, event
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    Integer,
+    String,
+    TypeDecorator,
+    create_engine,
+    event,
+)
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -47,7 +57,8 @@ class UTCDateTime(TypeDecorator):
 
 
 JSONType = JSONB().with_variant(JSON(), "sqlite")
-BigIntPK = BigInteger().with_variant(Integer(), "sqlite")
+PKType = BigInteger().with_variant(Integer(), "sqlite")
+UUIDType = PG_UUID(as_uuid=False).with_variant(String(36), "sqlite")
 
 
 def create_db_engine(database_url: str) -> Engine:
@@ -66,7 +77,11 @@ def create_db_engine(database_url: str) -> Engine:
 
         return db_engine
 
-    return create_engine(normalize_postgres_driver(database_url), pool_pre_ping=True)
+    return create_engine(
+        normalize_postgres_driver(database_url),
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 5},
+    )
 
 
 engine = create_db_engine(settings.database_url)

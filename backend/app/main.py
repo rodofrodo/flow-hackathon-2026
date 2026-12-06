@@ -15,6 +15,12 @@ from app.core.errors import (
 )
 from app.modules.identity.admin_router import router as identity_admin_router
 from app.modules.identity.router import router as identity_router
+from app.modules.listings.router import router as listings_router
+from app.modules.matching.router import router as matching_router
+from app.modules.media.router import router as media_router
+from app.modules.reputation.router import router as reputation_router
+from app.modules.transactions.admin_router import router as transactions_admin_router
+from app.modules.transactions.router import router as transactions_router
 from app.routers.health import router as health_router
 
 
@@ -89,8 +95,14 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health_router)
+    application.include_router(reputation_router)
     application.include_router(identity_router)
     application.include_router(identity_admin_router)
+    application.include_router(media_router)
+    application.include_router(listings_router)
+    application.include_router(matching_router)
+    application.include_router(transactions_router)
+    application.include_router(transactions_admin_router)
 
     return application
 

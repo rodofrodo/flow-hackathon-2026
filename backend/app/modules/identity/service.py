@@ -2,11 +2,22 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
+from app.core.enums import (
+    AccountType,
+    CapabilityCategory,
+    ListingStatus,
+    ProposalStatus,
+    TrustEventType,
+    TrustTier,
+    UserRole,
+    VerificationStatus,
+)
 from app.core.errors import (
+    ERR_CAPABILITY_NOT_FOUND,
     ERR_EMAIL_ALREADY_EXISTS,
     ERR_INVALID_CREDENTIALS,
     ERR_NIP_ALREADY_EXISTS,
@@ -17,6 +28,7 @@ from app.core.errors import (
     ERR_REFRESH_REUSE_DETECTED,
     ERR_USER_INACTIVE,
     ERR_VALIDATION_FAILED,
+    ERR_VEHICLE_MAKE_NOT_FOUND,
     conflict,
     not_found,
     unauthorized,
@@ -32,12 +44,24 @@ from app.core.security import (
     set_refresh_cookie,
     verify_password,
 )
-from app.modules.identity.models import RefreshToken, User
+from app.modules.identity.models import (
+    Capability,
+    RefreshToken,
+    User,
+    UserBrandSpecialization,
+    UserCapability,
+)
 from app.modules.identity.schemas import (
     AdminVerificationUpdateRequest,
     AuthTokenResponse,
+    BrandSpecializationResponse,
+    CapabilityResponse,
     LoginRequest,
+    PublicUserProfileResponse,
     RegisterRequest,
+    UserCapabilitiesResponse,
+    UserCapabilitiesUpdateRequest,
+    UserCapabilityItemResponse,
     UserResponse,
     UserUpdateRequest,
 )
@@ -48,12 +72,13 @@ def user_to_response(user: User) -> UserResponse:
         id=user.id,
         email=user.email,
         role=UserRole(user.role),
-        account_type=user.account_type,
+        account_type=AccountType(user.account_type),
         display_name=user.display_name,
         company_name=user.company_name,
         nip=user.nip,
         phone=user.phone,
         bio=user.bio or "",
+        avatar_media_id=str(user.avatar_media_id) if user.avatar_media_id else None,
         city=user.city or "",
         postal_code=user.postal_code,
         location_lat=user.location_lat,
@@ -255,7 +280,7 @@ def logout_session(
 
 def update_profile(db: Session, current_user: User, data: UserUpdateRequest) -> UserResponse:
     business_identity_changed = False
-
+    verification_reset = False
     if data.display_name is not None:
         current_user.display_name = data.display_name.strip()
     if data.company_name is not None:
@@ -298,6 +323,17 @@ def update_profile(db: Session, current_user: User, data: UserUpdateRequest) -> 
     ):
         current_user.verification_status = VerificationStatus.UNVERIFIED.value
         current_user.verified_at = None
+        verification_reset = True
+
+    if data.avatar_media_id is not None:
+        clean_media_id = data.avatar_media_id.strip()
+        if clean_media_id:
+            from app.modules.media.service import verify_owned_media
+
+            verify_owned_media(db, current_user.id, clean_media_id)
+            current_user.avatar_media_id = clean_media_id
+        else:
+            current_user.avatar_media_id = None
     if data.phone is not None:
         current_user.phone = data.phone.strip() or None
     if data.bio is not None:
@@ -318,9 +354,221 @@ def update_profile(db: Session, current_user: User, data: UserUpdateRequest) -> 
     now = datetime.now(UTC)
     current_user.updated_at = now
     current_user.last_active_at = now
+    db.flush()
+
+    if verification_reset:
+        from app.modules.reputation.service import recompute_user_trust
+
+        recompute_user_trust(
+            db,
+            current_user.id,
+            event_type=TrustEventType.VERIFICATION_CHANGED.value,
+            commit=False,
+        )
+
     db.commit()
     db.refresh(current_user)
     return user_to_response(current_user)
+
+
+def list_capabilities(
+    db: Session, category: CapabilityCategory | None = None
+) -> list[CapabilityResponse]:
+    query = db.query(Capability).filter(Capability.is_active.is_(True))
+    if category is not None:
+        query = query.filter(Capability.category == category.value)
+    rows = query.order_by(Capability.category.asc(), Capability.code.asc()).all()
+    return [
+        CapabilityResponse(
+            id=row.id,
+            code=row.code,
+            category=CapabilityCategory(row.category),
+            is_active=row.is_active,
+        )
+        for row in rows
+    ]
+
+
+def get_user_capabilities_and_brands(db: Session, user_id: int) -> UserCapabilitiesResponse:
+    from app.modules.listings.models import VehicleMake
+
+    cap_rows = (
+        db.query(UserCapability, Capability)
+        .join(Capability, Capability.id == UserCapability.capability_id)
+        .filter(UserCapability.user_id == user_id)
+        .order_by(Capability.category.asc(), Capability.code.asc())
+        .all()
+    )
+    capabilities = [
+        UserCapabilityItemResponse(
+            capability_id=cap.id,
+            code=cap.code,
+            category=CapabilityCategory(cap.category),
+            proficiency_level=uc.proficiency_level,
+            is_active=uc.is_active,
+        )
+        for uc, cap in cap_rows
+    ]
+
+    brand_rows = (
+        db.query(UserBrandSpecialization, VehicleMake)
+        .join(VehicleMake, VehicleMake.id == UserBrandSpecialization.vehicle_make_id)
+        .filter(UserBrandSpecialization.user_id == user_id)
+        .order_by(VehicleMake.sort_order.asc(), VehicleMake.name.asc())
+        .all()
+    )
+    brands = [
+        BrandSpecializationResponse(
+            vehicle_make_id=make.id,
+            code=make.code,
+            name=make.name,
+        )
+        for _ubs, make in brand_rows
+    ]
+    return UserCapabilitiesResponse(capabilities=capabilities, brand_specializations=brands)
+
+
+def replace_user_capabilities_and_brands(
+    db: Session,
+    current_user: User,
+    data: UserCapabilitiesUpdateRequest,
+) -> UserCapabilitiesResponse:
+    from app.modules.listings.models import VehicleMake
+
+    requested_cap_ids = [item.capability_id for item in data.capabilities]
+    if requested_cap_ids:
+        existing_caps = {
+            c.id: c
+            for c in db.query(Capability)
+            .filter(Capability.id.in_(requested_cap_ids), Capability.is_active.is_(True))
+            .all()
+        }
+        missing_caps = [cid for cid in requested_cap_ids if cid not in existing_caps]
+        if missing_caps:
+            raise unprocessable(
+                ERR_CAPABILITY_NOT_FOUND,
+                f"Nie znaleziono specjalizacji o ID: {missing_caps}.",
+                {"capabilities": "Podano nieistniejącą lub nieaktywną specjalizację."},
+            )
+
+    unique_make_ids = list(dict.fromkeys(data.vehicle_make_ids))
+    if unique_make_ids:
+        existing_make_ids = {
+            m.id for m in db.query(VehicleMake).filter(VehicleMake.id.in_(unique_make_ids)).all()
+        }
+        missing_makes = [mid for mid in unique_make_ids if mid not in existing_make_ids]
+        if missing_makes:
+            raise unprocessable(
+                ERR_VEHICLE_MAKE_NOT_FOUND,
+                f"Nie znaleziono marek pojazdów o ID: {missing_makes}.",
+                {"vehicle_make_ids": "Podano nieistniejącą markę pojazdu."},
+            )
+
+    db.query(UserCapability).filter(UserCapability.user_id == current_user.id).delete()
+    seen_caps: set[int] = set()
+    for item in data.capabilities:
+        if item.capability_id in seen_caps:
+            continue
+        seen_caps.add(item.capability_id)
+        db.add(
+            UserCapability(
+                user_id=current_user.id,
+                capability_id=item.capability_id,
+                proficiency_level=item.proficiency_level,
+                is_active=item.is_active,
+            )
+        )
+
+    db.query(UserBrandSpecialization).filter(
+        UserBrandSpecialization.user_id == current_user.id
+    ).delete()
+    for make_id in unique_make_ids:
+        db.add(
+            UserBrandSpecialization(
+                user_id=current_user.id,
+                vehicle_make_id=make_id,
+            )
+        )
+
+    now = datetime.now(UTC)
+    current_user.updated_at = now
+    current_user.last_active_at = now
+    db.commit()
+    return get_user_capabilities_and_brands(db, current_user.id)
+
+
+def get_public_user_profile(db: Session, user_id: int) -> PublicUserProfileResponse:
+    from app.modules.listings.models import Listing
+    from app.modules.reputation.models import Review
+    from app.modules.transactions.models import Proposal
+
+    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    if user is None:
+        raise not_found(ERR_NOT_FOUND, "Nie znaleziono użytkownika.")
+
+    caps_and_brands = get_user_capabilities_and_brands(db, user.id)
+    active_listings_count = (
+        db.query(Listing)
+        .filter(Listing.author_id == user.id, Listing.status == ListingStatus.ACTIVE.value)
+        .count()
+    )
+    completed_deals_count = (
+        db.query(Proposal)
+        .join(Listing, Listing.id == Proposal.listing_id)
+        .filter(
+            Proposal.status == ProposalStatus.COMPLETED.value,
+            (Proposal.proposer_id == user.id) | (Listing.author_id == user.id),
+        )
+        .count()
+    )
+    rev_stats = (
+        db.query(func.count(Review.id), func.avg(Review.rating))
+        .filter(Review.reviewee_id == user.id)
+        .first()
+    )
+    reviews_count = int(rev_stats[0] or 0) if rev_stats else 0
+    avg_rating = round(float(rev_stats[1]), 2) if rev_stats and rev_stats[1] is not None else None
+
+    return PublicUserProfileResponse(
+        id=user.id,
+        account_type=AccountType(user.account_type),
+        display_name=user.display_name,
+        company_name=user.company_name,
+        nip=user.nip if user.account_type == AccountType.BUSINESS.value else None,
+        bio=user.bio or "",
+        avatar_media_id=str(user.avatar_media_id) if user.avatar_media_id else None,
+        city=user.city or "",
+        service_radius_km=user.service_radius_km,
+        supports_shipping=user.supports_shipping,
+        verification_status=VerificationStatus(user.verification_status),
+        verified_at=user.verified_at,
+        trust_score=user.trust_score,
+        trust_tier=TrustTier(user.trust_tier),
+        capabilities=caps_and_brands.capabilities,
+        brand_specializations=caps_and_brands.brand_specializations,
+        active_listings_count=active_listings_count,
+        completed_deals_count=completed_deals_count,
+        reviews_count=reviews_count,
+        average_rating=avg_rating,
+        created_at=user.created_at,
+    )
+
+
+def apply_trust_snapshot(db: Session, user_id: int, score: int, tier: TrustTier) -> None:
+    """Update a user's denormalized trust score and tier through the identity module."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        return
+    user.trust_score = score
+    user.trust_tier = tier.value
+    user.updated_at = datetime.now(UTC)
+
+
+def get_active_user_or_404(db: Session, user_id: int) -> User:
+    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    if user is None:
+        raise not_found(ERR_NOT_FOUND, "Nie znaleziono użytkownika.")
+    return user
 
 
 def list_users_admin(db: Session) -> list[UserResponse]:
@@ -339,10 +587,18 @@ def update_user_verification_admin(
 
     now = datetime.now(UTC)
     user.verification_status = data.verification_status.value
-    user.verified_at = (
-        None if data.verification_status == VerificationStatus.UNVERIFIED else now
-    )
+    user.verified_at = None if data.verification_status == VerificationStatus.UNVERIFIED else now
     user.updated_at = now
+    db.flush()
+
+    from app.modules.reputation.service import recompute_user_trust
+
+    recompute_user_trust(
+        db,
+        user.id,
+        event_type=TrustEventType.VERIFICATION_CHANGED.value,
+        commit=False,
+    )
     db.commit()
     db.refresh(user)
     return user_to_response(user)

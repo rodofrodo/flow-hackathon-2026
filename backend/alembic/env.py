@@ -12,6 +12,10 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import app.modules.identity.models  # noqa: E402, F401
+import app.modules.listings.models  # noqa: E402, F401
+import app.modules.media.models  # noqa: E402, F401
+import app.modules.reputation.models  # noqa: E402, F401
+import app.modules.transactions.models  # noqa: E402, F401
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base, normalize_postgres_driver  # noqa: E402
 

@@ -2,7 +2,13 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
-from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
+from app.core.enums import (
+    AccountType,
+    CapabilityCategory,
+    TrustTier,
+    UserRole,
+    VerificationStatus,
+)
 
 
 class RegisterRequest(BaseModel):
@@ -47,7 +53,8 @@ class UserUpdateRequest(BaseModel):
     nip: str | None = Field(default=None, max_length=20)
     phone: str | None = Field(default=None, max_length=32)
     bio: str | None = Field(default=None, max_length=500)
-    city: str | None = Field(default=None, max_length=100)
+    avatar_media_id: str | None = Field(default=None, max_length=36)
+    city: str | None = Field(default=None, min_length=1, max_length=100)
     postal_code: str | None = Field(default=None, max_length=16)
     location_lat: float | None = Field(default=None, ge=-90, le=90)
     location_lng: float | None = Field(default=None, ge=-180, le=180)
@@ -55,11 +62,15 @@ class UserUpdateRequest(BaseModel):
     supports_shipping: bool | None = None
 
     @model_validator(mode="after")
-    def validate_non_empty_display_name(self):
+    def validate_non_empty_strings(self):
         if self.display_name is not None:
             self.display_name = self.display_name.strip()
             if len(self.display_name) < 2:
                 raise ValueError("Nazwa wyświetlana musi mieć co najmniej 2 znaki.")
+        if self.city is not None:
+            self.city = self.city.strip()
+            if not self.city:
+                raise ValueError("Miejscowość nie może być pusta.")
         return self
 
 
@@ -73,6 +84,7 @@ class UserResponse(BaseModel):
     nip: str | None = None
     phone: str | None = None
     bio: str = ""
+    avatar_media_id: str | None = None
     city: str = ""
     postal_code: str | None = None
     location_lat: float | None = None
@@ -95,3 +107,64 @@ class AuthTokenResponse(BaseModel):
 
 class AdminVerificationUpdateRequest(BaseModel):
     verification_status: VerificationStatus
+
+
+class CapabilityResponse(BaseModel):
+    id: int
+    code: str
+    category: CapabilityCategory
+    is_active: bool
+
+
+class UserCapabilityItemRequest(BaseModel):
+    capability_id: int = Field(ge=1)
+    proficiency_level: int = Field(default=3, ge=1, le=5)
+    is_active: bool = True
+
+
+class UserCapabilitiesUpdateRequest(BaseModel):
+    capabilities: list[UserCapabilityItemRequest] = Field(default_factory=list)
+    vehicle_make_ids: list[int] = Field(default_factory=list)
+
+
+class UserCapabilityItemResponse(BaseModel):
+    capability_id: int
+    code: str
+    category: CapabilityCategory
+    proficiency_level: int
+    is_active: bool
+
+
+class BrandSpecializationResponse(BaseModel):
+    vehicle_make_id: int
+    code: str
+    name: str
+
+
+class UserCapabilitiesResponse(BaseModel):
+    capabilities: list[UserCapabilityItemResponse]
+    brand_specializations: list[BrandSpecializationResponse]
+
+
+class PublicUserProfileResponse(BaseModel):
+    id: int
+    account_type: AccountType
+    display_name: str
+    company_name: str | None = None
+    nip: str | None = None
+    bio: str = ""
+    avatar_media_id: str | None = None
+    city: str = ""
+    service_radius_km: int
+    supports_shipping: bool
+    verification_status: VerificationStatus
+    verified_at: datetime | None = None
+    trust_score: int
+    trust_tier: TrustTier
+    capabilities: list[UserCapabilityItemResponse]
+    brand_specializations: list[BrandSpecializationResponse]
+    active_listings_count: int = 0
+    completed_deals_count: int = 0
+    reviews_count: int = 0
+    average_rating: float | None = None
+    created_at: datetime

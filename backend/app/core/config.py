@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["development", "test", "production"] = "development"
-    database_url: str = "postgresql://autocore:autocore_dev_password@localhost:5432/autocore_db"
+    database_url: str = "postgresql://autocore:autocore_dev_password@127.0.0.1:5432/autocore_db"
     jwt_secret_key: str = Field(
         default=DEV_JWT_SECRET,
         min_length=32,
@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     default_city: str = "Gliwice"
     default_lat: float = 50.2945
     default_lng: float = 18.6714
+
+    media_storage_dir: str = "./storage/media"
+    media_max_bytes: int = Field(default=8 * 1024 * 1024, ge=1024)
+    media_max_per_listing: int = Field(default=5, ge=1, le=20)
 
     @field_validator("cors_origins", mode="before")
     @classmethod

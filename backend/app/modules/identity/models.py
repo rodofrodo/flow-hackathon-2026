@@ -6,6 +6,7 @@ from sqlalchemy import (
     Double,
     ForeignKey,
     Index,
+    Integer,
     SmallInteger,
     String,
     func,
@@ -14,7 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import settings
-from app.core.database import Base, BigIntPK, UTCDateTime
+from app.core.database import Base, PKType, UTCDateTime, UUIDType
 from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
 
 
@@ -44,7 +45,7 @@ class User(Base):
         Index("idx_users_trust", "trust_tier", "trust_score"),
     )
 
-    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(PKType, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default=UserRole.USER.value)
@@ -56,6 +57,12 @@ class User(Base):
     nip: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True, default=None)
     bio: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    avatar_media_id: Mapped[str | None] = mapped_column(
+        UUIDType,
+        ForeignKey("media_assets.id", ondelete="SET NULL", use_alter=True, name="fk_users_avatar"),
+        nullable=True,
+        default=None,
+    )
     city: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     postal_code: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
     location_lat: Mapped[float | None] = mapped_column(
@@ -71,9 +78,7 @@ class User(Base):
     )
     verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, default=None)
     trust_score: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=36)
-    trust_tier: Mapped[str] = mapped_column(
-        String(24), nullable=False, default=TrustTier.NEW.value
-    )
+    trust_tier: Mapped[str] = mapped_column(String(24), nullable=False, default=TrustTier.NEW.value)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
@@ -88,9 +93,9 @@ class RefreshToken(Base):
         Index("idx_refresh_tokens_expires", "expires_at"),
     )
 
-    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(PKType, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
-        BigIntPK, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        PKType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     family_id: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -98,3 +103,48 @@ class RefreshToken(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, default=None)
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class Capability(Base):
+    __tablename__ = "capabilities"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('REGENERATION', 'DIAGNOSTICS', 'MECHANICS', "
+            "'ELECTRONICS', 'LOGISTICS', 'MACHINING')",
+            name="ck_capabilities_category",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class UserCapability(Base):
+    __tablename__ = "user_capabilities"
+    __table_args__ = (
+        CheckConstraint(
+            "proficiency_level BETWEEN 1 AND 5", name="ck_user_capabilities_proficiency"
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        PKType, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    capability_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("capabilities.id", ondelete="CASCADE"), primary_key=True
+    )
+    proficiency_level: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=3)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class UserBrandSpecialization(Base):
+    __tablename__ = "user_brand_specializations"
+
+    user_id: Mapped[int] = mapped_column(
+        PKType, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    vehicle_make_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("vehicle_makes.id", ondelete="CASCADE"), primary_key=True
+    )
