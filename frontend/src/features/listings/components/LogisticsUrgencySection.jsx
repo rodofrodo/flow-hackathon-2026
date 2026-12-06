@@ -1,3 +1,5 @@
+import { CityAutocompleteInput } from "../../../shared/ui/index.js";
+
 function toLocalDatetimeValue(date) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -87,14 +89,12 @@ export default function LogisticsUrgencySection({ form, idPrefix, onFieldChange 
           <label className="field-label" htmlFor={`${idPrefix}-city`}>
             Miejscowość
           </label>
-          <input
+          <CityAutocompleteInput
             id={`${idPrefix}-city`}
-            type="text"
-            className="auth-input"
-            maxLength={100}
             placeholder="np. Gliwice"
             value={form.city}
-            onChange={(e) => onFieldChange("city", e.target.value)}
+            onChange={(val) => onFieldChange("city", val)}
+            required
           />
         </div>
 

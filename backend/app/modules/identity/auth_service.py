@@ -24,7 +24,7 @@ from app.core.errors import (
     conflict,
     unauthorized,
 )
-from app.core.geo import resolve_city_coords
+from app.core.geo import require_polish_city
 from app.core.security import (
     clear_refresh_cookie,
     create_access_token,
@@ -96,14 +96,11 @@ def register_user(
                 {"nip": "Numer NIP jest już zarejestrowany."},
             )
 
-    resolved_city = data.city.strip() or cfg.default_city
-    resolved_lat, resolved_lng = resolve_city_coords(
-        resolved_city,
-        data.location_lat,
-        data.location_lng,
-        fallback_lat=cfg.default_lat,
-        fallback_lng=cfg.default_lng,
+    resolved_city, city_lat, city_lng = require_polish_city(
+        data.city, postal_code=data.postal_code
     )
+    resolved_lat = data.location_lat if data.location_lat is not None else city_lat
+    resolved_lng = data.location_lng if data.location_lng is not None else city_lng
 
     now = utcnow()
     user = User(

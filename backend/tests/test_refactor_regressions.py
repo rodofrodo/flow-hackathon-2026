@@ -301,3 +301,84 @@ def test_city_lookup_prevents_zero_distance_across_cities(client):
     assert feed.status_code == 200
     matched = next(item for item in feed.json()["items"] if item["id"] == listing_id)
     assert matched["distance_km"] > 200
+
+
+def test_polish_city_validation_autocomplete_and_profile_recalculation(client):
+    suggest = client.get("/api/v1/locations/cities", params={"q": "war"})
+    assert suggest.status_code == 200
+    assert "Warszawa" in suggest.json()["items"]
+    assert suggest.json()["exact_match"] is False
+
+    exact = client.get("/api/v1/locations/cities", params={"q": "warszawa"})
+    assert exact.status_code == 200
+    assert exact.json()["exact_match"] is True
+    assert exact.json()["canonical_city"] == "Warszawa"
+
+    bad_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "account_type": "PRIVATE",
+            "email": "wygibasy@autocore.pl",
+            "password": "Password123!",
+            "display_name": "Test Wygibas",
+            "city": "Wygibasy123",
+        },
+    )
+    assert bad_reg.status_code == 422
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "account_type": "PRIVATE",
+            "email": "zakopane_test@autocore.pl",
+            "password": "Password123!",
+            "display_name": "Adam Góral",
+            "city": "katowice",
+        },
+    )
+    assert reg.status_code == 201
+    user = reg.json()["user"]
+    assert user["city"] == "Katowice"
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    bad_prof = client.put(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"city": "Nibylandia"},
+    )
+    assert bad_prof.status_code == 422
+
+    prof = client.put(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"city": "zakopane"},
+    )
+    assert prof.status_code == 200
+    updated = prof.json()
+    assert updated["city"] == "Zakopane"
+    assert updated["location_lat"] != user["location_lat"]
+    assert abs(updated["location_lat"] - 49.299) < 0.05
+
+    ambiguous = client.get("/api/v1/locations/cities", params={"q": "Bargłówka"})
+    assert ambiguous.status_code == 200
+    assert ambiguous.json()["exact_match"] is False
+    assert ambiguous.json()["ambiguous"] is True
+    assert "Bargłówka (śląskie)" in ambiguous.json()["items"]
+    assert "Bargłówka (podlaskie)" in ambiguous.json()["items"]
+
+    with_postal = client.get(
+        "/api/v1/locations/cities",
+        params={"q": "Bargłówka", "postal_code": "44-100"},
+    )
+    assert with_postal.status_code == 200
+    assert with_postal.json()["exact_match"] is True
+    assert with_postal.json()["canonical_city"] == "Bargłówka (śląskie)"
+
+    prof_barg = client.put(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"city": "Bargłówka (śląskie)"},
+    )
+    assert prof_barg.status_code == 200
+    assert prof_barg.json()["city"] == "Bargłówka (śląskie)"
+    assert abs(prof_barg.json()["location_lat"] - 50.2276) < 0.02

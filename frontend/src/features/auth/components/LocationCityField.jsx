@@ -1,4 +1,5 @@
 import { AUTH_QUICK_CITIES } from "../../../config/constants.js";
+import { CityAutocompleteInput } from "../../../shared/ui/index.js";
 
 export default function LocationCityField({ city, onCityChange, geo }) {
   return (
@@ -7,14 +8,12 @@ export default function LocationCityField({ city, onCityChange, geo }) {
         Miejscowość (Polska)
       </label>
       <div className="auth-location-row">
-        <input
+        <CityAutocompleteInput
           id="auth-city"
-          type="text"
-          className={`auth-input ${city.trim() ? "is-valid" : ""}`}
-          placeholder="Wpisz miasto lub użyj GPS"
+          placeholder="Wpisz polskie miasto lub użyj GPS"
           value={city}
-          onChange={(e) => {
-            onCityChange(e.target.value);
+          onChange={(nextVal) => {
+            onCityChange(nextVal);
             geo.resetGps();
           }}
           required

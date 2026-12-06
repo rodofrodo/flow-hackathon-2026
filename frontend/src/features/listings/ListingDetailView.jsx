@@ -14,8 +14,9 @@ import {
 import { getMediaUrl } from "../../services/api/index.js";
 import { useEscapeKey } from "../../shared/hooks/index.js";
 import { Avatar } from "../../shared/ui/index.js";
-import { formatDateTime } from "../../shared/utils/index.js";
+import { formatDateTime, haversineKm } from "../../shared/utils/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
+import { useWorkspace } from "../../state/workspaceContext.js";
 import MatchScorePanel from "./components/MatchScorePanel.jsx";
 import {
   formatWantLabel,
@@ -41,12 +42,15 @@ export default function ListingDetailView({
   listing,
   myListings = [],
   currentUserId = null,
+  currentUser = null,
   onBack,
   onOpenAuthor,
   onPropose,
   onManageListing,
 }) {
   const { capabilities } = useReferenceData();
+  const { user: workspaceUser } = useWorkspace();
+  const activeUser = currentUser || workspaceUser;
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   useEscapeKey(onBack);
 
@@ -60,6 +64,18 @@ export default function ListingDetailView({
   const authorName = getAuthorDisplayName(author);
   const isOwnListing = currentUserId !== null && currentUserId === listing.author_id;
   const statusMeta = getListingStatusMeta(listing.status);
+  const resolvedDistanceKm =
+    activeUser?.location_lat != null &&
+    activeUser?.location_lng != null &&
+    listing.location_lat != null &&
+    listing.location_lng != null
+      ? haversineKm(
+          activeUser.location_lat,
+          activeUser.location_lng,
+          listing.location_lat,
+          listing.location_lng,
+        )
+      : (listing.distance_km ?? null);
 
   const vehicleName = [listing.vehicle_make?.name, listing.model_name].filter(Boolean).join(" ");
   const yearRange =
@@ -265,6 +281,15 @@ export default function ListingDetailView({
                 <dt>Lokalizacja</dt>
                 <dd>{listing.city}</dd>
               </div>
+              {!isOwnListing && resolvedDistanceKm != null && (
+                <div className="detail-meta-row">
+                  <dt>Odległość</dt>
+                  <dd>
+                    {resolvedDistanceKm} km
+                    {activeUser?.city ? ` (od: ${activeUser.city})` : ""}
+                  </dd>
+                </div>
+              )}
               <div className="detail-meta-row">
                 <dt>Realizacja</dt>
                 <dd>

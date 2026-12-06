@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { LISTING_STATUS_META } from "../../config/constants.js";
+import { locationsApi } from "../../services/api/index.js";
 import { CollapseReveal } from "../../shared/ui/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
 import { useWorkspace } from "../../state/workspaceContext.js";
@@ -49,7 +50,23 @@ export default function ListingForm({
     }
 
     try {
-      await onSubmit(result.payload);
+      const cityCheck = await locationsApi.searchPolishCities(
+        result.payload.city,
+        1,
+        user?.postal_code || "",
+      );
+      if (!cityCheck?.exact_match) {
+        setError(
+          cityCheck?.ambiguous
+            ? "W Polsce jest kilka miejscowości o tej nazwie — wybierz wariant z województwem z listy."
+            : "Podaj istniejącą polską miejscowość (np. Warszawa, Kraków, Gliwice).",
+        );
+        return;
+      }
+      await onSubmit({
+        ...result.payload,
+        city: cityCheck.canonical_city || result.payload.city,
+      });
     } catch (err) {
       setError(err.message || "Nie udało się zapisać ogłoszenia.");
     }

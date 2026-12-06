@@ -109,6 +109,7 @@ export default function App() {
               listing={detailListing}
               myListings={myListings}
               currentUserId={user?.id ?? null}
+              currentUser={user}
               onBack={() => setDetailListing(null)}
               onOpenAuthor={(authorId) => setPublicProfileUserId(authorId)}
               onPropose={handleProposeIntent}

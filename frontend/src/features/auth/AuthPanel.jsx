@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { authApi } from "../../services/api/index.js";
+import { authApi, locationsApi } from "../../services/api/index.js";
 import { CollapseReveal } from "../../shared/ui/index.js";
 import LocationCityField from "./components/LocationCityField.jsx";
 import PasswordStrength from "./components/PasswordStrength.jsx";
@@ -89,13 +89,23 @@ export default function AuthPanel({ onAuthSuccess }) {
       setError("Hasło musi mieć co najmniej 8 znaków.");
       return;
     }
-    if (!city.trim()) {
-      setError("Wpisz miejscowość lub kliknij „Moja lokalizacja”.");
+    const cleanCity = city.trim();
+    if (!cleanCity) {
+      setError("Wpisz polską miejscowość lub kliknij „Moja lokalizacja”.");
       return;
     }
 
     setSubmitting(true);
     try {
+      const cityCheck = await locationsApi.searchPolishCities(cleanCity, 1);
+      if (!cityCheck?.exact_match) {
+        setError(
+          cityCheck?.ambiguous
+            ? "W Polsce jest kilka miejscowości o tej nazwie — wybierz wariant z województwem z listy."
+            : "Podaj istniejącą polską miejscowość (np. Warszawa, Kraków, Gliwice).",
+        );
+        return;
+      }
       const authData = await authApi.register({
         email: cleanEmail,
         password,
@@ -103,7 +113,7 @@ export default function AuthPanel({ onAuthSuccess }) {
         display_name: cleanDisplayName,
         company_name: accountType === "BUSINESS" ? cleanCompanyName : null,
         nip: accountType === "BUSINESS" && nip.trim() ? nip.trim() : null,
-        city: city.trim(),
+        city: cityCheck.canonical_city || cleanCity,
         location_lat: geo.coords?.lat ?? null,
         location_lng: geo.coords?.lng ?? null,
       });

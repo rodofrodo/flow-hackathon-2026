@@ -19,7 +19,7 @@ from app.core.errors import (
     not_found,
     unprocessable,
 )
-from app.core.geo import lookup_city_coords, normalize_city_key
+from app.core.geo import normalize_city_key, require_polish_city
 from app.core.security import normalize_and_validate_nip
 from app.core.time import utcnow
 from app.modules.identity.capabilities_service import get_user_capabilities_and_brands
@@ -130,23 +130,33 @@ def _apply_contact_and_geo_updates(
         current_user.phone = data.phone.strip() or None
     if data.bio is not None:
         current_user.bio = data.bio.strip()
+    effective_postal = (
+        data.postal_code.strip() if data.postal_code is not None else current_user.postal_code
+    )
     city_changed = False
+    city_lat: float | None = None
+    city_lng: float | None = None
     if data.city is not None:
-        clean_city = data.city.strip()
-        city_changed = bool(clean_city) and (
-            normalize_city_key(clean_city) != normalize_city_key(current_user.city)
+        canonical_city, city_lat, city_lng = require_polish_city(
+            data.city, postal_code=effective_postal
         )
-        current_user.city = clean_city
+        city_changed = normalize_city_key(canonical_city) != normalize_city_key(current_user.city)
+        current_user.city = canonical_city
     if data.postal_code is not None:
         current_user.postal_code = data.postal_code.strip() or None
     if data.location_lat is not None:
         current_user.location_lat = data.location_lat
     if data.location_lng is not None:
         current_user.location_lng = data.location_lng
-    if city_changed and data.location_lat is None and data.location_lng is None:
-        city_coords = lookup_city_coords(current_user.city)
-        if city_coords is not None:
-            current_user.location_lat, current_user.location_lng = city_coords
+    if (
+        city_lat is not None
+        and city_lng is not None
+        and data.location_lat is None
+        and data.location_lng is None
+        and (city_changed or current_user.location_lat is None or current_user.location_lng is None)
+    ):
+        current_user.location_lat = city_lat
+        current_user.location_lng = city_lng
     if data.service_radius_km is not None:
         current_user.service_radius_km = data.service_radius_km
     if data.supports_shipping is not None:
