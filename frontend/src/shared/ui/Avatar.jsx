@@ -4,7 +4,7 @@ const SIZE_CLASS = {
   xs: "avatar-circle-xs",
   sm: "avatar-circle-sm",
   md: "avatar-circle-md",
-  lg: "avatar-circle",
+  lg: "avatar-circle-lg",
 };
 
 export default function Avatar({ src, name, username, size = "md", alt }) {

@@ -1,0 +1,1 @@
+"""Backend Modular Monolith package."""

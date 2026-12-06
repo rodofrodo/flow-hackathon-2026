@@ -1,0 +1,314 @@
+import { useEffect, useState } from "react";
+import {
+  ACCOUNT_TYPE_SHORT_LABELS,
+  CHECKLIST_FIELD_LABELS,
+  DEFAULT_TRUST_SCORE,
+  FULFILLMENT_MODE_LABELS,
+  LISTING_TYPE_LABELS,
+  OEM_REF_TYPE_LABELS,
+  PART_CATEGORY_LABELS,
+  PART_CONDITION_LABELS,
+  SETTLEMENT_MODE_LABELS,
+} from "../../config/constants.js";
+import { useEscapeKey } from "../../shared/hooks/index.js";
+import { Avatar } from "../../shared/ui/index.js";
+import { formatDateTime } from "../../shared/utils/index.js";
+import { useReferenceData } from "../../state/referenceDataContext.js";
+import VerifiedBadge from "../profile/components/VerifiedBadge.jsx";
+import MatchScorePanel from "./components/MatchScorePanel.jsx";
+import {
+  formatWantLabel,
+  getAuthorDisplayName,
+  getListingStatusMeta,
+  getMediaAssetUrl,
+} from "./listingHelpers.js";
+
+function formatChecklistBadge(key, val) {
+  if (val === true) return { symbol: "✓", text: "Tak", tone: "yes" };
+  if (val === false) return { symbol: "✕", text: "Nie", tone: "no" };
+  if (val === null || val === undefined) return { symbol: "—", text: "Nie podano", tone: "muted" };
+  if (key === "warranty_days" || key === "estimated_lead_time_days") {
+    return { symbol: "•", text: `${val} dni`, tone: "value" };
+  }
+  if (key === "warranty_months") {
+    return { symbol: "•", text: `${val} mies.`, tone: "value" };
+  }
+  return { symbol: "•", text: String(val), tone: "value" };
+}
+
+export default function ListingDetailView({
+  listing,
+  myListings = [],
+  currentUserId = null,
+  onBack,
+  onOpenAuthor,
+  onPropose,
+  onManageListing,
+}) {
+  const { capabilities } = useReferenceData();
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  useEscapeKey(onBack);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [listing.id]);
+
+  const media = listing.media || [];
+  const activeAsset = media[activeImageIdx] || media[0] || null;
+  const author = listing.author || {};
+  const authorName = getAuthorDisplayName(author);
+  const isOwnListing = currentUserId !== null && currentUserId === listing.author_id;
+  const statusMeta = getListingStatusMeta(listing.status);
+
+  const vehicleName = [listing.vehicle_make?.name, listing.model_name].filter(Boolean).join(" ");
+  const yearRange =
+    listing.year_from || listing.year_to
+      ? `${listing.year_from || "?"} – ${listing.year_to || "?"}`
+      : "";
+  const specRows = [
+    listing.oem_number ? { label: "Numer OEM", value: listing.oem_number, isOem: true } : null,
+    vehicleName ? { label: "Pojazd", value: vehicleName } : null,
+    listing.engine_spec ? { label: "Silnik", value: listing.engine_spec } : null,
+    yearRange ? { label: "Rocznik", value: yearRange } : null,
+  ].filter(Boolean);
+
+  const checklistEntries = Object.entries(listing.condition_checklist || {});
+  const isUrgent = listing.urgency_mode === "URGENT";
+
+  return (
+    <div className="detail-view-wrap">
+      <div className="detail-page-topbar">
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onBack}>
+          ← Wróć do listy
+        </button>
+
+        <div className="flex-row flex-center">
+          {listing.status !== "ACTIVE" && (
+            <span className={`pill-badge ${statusMeta.className}`}>{statusMeta.label}</span>
+          )}
+          <span className="text-xs text-subtle">
+            Dodano {formatDateTime(listing.created_at)}
+          </span>
+        </div>
+      </div>
+
+      <div className="detail-layout">
+        <article className="profile-card detail-main-card">
+          <header className="detail-header">
+            <div className="detail-kicker">
+              {LISTING_TYPE_LABELS[listing.listing_type] || listing.listing_type} ·{" "}
+              {PART_CATEGORY_LABELS[listing.part_category] || listing.part_category}
+            </div>
+            <h1 className="detail-page-title">{listing.title}</h1>
+            <div className="detail-tags-row">
+              <span className="pill-badge pill-gray">
+                {PART_CONDITION_LABELS[listing.condition] || listing.condition}
+              </span>
+              {isUrgent && (
+                <span className="pill-badge pill-red">
+                  Pilne do {formatDateTime(listing.available_until)}
+                </span>
+              )}
+            </div>
+          </header>
+
+          {media.length > 0 && activeAsset ? (
+            <div className="detail-gallery">
+              <img
+                src={getMediaAssetUrl(activeAsset)}
+                alt={listing.title}
+                className="detail-gallery-main detail-gallery-full"
+              />
+              {media.length > 1 && (
+                <div className="detail-gallery-thumbs">
+                  {media.map((asset, idx) => (
+                    <button
+                      key={asset.id}
+                      type="button"
+                      className={`detail-thumb-btn ${idx === activeImageIdx ? "active" : ""}`}
+                      aria-label={`Pokaż zdjęcie ${idx + 1}`}
+                      onClick={() => setActiveImageIdx(idx)}
+                    >
+                      <img
+                        src={getMediaAssetUrl(asset)}
+                        alt={`Miniatura ${idx + 1}`}
+                        className="detail-thumb-img"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="detail-gallery-empty">
+              {PART_CATEGORY_LABELS[listing.part_category] || listing.part_category} • Brak dodanych zdjęć
+            </div>
+          )}
+
+          {listing.description && (
+            <section className="detail-section">
+              <h2 className="detail-section-title">Opis</h2>
+              <p className="detail-description">{listing.description}</p>
+            </section>
+          )}
+
+          <section className="detail-section">
+            <h2 className="detail-section-title">Specyfikacja i pojazd</h2>
+            {specRows.length > 0 ? (
+              <dl className="detail-spec-grid">
+                {specRows.map((row) => (
+                  <div key={row.label} className="detail-spec-item">
+                    <dt className="detail-spec-label">{row.label}</dt>
+                    <dd className={row.isOem ? "detail-oem-code" : "detail-spec-value"}>
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm text-subtle mb-0">
+                Brak szczegółowych danych pojazdu i numeru OEM.
+              </p>
+            )}
+
+            {listing.oem_refs?.length > 0 && (
+              <div className="detail-oem-refs">
+                <span className="detail-spec-label">Zamienniki OEM</span>
+                <div className="flex-row">
+                  {listing.oem_refs.map((ref) => (
+                    <span key={ref.id} className="pill-badge pill-blue">
+                      {ref.oem_number} ({OEM_REF_TYPE_LABELS[ref.ref_type] || ref.ref_type})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {checklistEntries.length > 0 && (
+            <section className="detail-section">
+              <h2 className="detail-section-title">Stan techniczny</h2>
+              <div className="detail-checklist-grid">
+                {checklistEntries.map(([key, val]) => {
+                  const badge = formatChecklistBadge(key, val);
+                  return (
+                    <div key={key} className="detail-checklist-item">
+                      <span className="detail-checklist-label">
+                        {CHECKLIST_FIELD_LABELS[key] || key}
+                      </span>
+                      <span className={`detail-checklist-val tone-${badge.tone}`}>
+                        <span aria-hidden="true">{badge.symbol}</span> {badge.text}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {listing.wants?.length > 0 && (
+            <section className="detail-section">
+              <h2 className="detail-section-title">Oczekiwania w zamian</h2>
+              <ul className="detail-wants-list">
+                {listing.wants.map((w) => (
+                  <li key={w.id} className="detail-want-item">
+                    <div className="detail-want-title">{formatWantLabel(w, capabilities)}</div>
+                    {w.notes && <div className="detail-want-notes">{w.notes}</div>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </article>
+
+        <aside className="detail-sidebar">
+          <div className="profile-card detail-sidebar-card">
+            <div className="detail-author-row">
+              <Avatar name={authorName} size="sm" />
+              <div className="min-w-0">
+                <div className="detail-author-heading">
+                  <strong className="detail-author-name">{authorName}</strong>
+                  <VerifiedBadge verificationStatus={author.verification_status} />
+                </div>
+                <div className="text-xs text-muted">
+                  {ACCOUNT_TYPE_SHORT_LABELS[author.account_type] || author.account_type} • Zaufanie{" "}
+                  {author.trust_score ?? DEFAULT_TRUST_SCORE}/100
+                </div>
+              </div>
+            </div>
+
+            <dl className="detail-meta-list">
+              <div className="detail-meta-row">
+                <dt>Lokalizacja</dt>
+                <dd>{listing.city}</dd>
+              </div>
+              <div className="detail-meta-row">
+                <dt>Realizacja</dt>
+                <dd>
+                  {FULFILLMENT_MODE_LABELS[listing.fulfillment_mode] || listing.fulfillment_mode}
+                </dd>
+              </div>
+              <div className="detail-meta-row">
+                <dt>Rozliczenie</dt>
+                <dd>{SETTLEMENT_MODE_LABELS[listing.settlement_mode] || listing.settlement_mode}</dd>
+              </div>
+              <div className="detail-meta-row">
+                <dt>Termin</dt>
+                <dd className={isUrgent ? "detail-meta-urgent" : ""}>
+                  {isUrgent
+                    ? `Pilne do ${formatDateTime(listing.available_until)}`
+                    : "Elastyczny termin"}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="detail-cta-stack">
+              {isOwnListing && onManageListing ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  onClick={() => {
+                    onBack();
+                    onManageListing();
+                  }}
+                >
+                  Zarządzaj ogłoszeniem
+                </button>
+              ) : (
+                onPropose && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-full"
+                    onClick={() => onPropose(listing)}
+                  >
+                    Złóż propozycję wymiany
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                className="btn btn-full"
+                onClick={() => onOpenAuthor?.(author.id)}
+              >
+                Zobacz profil kontrahenta
+              </button>
+            </div>
+          </div>
+
+          {!isOwnListing && listing.match_score != null && (
+            <MatchScorePanel
+              matchScore={listing.match_score}
+              estimatedCashDeltaGrosze={listing.estimated_cash_delta_grosze}
+              cashPayerHint={listing.cash_payer_hint}
+              scoreBreakdown={listing.score_breakdown}
+              myListings={myListings}
+              defaultOpen={false}
+              hideCashHint
+            />
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

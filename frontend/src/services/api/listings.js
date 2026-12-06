@@ -1,14 +1,24 @@
 import { apiRequest } from "../httpClient.js";
-import { unwrapList } from "./helpers.js";
+
+function buildQuery(params = {}) {
+  const sp = new URLSearchParams();
+  for (const [key, val] of Object.entries(params)) {
+    if (val === undefined || val === null || val === "") continue;
+    sp.set(key, String(val));
+  }
+  const qs = sp.toString();
+  return qs ? `?${qs}` : "";
+}
 
 export const listingsApi = {
-  async getFeed() {
-    const data = await apiRequest("/api/v1/listings/feed");
-    return unwrapList(data, "items");
+  getVehicleMakes() {
+    return apiRequest("/api/v1/vehicle-makes");
   },
-  async getMyListings() {
-    const data = await apiRequest("/api/v1/listings/mine");
-    return unwrapList(data, "items");
+  listListings(params = {}) {
+    return apiRequest(`/api/v1/listings${buildQuery(params)}`);
+  },
+  getMyListings(status = null) {
+    return apiRequest(`/api/v1/listings/mine${buildQuery({ status })}`);
   },
   createListing(payload) {
     return apiRequest("/api/v1/listings", {

@@ -7,10 +7,10 @@ export const STRENGTH_META = {
 };
 
 export function evaluatePassword(pwd) {
-  const hasMinLength = pwd.length >= 6;
+  const hasMinLength = pwd.length >= 8;
   const hasDigit = /\d/.test(pwd);
   const hasUpper = /[A-ZĄĆĘŁŃÓŚŹŻ]/.test(pwd);
-  const hasLong = pwd.length >= 10;
+  const hasLong = pwd.length >= 12;
 
   let score = 0;
   if (pwd.length > 0) {

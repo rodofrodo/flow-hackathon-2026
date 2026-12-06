@@ -1,88 +1,122 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { authApi, listingsApi, matchesApi, skillsApi } from "../services/api/index.js";
+import { authApi, listingsApi } from "../services/api/index.js";
+import { getAuthToken } from "../services/httpClient.js";
 import { WorkspaceContext } from "./workspaceContext.js";
 
-async function fetchWorkspaceSnapshot() {
-  const [meResult, feedResult] = await Promise.allSettled([
-    authApi.getMe(),
-    listingsApi.getFeed(),
+const EMPTY_CAPABILITIES = {
+  business_segments: [],
+  part_specializations: [],
+  capabilities: [],
+  brand_specializations: [],
+};
+let activeSnapshotRestorePromise = null;
+
+async function restoreSessionUser() {
+  try {
+    if (!getAuthToken()) {
+      const refreshed = await authApi.refresh();
+      return refreshed?.user || null;
+    }
+    return await authApi.getMe();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchUserData() {
+  const [caps, mine, vehicles] = await Promise.all([
+    authApi.getMyCapabilities().catch(() => EMPTY_CAPABILITIES),
+    listingsApi.getMyListings().catch(() => []),
+    authApi.listMyVehicles().catch(() => []),
   ]);
+  return {
+    myCapabilities: { ...EMPTY_CAPABILITIES, ...(caps || {}) },
+    myListings: Array.isArray(mine) ? mine : [],
+    myVehicles: Array.isArray(vehicles) ? vehicles : [],
+  };
+}
 
-  const currentUser = meResult.status === "fulfilled" ? meResult.value : null;
-  const listings =
-    feedResult.status === "fulfilled" && Array.isArray(feedResult.value) ? feedResult.value : [];
-  const feedError =
-    feedResult.status === "rejected"
-      ? feedResult.reason?.message || "Nie udało się pobrać listy ogłoszeń."
-      : "";
-
-  if (!currentUser) {
-    return {
-      user: null,
-      listings,
-      feedError,
-      matches: [],
-      userSkills: [],
-      myListings: [],
-      incomingMatches: [],
-    };
+async function loadWorkspaceSnapshot(knownUser = undefined) {
+  if (knownUser === undefined && activeSnapshotRestorePromise) {
+    return activeSnapshotRestorePromise;
   }
 
-  const [myMatches, mySkills, ownListings, receivedMatches] = await Promise.all([
-    matchesApi.listMatches().catch(() => []),
-    skillsApi.getMySkills().catch(() => []),
-    listingsApi.getMyListings().catch(() => []),
-    matchesApi.listIncomingMatches().catch(() => []),
-  ]);
+  const run = (async () => {
+    const currentUser = knownUser !== undefined ? knownUser : await restoreSessionUser();
+    if (!currentUser) {
+      return {
+        currentUser: null,
+        myCapabilities: EMPTY_CAPABILITIES,
+        myListings: [],
+        myVehicles: [],
+      };
+    }
+    const extra = await fetchUserData();
+    return {
+      currentUser,
+      myCapabilities: extra.myCapabilities,
+      myListings: extra.myListings,
+      myVehicles: extra.myVehicles,
+    };
+  })();
 
-  return {
-    user: currentUser,
-    listings,
-    feedError,
-    matches: Array.isArray(myMatches) ? myMatches : [],
-    userSkills: Array.isArray(mySkills) ? mySkills : [],
-    myListings: Array.isArray(ownListings) ? ownListings : [],
-    incomingMatches: Array.isArray(receivedMatches) ? receivedMatches : [],
-  };
+  if (knownUser === undefined) {
+    activeSnapshotRestorePromise = run.finally(() => {
+      activeSnapshotRestorePromise = null;
+    });
+    return activeSnapshotRestorePromise;
+  }
+  return run;
 }
 
 export default function WorkspaceProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [userSkills, setUserSkills] = useState([]);
-  const [listings, setListings] = useState([]);
+  const [myCapabilities, setMyCapabilities] = useState(EMPTY_CAPABILITIES);
   const [myListings, setMyListings] = useState([]);
-  const [matches, setMatches] = useState([]);
-  const [incomingMatches, setIncomingMatches] = useState([]);
-  const [loadingFeed, setLoadingFeed] = useState(true);
-  const [feedError, setFeedError] = useState("");
+  const [myVehicles, setMyVehicles] = useState([]);
+  const [loadingSession, setLoadingSession] = useState(true);
 
   const applySnapshot = useCallback((snapshot) => {
-    setUser(snapshot.user);
-    setListings(snapshot.listings);
-    setFeedError(snapshot.feedError);
-    setMatches(snapshot.matches);
-    setUserSkills(snapshot.userSkills);
+    setUser(snapshot.currentUser);
+    setMyCapabilities(snapshot.myCapabilities);
     setMyListings(snapshot.myListings);
-    setIncomingMatches(snapshot.incomingMatches);
+    setMyVehicles(snapshot.myVehicles || []);
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
-    try {
-      const snapshot = await fetchWorkspaceSnapshot();
-      applySnapshot(snapshot);
-    } finally {
-      setLoadingFeed(false);
-    }
-  }, [applySnapshot]);
+  const refreshMyListings = useCallback(async () => {
+    const mine = await listingsApi.getMyListings().catch(() => []);
+    const list = Array.isArray(mine) ? mine : [];
+    setMyListings(list);
+    return list;
+  }, []);
+
+  const refreshMyVehicles = useCallback(async () => {
+    const list = await authApi.listMyVehicles().catch(() => []);
+    const safeList = Array.isArray(list) ? list : [];
+    setMyVehicles(safeList);
+    return safeList;
+  }, []);
+
+  const refreshWorkspace = useCallback(
+    async (knownUser = undefined) => {
+      try {
+        const snapshot = await loadWorkspaceSnapshot(knownUser);
+        applySnapshot(snapshot);
+      } finally {
+        setLoadingSession(false);
+      }
+    },
+    [applySnapshot],
+  );
 
   useEffect(() => {
     let active = true;
-    fetchWorkspaceSnapshot()
+    loadWorkspaceSnapshot()
       .then((snapshot) => {
         if (active) applySnapshot(snapshot);
       })
       .finally(() => {
-        if (active) setLoadingFeed(false);
+        if (active) setLoadingSession(false);
       });
     return () => {
       active = false;
@@ -92,61 +126,38 @@ export default function WorkspaceProvider({ children }) {
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => null);
     setUser(null);
-    setMatches([]);
-    setUserSkills([]);
+    setMyCapabilities(EMPTY_CAPABILITIES);
     setMyListings([]);
-    setIncomingMatches([]);
-    await refreshWorkspace();
-  }, [refreshWorkspace]);
-
-  const activeSkills = useMemo(
-    () => userSkills.filter((skill) => skill.is_active !== false),
-    [userSkills],
-  );
-
-  const incomingPendingCount = useMemo(
-    () => incomingMatches.filter((m) => m.status === "PENDING").length,
-    [incomingMatches],
-  );
-
-  const acceptedSentCount = useMemo(
-    () => matches.filter((m) => m.status === "ACCEPTED").length,
-    [matches],
-  );
+    setMyVehicles([]);
+  }, []);
 
   const value = useMemo(
     () => ({
       user,
       setUser,
-      userSkills,
-      activeSkills,
-      listings,
+      myCapabilities,
+      setMyCapabilities,
       myListings,
-      matches,
-      incomingMatches,
-      incomingPendingCount,
-      acceptedSentCount,
-      loadingFeed,
-      feedError,
+      myVehicles,
+      setMyVehicles,
+      loadingSession,
+      refreshMyListings,
+      refreshMyVehicles,
       refreshWorkspace,
       logout,
     }),
     [
       user,
-      userSkills,
-      activeSkills,
-      listings,
+      myCapabilities,
       myListings,
-      matches,
-      incomingMatches,
-      incomingPendingCount,
-      acceptedSentCount,
-      loadingFeed,
-      feedError,
+      myVehicles,
+      loadingSession,
+      refreshMyListings,
+      refreshMyVehicles,
       refreshWorkspace,
       logout,
     ],
   );
 
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }

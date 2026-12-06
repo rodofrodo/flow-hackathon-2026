@@ -17,7 +17,7 @@ export default function PasswordStrength({ evaluation, open }) {
       <div className="strength-checks">
         <div className="strength-tags">
           <span className={`strength-tag ${evaluation.hasMinLength ? "met" : ""}`}>
-            {evaluation.hasMinLength ? "✓" : "•"} 6+ znaków
+            {evaluation.hasMinLength ? "✓" : "•"} 8+ znaków
           </span>
           <span className={`strength-tag ${evaluation.hasDigit ? "met" : ""}`}>
             {evaluation.hasDigit ? "✓" : "•"} Cyfra
