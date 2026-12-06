@@ -1,59 +1,33 @@
+import { useState } from "react";
 import { listingsApi } from "../../services/api/index.js";
 import { Modal } from "../../shared/ui/index.js";
-import { useCatalogItems } from "../../state/catalogContext.js";
-import ListingFormFields from "./components/ListingFormFields.jsx";
-import { useListingForm } from "./hooks/useListingForm.js";
+import ListingForm from "./ListingForm.jsx";
 
-export default function EditListingModal({ listing, onClose, onSaved }) {
-  const { items: catalogItems, loading: loadingCatalog, error: catalogError } = useCatalogItems();
-  const form = useListingForm({ listing });
+export default function EditListingModal({ listing, user, onClose, onSaved }) {
+  const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    const payload = form.validateAndBuildPayload({ includeStatus: true });
-    if (!payload) return;
-
-    form.setSubmitting(true);
+  async function handleUpdate(payload) {
+    setSubmitting(true);
     try {
       const updated = await listingsApi.updateListing(listing.id, payload);
-      await onSaved(updated);
-    } catch (err) {
-      form.setError(err.message || "Nie udało się zapisać zmian ogłoszenia.");
+      if (onSaved) {
+        await onSaved(updated);
+      }
     } finally {
-      form.setSubmitting(false);
+      setSubmitting(false);
     }
   }
 
-  const displayError = form.error || catalogError;
-
   return (
     <Modal title="Edytuj ogłoszenie" subtitle={listing.title} wide onClose={onClose}>
-      {displayError && <div className="alert-box alert-error">{displayError}</div>}
-
-      {loadingCatalog ? (
-        <div className="alert-box alert-info">Ładowanie słownika zasobów...</div>
-      ) : (
-        <form onSubmit={handleSubmit}>
-          <ListingFormFields
-            idPrefix="edit-listing"
-            form={form}
-            catalogItems={catalogItems}
-            showStatus
-          />
-
-          <div className="modal-footer-bar">
-            <span className="hint-pill hint-neutral">Zmiany odświeżą tablicę ogłoszeń</span>
-            <div className="flex-row">
-              <button type="button" className="btn" disabled={form.submitting} onClick={onClose}>
-                Anuluj
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={form.submitting}>
-                {form.submitting ? "Zapisywanie..." : "Zapisz zmiany"}
-              </button>
-            </div>
-          </div>
-        </form>
-      )}
+      <ListingForm
+        initialListing={listing}
+        user={user}
+        submitting={submitting}
+        submitLabel="Zapisz zmiany"
+        onCancel={onClose}
+        onSubmit={handleUpdate}
+      />
     </Modal>
   );
 }

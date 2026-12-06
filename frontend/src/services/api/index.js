@@ -1,4 +1,5 @@
 export { authApi } from "./auth.js";
-export { catalogApi, skillsApi } from "./catalog.js";
 export { listingsApi } from "./listings.js";
-export { matchesApi } from "./matches.js";
+export { getMediaUrl, mediaApi } from "./media.js";
+export { proposalsApi } from "./proposals.js";
+export { reputationApi } from "./reputation.js";

@@ -1,82 +1,62 @@
-import { Avatar } from "../../shared/ui/index.js";
-
 export default function TopNav({
   activeTab,
+  isViewingDetail = false,
   onSelectTab,
   user,
-  matchesCount,
-  acceptedSentCount = 0,
-  myListingsCount = 0,
-  incomingPendingCount = 0,
-  onLogout,
 }) {
   const tabs = [
-    { id: "feed", label: "Ogłoszenia" },
-    {
-      id: "my-listings",
-      label: `Moje ogłoszenia (${myListingsCount})`,
-      badgeCount: incomingPendingCount,
-      badgeTone: "alert",
-    },
-    { id: "create", label: "+ Dodaj ogłoszenie" },
-    { id: "profile", label: "Profil i umiejętności" },
-    {
-      id: "matches",
-      label: `Wysłane propozycje (${matchesCount})`,
-      badgeCount: acceptedSentCount,
-      badgeTone: "success",
-    },
+    { id: "listings", label: "Ogłoszenia", requiresAuth: false },
+    { id: "my-listings", label: "Moje ogłoszenia", requiresAuth: true },
+    { id: "create", label: "Dodaj ogłoszenie", requiresAuth: true },
+    { id: "proposals", label: "Propozycje", requiresAuth: true },
   ];
 
-  return (
-    <nav className="top-nav" aria-label="Nawigacja główna">
-      <div className="top-nav-tabs">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`nav-tab ${activeTab === tab.id ? "active" : ""}`}
-            onClick={() => onSelectTab(tab.id)}
-          >
-            <span>{tab.label}</span>
-            {tab.badgeCount > 0 && (
-              <span
-                className={tab.badgeTone === "success" ? "nav-badge-success" : "nav-badge-alert"}
-                title={
-                  tab.badgeTone === "success"
-                    ? "Zaakceptowane propozycje wymiany"
-                    : "Oczekujące propozycje do rozpatrzenia"
-                }
-              >
-                {tab.badgeTone === "success" ? `✓ ${tab.badgeCount}` : `+${tab.badgeCount}`}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+  const userDisplay = user ? user.company_name || user.display_name : "";
 
-      <div className="top-nav-user">
-        <span className="pill-badge pill-green">Serwer aktywny</span>
-        {user ? (
-          <>
-            <span className="inline-flex-row">
-              <Avatar src={user.avatar_url} name={user.name} username={user.username} size="xs" />
-              <strong>{user.name || user.email}</strong>
-            </span>
-            <button type="button" className="btn btn-sm" onClick={onLogout}>
-              Wyloguj
-            </button>
-          </>
-        ) : (
+  return (
+    <header className="top-nav-bar">
+      <nav className="top-nav" aria-label="Nawigacja główna">
+        <button
+          type="button"
+          className="top-nav-brand"
+          onClick={() => onSelectTab("listings")}
+        >
+          AutoCore
+        </button>
+
+        <div className="top-nav-tabs">
+          {tabs.map((tab) => {
+            const isDisabled = !user && tab.requiresAuth;
+            const isActive = !isViewingDetail && !isDisabled && activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={isDisabled}
+                title={isDisabled ? "Zaloguj się, aby skorzystać z tej sekcji" : undefined}
+                className={`nav-tab ${isActive ? "active" : ""} ${isDisabled ? "is-disabled" : ""}`}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => {
+                  if (!isDisabled) onSelectTab(tab.id);
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="top-nav-user">
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className={`top-nav-profile-pill ${!isViewingDetail && activeTab === "profile" ? "active" : ""}`}
+            title={user ? `Zalogowano jako: ${userDisplay}` : "Zaloguj się lub załóż konto"}
             onClick={() => onSelectTab("profile")}
           >
-            Zaloguj / Rejestracja
+            {user ? "Profil" : "Zaloguj się"}
           </button>
-        )}
-      </div>
-    </nav>
+        </div>
+      </nav>
+    </header>
   );
 }

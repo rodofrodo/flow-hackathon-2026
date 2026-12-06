@@ -1,5 +1,3 @@
-import { SKILL_WEIGHT_ALPHA } from "../../config/constants.js";
-
 export function getInitials(name, username) {
   const source = (name || username || "U").trim();
   const parts = source.split(/\s+/).filter(Boolean);
@@ -21,75 +19,34 @@ export function formatDateTime(isoString) {
   });
 }
 
-export function calculateSkillPoints(baseMarketPoints, proficiencyLevel) {
-  const base = Number(baseMarketPoints) || 50;
-  const level = Number(proficiencyLevel) || 1;
-  return Math.round(base * level * SKILL_WEIGHT_ALPHA);
+export function formatGroszeToPln(grosze) {
+  const value = Number(grosze);
+  if (!Number.isFinite(value)) return "0,00 zł";
+  return `${(value / 100).toFixed(2).replace(".", ",")} zł`;
 }
 
-export function estimateSkillsBonus(skills, catalogItems = []) {
-  const catalogMap = new Map(
-    (Array.isArray(catalogItems) ? catalogItems : []).map((item) => [Number(item.id), item]),
-  );
-  return (Array.isArray(skills) ? skills : []).reduce((sum, skill) => {
-    if (skill.is_active === false) return sum;
-    const cat = catalogMap.get(Number(skill.catalog_item_id));
-    const base = cat?.base_market_points || skill.base_market_points || 50;
-    const lvl = Number(skill.proficiency_level) || 1;
-    return sum + calculateSkillPoints(base, lvl);
-  }, 0);
+export function plnToGrosze(plnValue) {
+  if (plnValue === null || plnValue === undefined) return null;
+  const normalized = String(plnValue).trim().replace(/\s+/g, "").replace(",", ".");
+  if (!normalized || !/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
+    return null;
+  }
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.round(parsed * 100);
 }
 
-export function mapListingItemsToSelector(items) {
-  return (Array.isArray(items) ? items : []).map((item) => {
-    let parsedQty = Number(item.quantity_value);
-    let parsedUnit = item.unit || "";
-
-    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-      const match = String(item.quantity || "")
-        .trim()
-        .match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
-      if (match) {
-        parsedQty = Math.max(1, Math.round(Number(match[1].replace(",", ".")) || 1));
-        if (!parsedUnit && match[2]) {
-          parsedUnit = match[2].trim();
-        }
-      } else {
-        parsedQty = 1;
-      }
-    }
-
-    return {
-      catalog_item_id: Number(item.id ?? item.catalog_item_id),
-      name: item.name,
-      type: item.type || "PRODUCT",
-      unit: parsedUnit || "szt.",
-      quantity: parsedQty,
-      weight: Number(item.weight) || 1.0,
-    };
-  });
+export function groszeToPlnInput(grosze) {
+  if (grosze === null || grosze === undefined) return "";
+  const num = Number(grosze);
+  if (!Number.isFinite(num)) return "";
+  const pln = num / 100;
+  return Number.isInteger(pln) ? String(pln) : pln.toFixed(2).replace(".", ",");
 }
 
-export function mapOfferedItemsToSelector(items) {
-  return (Array.isArray(items) ? items : []).map((item) => ({
-    catalog_item_id: Number(item.catalog_item_id ?? item.id),
-    name: item.name,
-    type: item.type || "PRODUCT",
-    unit: item.unit || "szt.",
-    quantity: Math.max(1, Number(item.quantity) || 1),
-    weight: 1.0,
-  }));
-}
-
-export function buildListingItemsPayload(offeringItems, wantingItems) {
-  const mapEntries = (items, direction) =>
-    (Array.isArray(items) ? items : []).map((item) => ({
-      catalog_item_id: item.catalog_item_id,
-      direction,
-      quantity: item.quantity,
-      unit: item.unit,
-      weight: item.weight ?? 1.0,
-    }));
-
-  return [...mapEntries(offeringItems, "OFFERING"), ...mapEntries(wantingItems, "WANTING")];
+export function normalizeOemInput(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
 }

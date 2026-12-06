@@ -1,170 +1,152 @@
 import { useState } from "react";
 import "./styles/index.css";
 import TopNav from "./features/layout/TopNav.jsx";
-import CreateListingForm from "./features/listings/CreateListingForm.jsx";
-import FeedView from "./features/listings/FeedView.jsx";
+import CreateListingView from "./features/listings/CreateListingView.jsx";
+import ListingDetailView from "./features/listings/ListingDetailView.jsx";
+import ListingsFeedView from "./features/listings/ListingsFeedView.jsx";
 import MyListingsView from "./features/listings/MyListingsView.jsx";
-import MatchesList from "./features/matches/MatchesList.jsx";
-import ProposeExchangeModal from "./features/matches/ProposeExchangeModal.jsx";
-import OnboardingWizard from "./features/profile/OnboardingWizard.jsx";
 import ProfileView from "./features/profile/ProfileView.jsx";
+import PublicProfileModal from "./features/profile/PublicProfileModal.jsx";
+import ProposalsView from "./features/proposals/ProposalsView.jsx";
+import ProposeExchangeModal from "./features/proposals/ProposeExchangeModal.jsx";
 import { useWorkspace } from "./state/workspaceContext.js";
 
 export default function App() {
   const {
     user,
     setUser,
-    listings,
+    myCapabilities,
     myListings,
-    matches,
-    incomingMatches,
-    incomingPendingCount,
-    acceptedSentCount,
+    loadingSession,
     refreshWorkspace,
+    refreshMyListings,
     logout,
   } = useWorkspace();
 
-  const [activeTab, setActiveTab] = useState("feed");
-  const [proposalTarget, setProposalTarget] = useState(null);
-  const [feedNotice, setFeedNotice] = useState("");
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [activeTab, setActiveTab] = useState("listings");
+  const [proposalsBox, setProposalsBox] = useState("incoming");
+  const [detailListing, setDetailListing] = useState(null);
+  const [proposeListing, setProposeListing] = useState(null);
+  const [publicProfileUserId, setPublicProfileUserId] = useState(null);
+
+  function handleSelectTab(tabId) {
+    setDetailListing(null);
+    setActiveTab(tabId);
+  }
 
   async function handleLogout() {
-    setShowOnboarding(false);
+    setDetailListing(null);
     await logout();
   }
 
-  async function handleAuthSuccess(loggedUser, meta = {}) {
-    setUser(loggedUser);
-    if (meta.isNewUser) {
-      setShowOnboarding(true);
-    }
-    await refreshWorkspace();
+  async function handleAuthSuccess(loggedUser) {
+    setDetailListing(null);
+    await refreshWorkspace(loggedUser);
+    setActiveTab("profile");
   }
+
+  function handleProposeIntent(listing) {
+    if (!user) {
+      setDetailListing(null);
+      setActiveTab("profile");
+      return;
+    }
+    setProposeListing(listing);
+  }
+
+  const isFeedView = !loadingSession && !detailListing && activeTab === "listings";
 
   return (
     <div className="app-shell">
-      <div className="app-container">
-        <header className="app-header">
-          <div>
-            <h1 className="app-title">Lokalna Wymiana &amp; Barter</h1>
-            <p className="app-subtitle">
-              Ogłoszenia posortowane według Twojego dopasowania z uwzględnieniem wbudowanych
-              umiejętności.
-            </p>
-          </div>
-        </header>
+      <TopNav
+        activeTab={activeTab}
+        isViewingDetail={Boolean(detailListing)}
+        onSelectTab={handleSelectTab}
+        user={user}
+      />
 
-        <TopNav
-          activeTab={activeTab}
-          onSelectTab={(tabId) => {
-            setShowOnboarding(false);
-            setActiveTab(tabId);
-          }}
-          user={user}
-          matchesCount={matches.length}
-          acceptedSentCount={acceptedSentCount}
-          myListingsCount={myListings.length}
-          incomingPendingCount={incomingPendingCount}
-          onLogout={handleLogout}
-        />
+      <div className={`app-container ${isFeedView ? "app-container-feed" : ""}`}>
+        <div key={detailListing ? `detail-${detailListing.id}` : activeTab} className="view-transition">
+          {loadingSession ? (
+            <div className="profile-card">Przywracanie sesji użytkownika...</div>
+          ) : detailListing ? (
+            <ListingDetailView
+              key={detailListing.id}
+              listing={detailListing}
+              myListings={myListings}
+              currentUserId={user?.id ?? null}
+              onBack={() => setDetailListing(null)}
+              onOpenAuthor={(authorId) => setPublicProfileUserId(authorId)}
+              onPropose={handleProposeIntent}
+              onManageListing={() => handleSelectTab("my-listings")}
+            />
+          ) : activeTab === "listings" ? (
+            <ListingsFeedView
+              onOpenDetail={setDetailListing}
+              onOpenAuthor={setPublicProfileUserId}
+              onGoToCreate={() => handleSelectTab("create")}
+              onRequireAuth={() => handleSelectTab("profile")}
+            />
+          ) : activeTab === "my-listings" ? (
+            <MyListingsView
+              user={user}
+              myListings={myListings}
+              onRequireAuth={() => handleSelectTab("profile")}
+              onGoToCreate={() => handleSelectTab("create")}
+              onDataChanged={refreshMyListings}
+              onOpenDetail={setDetailListing}
+            />
+          ) : activeTab === "create" ? (
+            <CreateListingView
+              user={user}
+              onRequireAuth={() => handleSelectTab("profile")}
+              onListingCreated={async () => {
+                await refreshMyListings();
+                handleSelectTab("my-listings");
+              }}
+            />
+          ) : activeTab === "proposals" ? (
+            <ProposalsView
+              user={user}
+              myListings={myListings}
+              myCapabilities={myCapabilities}
+              activeBox={proposalsBox}
+              onBoxChange={setProposalsBox}
+              onRequireAuth={() => handleSelectTab("profile")}
+              onOpenAuthor={setPublicProfileUserId}
+              onTrustChanged={() => refreshWorkspace()}
+            />
+          ) : (
+            <ProfileView
+              key={user?.id || "guest"}
+              user={user}
+              onAuthSuccess={handleAuthSuccess}
+              onLogout={handleLogout}
+              onProfileUpdated={setUser}
+            />
+          )}
+        </div>
 
-        {showOnboarding && user ? (
-          <OnboardingWizard
-            user={user}
-            onSkip={() => {
-              setShowOnboarding(false);
-              setActiveTab("feed");
-            }}
-            onComplete={async (updatedUser) => {
-              setUser(updatedUser);
-              setShowOnboarding(false);
-              setFeedNotice(
-                "Profil i umiejętności zapisane! Dopasowania ogłoszeń zostały przeliczone.",
-              );
-              await refreshWorkspace();
-              setActiveTab("feed");
+        {proposeListing && (
+          <ProposeExchangeModal
+            key={proposeListing.id}
+            listing={proposeListing}
+            myListings={myListings}
+            myCapabilities={myCapabilities}
+            onClose={() => setProposeListing(null)}
+            onSuccess={() => {
+              setProposeListing(null);
+              setProposalsBox("sent");
+              handleSelectTab("proposals");
             }}
           />
-        ) : (
-          <div key={activeTab} className="view-transition">
-            {activeTab === "feed" && (
-              <FeedView
-                feedNotice={feedNotice}
-                onClearNotice={() => setFeedNotice("")}
-                onNavigateTab={setActiveTab}
-                onOpenProposalModal={setProposalTarget}
-              />
-            )}
-
-            {activeTab === "profile" && (
-              <ProfileView
-                key={user?.id || "guest"}
-                user={user}
-                onAuthSuccess={handleAuthSuccess}
-                onLogout={handleLogout}
-                onSkillsSaved={refreshWorkspace}
-                onProfileUpdated={setUser}
-                onStartTutorial={() => setShowOnboarding(true)}
-              />
-            )}
-
-            {activeTab === "my-listings" && (
-              <MyListingsView
-                user={user}
-                myListings={myListings}
-                incomingMatches={incomingMatches}
-                onRequireAuth={() => setActiveTab("profile")}
-                onGoToCreate={() => setActiveTab("create")}
-                onDataChanged={refreshWorkspace}
-              />
-            )}
-
-            {activeTab === "create" && (
-              <CreateListingForm
-                user={user}
-                onRequireAuth={() => setActiveTab("profile")}
-                onListingCreated={async () => {
-                  await refreshWorkspace();
-                  setActiveTab("my-listings");
-                }}
-              />
-            )}
-
-            {activeTab === "matches" && (
-              <MatchesList
-                user={user}
-                matches={matches}
-                listings={listings}
-                onGoToFeed={() => setActiveTab("feed")}
-                onRequireAuth={() => setActiveTab("profile")}
-                onDataChanged={refreshWorkspace}
-                onReproposeListing={(targetListing) => setProposalTarget(targetListing)}
-              />
-            )}
-          </div>
         )}
 
-        {proposalTarget && (
-          <ProposeExchangeModal
-            listing={proposalTarget}
-            user={user}
-            onClose={() => setProposalTarget(null)}
-            onRequireAuth={() => {
-              setProposalTarget(null);
-              setActiveTab("profile");
-            }}
-            onGoToSkills={() => {
-              setProposalTarget(null);
-              setActiveTab("profile");
-            }}
-            onProposalSent={async (created) => {
-              setProposalTarget(null);
-              setFeedNotice(
-                `Wysłano propozycję wymiany dla „${created.listing_title}” (wynik: ${created.match_score} pkt). Możesz nią zarządzać w zakładce „Wysłane propozycje”.`,
-              );
-              await refreshWorkspace();
-            }}
+        {publicProfileUserId !== null && (
+          <PublicProfileModal
+            key={publicProfileUserId}
+            userId={publicProfileUserId}
+            onClose={() => setPublicProfileUserId(null)}
           />
         )}
       </div>
