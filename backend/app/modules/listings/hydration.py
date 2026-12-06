@@ -109,6 +109,7 @@ def hydrate_listings(db: Session, listings: list[Listing]) -> list[ListingRespon
                     account_type=AccountType(author.account_type),
                     display_name=author.display_name,
                     company_name=author.company_name,
+                    avatar_media_id=author.avatar_media_id,
                     city=author.city or "",
                     verification_status=VerificationStatus(author.verification_status),
                     trust_score=author.trust_score,

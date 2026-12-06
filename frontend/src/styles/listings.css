@@ -282,6 +282,9 @@
 }
 
 .author-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   border: none;
   background: transparent;
   color: var(--color-ink);
@@ -290,7 +293,7 @@
   cursor: pointer;
 }
 
-.author-link-btn:hover {
+.author-link-btn:hover strong {
   text-decoration: underline;
 }
 
@@ -1344,6 +1347,10 @@
 
 .lf-accordion-body {
   padding: 2px 0 14px;
+}
+
+.lf-condition-notes {
+  min-height: 68px;
 }
 
 .lf-submit-bar {

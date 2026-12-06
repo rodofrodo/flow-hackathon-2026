@@ -1,6 +1,7 @@
 export default function TopNav({
   activeTab,
   isViewingDetail = false,
+  unreadProposalsCount = 0,
   onSelectTab,
   user,
 }) {
@@ -41,6 +42,13 @@ export default function TopNav({
                 }}
               >
                 {tab.label}
+                {tab.id === "proposals" && unreadProposalsCount > 0 && (
+                  <span
+                    className="nav-notif-dot"
+                    aria-label={`Nowe aktualizacje: ${unreadProposalsCount}`}
+                    title={`Nowe aktualizacje w propozycjach (${unreadProposalsCount})`}
+                  />
+                )}
               </button>
             );
           })}

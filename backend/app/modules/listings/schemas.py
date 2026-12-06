@@ -30,6 +30,7 @@ class PartCoreChecklist(BaseModel):
     shaft_or_rotor_free: bool | None = None
     removed_from_running_vehicle: bool | None = None
     oil_or_water_contamination: bool | None = None
+    condition_notes: str | None = Field(default=None, max_length=500)
 
 
 class PartWorkingChecklist(BaseModel):
@@ -39,11 +40,13 @@ class PartWorkingChecklist(BaseModel):
     warranty_days: int | None = Field(default=None, ge=0, le=730)
     original_packaging: bool = False
     minor_cosmetic_wear: bool = False
+    condition_notes: str | None = Field(default=None, max_length=500)
 
 
 class ServiceChecklist(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    service_type: str | None = Field(default=None, max_length=64)
     provides_invoice: bool = True
     mobile_service: bool = False
     estimated_lead_time_days: int | None = Field(default=None, ge=0, le=90)
@@ -132,6 +135,7 @@ class ListingAuthorSummary(BaseModel):
     account_type: AccountType
     display_name: str
     company_name: str | None = None
+    avatar_media_id: str | None = None
     city: str = ""
     verification_status: VerificationStatus
     trust_score: int
@@ -272,6 +276,7 @@ class ListingCreateRequest(BaseModel):
 
 
 class ListingUpdateRequest(BaseModel):
+    listing_type: ListingType | None = None
     part_category: PartCategory | None = None
     condition: PartCondition | None = None
     title: str | None = Field(default=None, min_length=4, max_length=160)

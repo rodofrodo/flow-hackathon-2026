@@ -432,7 +432,7 @@ def test_minimal_listing_new_categories_and_type_invariants(client, create_user)
     )
     assert bad_service.status_code == 422
 
-    # PRIVATE user cannot create SERVICE listing (403 ERR_FORBIDDEN)
+    # PRIVATE user can also create SERVICE listing
     priv_service = client.post(
         "/api/v1/listings",
         headers=h_priv,
@@ -440,11 +440,19 @@ def test_minimal_listing_new_categories_and_type_invariants(client, create_user)
             "listing_type": "SERVICE",
             "part_category": "WORKSHOP_SERVICE",
             "condition": "NOT_APPLICABLE",
-            "title": "Próba wystawienia usługi przez osobę prywatną",
+            "title": "Diagnostyka komputerowa i kasowanie błędów BMW",
+            "condition_checklist": {
+                "service_type": "COMPUTER_DIAGNOSTICS",
+                "provides_invoice": False,
+                "mobile_service": True,
+                "estimated_lead_time_days": 1,
+                "warranty_months": None,
+            },
         },
     )
-    assert priv_service.status_code == 403
-    assert priv_service.json()["error_code"] == "ERR_FORBIDDEN"
+    assert priv_service.status_code == 201, priv_service.text
+    assert priv_service.json()["part_category"] == "WORKSHOP_SERVICE"
+    assert priv_service.json()["condition_checklist"]["service_type"] == "COMPUTER_DIAGNOSTICS"
 
     # BUSINESS user can create SERVICE listing even when omitting part_category
     biz_service = client.post(
@@ -458,3 +466,32 @@ def test_minimal_listing_new_categories_and_type_invariants(client, create_user)
     )
     assert biz_service.status_code == 201, biz_service.text
     assert biz_service.json()["part_category"] == "WORKSHOP_SERVICE"
+
+    # Part condition_notes and updating PART_WORKING <-> PART_CORE works; part <-> service rejected
+    minimal_id = minimal.json()["id"]
+    patched_core = client.put(
+        f"/api/v1/listings/{minimal_id}",
+        headers=h_priv,
+        json={
+            "listing_type": "PART_CORE",
+            "condition": "CORE_COMPLETE",
+            "condition_checklist": {
+                "housing_intact": True,
+                "is_complete": True,
+                "condition_notes": "Pęknięte łożysko, obudowa cała.",
+            },
+        },
+    )
+    assert patched_core.status_code == 200, patched_core.text
+    assert patched_core.json()["listing_type"] == "PART_CORE"
+    assert (
+        patched_core.json()["condition_checklist"]["condition_notes"]
+        == "Pęknięte łożysko, obudowa cała."
+    )
+
+    cross_kind = client.put(
+        f"/api/v1/listings/{minimal_id}",
+        headers=h_priv,
+        json={"listing_type": "SERVICE", "condition": "NOT_APPLICABLE"},
+    )
+    assert cross_kind.status_code == 422

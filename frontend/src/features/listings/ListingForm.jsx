@@ -28,6 +28,7 @@ export default function ListingForm({
     setField,
     applyVehiclePreset,
     handleListingTypeChange,
+    handlePartStateChange,
     buildSubmission,
   } = useListingForm(initialListing, user, initialVehiclePreset);
 
@@ -74,7 +75,7 @@ export default function ListingForm({
       <section className="lf-section">
         <ListingCoreFieldsSection
           form={form}
-          user={user}
+          capabilities={capabilities}
           isEdit={isEdit}
           idPrefix={idPrefix}
           onFieldChange={setField}
@@ -136,9 +137,10 @@ export default function ListingForm({
 
         <ConditionChecklistFields
           listingType={form.listingType}
-          partCategory={form.partCategory}
+          condition={form.condition}
           checklist={form.checklist}
           onChange={(next) => setField("checklist", next)}
+          onPartStateChange={handlePartStateChange}
           idPrefix={idPrefix}
         />
       </section>

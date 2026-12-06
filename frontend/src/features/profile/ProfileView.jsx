@@ -7,7 +7,6 @@ import CapabilitiesManager from "./CapabilitiesManager.jsx";
 import MyGarageManager from "./MyGarageManager.jsx";
 import ProfileEditForm from "./components/ProfileEditForm.jsx";
 import TrustAndReviewsSection from "./components/TrustAndReviewsSection.jsx";
-import VerifiedBadge from "./components/VerifiedBadge.jsx";
 
 export default function ProfileView({
   user,
@@ -55,14 +54,18 @@ export default function ProfileView({
       <section className="profile-card profile-hero-card">
         <div className="profile-hero-layout">
           <div className="profile-avatar-col">
-            <Avatar src={getMediaUrl(displayedAvatarId)} name={titleName} size="lg" />
+            <Avatar
+              src={getMediaUrl(displayedAvatarId)}
+              name={titleName}
+              size="lg"
+              verificationStatus={user.verification_status}
+            />
           </div>
 
           <div className="profile-hero-main">
             <div className="profile-hero-top">
               <div className="profile-name-row">
                 <h2 className="profile-name-lg">{titleName}</h2>
-                <VerifiedBadge verificationStatus={user.verification_status} />
               </div>
 
               <div className="profile-actions">
