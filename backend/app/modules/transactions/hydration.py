@@ -27,6 +27,7 @@ def to_listing_summary(lst: Listing) -> ProposalListingSummary:
         title=lst.title,
         listing_type=lst.listing_type,
         part_category=lst.part_category,
+        settlement_mode=SettlementMode(lst.settlement_mode),
         estimated_value_grosze=lst.estimated_value_grosze,
         oem_normalized=lst.oem_normalized,
         city=lst.city,
@@ -69,11 +70,22 @@ def get_proposal_with_listing(db: Session, proposal_id: int) -> tuple[Proposal, 
     return row
 
 
-def hydrate_proposals(db: Session, proposals: list[Proposal]) -> list[ProposalResponse]:
+def hydrate_proposals(
+    db: Session,
+    proposals: list[Proposal],
+    viewer_id: int | None = None,
+) -> list[ProposalResponse]:
     if not proposals:
         return []
 
+    from app.modules.reputation.service import get_reviewed_proposal_ids
+
     proposal_ids = [p.id for p in proposals]
+    reviewed_ids = (
+        get_reviewed_proposal_ids(db, viewer_id, proposal_ids)
+        if viewer_id is not None
+        else set()
+    )
     listing_ids = list(
         {p.listing_id for p in proposals}
         | {p.offered_listing_id for p in proposals if p.offered_listing_id is not None}
@@ -139,6 +151,7 @@ def hydrate_proposals(db: Session, proposals: list[Proposal]) -> list[ProposalRe
                 proposer_confirmed_at=p.proposer_confirmed_at,
                 author_confirmed_at=p.author_confirmed_at,
                 completed_at=p.completed_at,
+                my_review_submitted=p.id in reviewed_ids,
                 messages=msgs_map.get(p.id, []),
                 created_at=p.created_at,
                 updated_at=p.updated_at,

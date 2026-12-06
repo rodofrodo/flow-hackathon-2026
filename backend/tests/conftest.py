@@ -11,7 +11,13 @@ import app.modules.reputation.models
 import app.modules.transactions.models  # noqa: F401
 from app.core.config import Settings
 from app.core.database import Base, create_db_engine, get_db
-from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
+from app.core.enums import (
+    INITIAL_TRUST_SCORE,
+    AccountType,
+    TrustTier,
+    UserRole,
+    VerificationStatus,
+)
 from app.core.security import hash_password
 from app.main import create_app
 from app.modules.identity.models import User
@@ -113,7 +119,7 @@ def create_user(db_session):
             supports_shipping=supports_shipping,
             service_radius_km=service_radius_km,
             verification_status=verification_status.value,
-            trust_score=36,
+            trust_score=INITIAL_TRUST_SCORE,
             trust_tier=TrustTier.NEW.value,
             is_active=is_active,
         )

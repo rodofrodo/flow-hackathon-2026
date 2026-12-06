@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-INITIAL_TRUST_SCORE = 36
+INITIAL_TRUST_SCORE = 39
 
 
 class UserRole(StrEnum):

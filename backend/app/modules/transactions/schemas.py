@@ -94,6 +94,7 @@ class ProposalListingSummary(BaseModel):
     title: str
     listing_type: str
     part_category: str
+    settlement_mode: SettlementMode
     estimated_value_grosze: int
     oem_normalized: str | None = None
     city: str
@@ -133,6 +134,7 @@ class ProposalResponse(BaseModel):
     proposer_confirmed_at: datetime | None = None
     author_confirmed_at: datetime | None = None
     completed_at: datetime | None = None
+    my_review_submitted: bool = False
     messages: list[ProposalMessageResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

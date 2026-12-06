@@ -151,3 +151,93 @@ def test_repeat_confirm_completion_does_not_duplicate_system_message(client, db_
     )
     assert repeat_confirm.status_code == 200
     assert len(repeat_confirm.json()["messages"]) == msg_count_after_first
+
+
+def test_service_listing_remains_active_after_proposal_completion(client, create_user):
+    service_author = create_user(
+        email="serwis-usluga@autocore.pl",
+        password="StrongPassword123",
+        account_type=AccountType.BUSINESS,
+        company_name="ElektroDiag",
+        nip="1234563218",
+    )
+    proposer = create_user(
+        email="klient-usluga@autocore.pl",
+        password="StrongPassword123",
+        account_type=AccountType.PRIVATE,
+        company_name=None,
+    )
+    h_author = login_and_get_headers(client, service_author.email, "StrongPassword123")
+    h_prop = login_and_get_headers(client, proposer.email, "StrongPassword123")
+
+    service_resp = client.post(
+        "/api/v1/listings",
+        headers=h_author,
+        json={
+            "listing_type": "SERVICE",
+            "part_category": "WORKSHOP_SERVICE",
+            "condition": "NOT_APPLICABLE",
+            "title": "Kodowanie sterowników ECU VAG",
+            "settlement_mode": "BARTER_WITH_CASH",
+            "estimated_value_grosze": 30000,
+            "condition_checklist": {
+                "provides_invoice": True,
+                "mobile_service": False,
+                "estimated_lead_time_days": 1,
+                "warranty_months": 12,
+            },
+        },
+    )
+    assert service_resp.status_code == 201, service_resp.text
+    service_id = service_resp.json()["id"]
+
+    prop = client.post(
+        f"/api/v1/listings/{service_id}/proposals",
+        headers=h_prop,
+        json={
+            "offered_summary": "Przekażę rdzeń alternatora + dopłata",
+            "settlement_mode": "BARTER_ONLY",
+        },
+    )
+    assert prop.status_code == 201, prop.text
+    prop_id = prop.json()["id"]
+
+    assert (
+        client.post(
+            f"/api/v1/proposals/{prop_id}/respond",
+            headers=h_author,
+            json={"action": "ACCEPT"},
+        ).status_code
+        == 200
+    )
+    c1 = client.post(f"/api/v1/proposals/{prop_id}/confirm-completion", headers=h_prop)
+    assert c1.status_code == 200
+    c2 = client.post(f"/api/v1/proposals/{prop_id}/confirm-completion", headers=h_author)
+    assert c2.status_code == 200
+    assert c2.json()["status"] == "COMPLETED"
+
+    service_after = client.get(f"/api/v1/listings/{service_id}").json()
+    assert service_after["status"] == "ACTIVE"
+
+
+def test_new_user_initial_trust_score_matches_live_calculation(client):
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "spojny-trust@autocore.pl",
+            "password": "StrongPassword123",
+            "account_type": "PRIVATE",
+            "display_name": "Jan Spójny",
+            "city": "Gliwice",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    data = reg.json()
+    assert data["user"]["trust_score"] == 39
+
+    trust = client.get(
+        "/api/v1/users/me/trust",
+        headers={"Authorization": f"Bearer {data['access_token']}"},
+    )
+    assert trust.status_code == 200
+    assert trust.json()["trust_score"] == 39

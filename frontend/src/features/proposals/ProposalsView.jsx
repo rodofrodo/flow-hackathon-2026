@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   CAPABILITY_CODE_LABELS,
   CASH_PAYER_LABELS,
+  DEFAULT_TRUST_SCORE,
   PROPOSAL_STATUS_META,
   SETTLEMENT_MODE_LABELS,
 } from "../../config/constants.js";
@@ -39,6 +40,8 @@ function ProposalCard({
   const [timelinessOk, setTimelinessOk] = useState(true);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [pendingReasonAction, setPendingReasonAction] = useState("");
+  const [actionReason, setActionReason] = useState("");
 
   const isAuthor = currentUser?.id === proposal.listing_author?.id;
   const isProposer = currentUser?.id === proposal.proposer?.id;
@@ -56,13 +59,41 @@ function ProposalCard({
     : Boolean(proposal.author_confirmed_at);
 
   const canMessage = ["PENDING", "ACCEPTED", "DISPUTED"].includes(proposal.status);
+  const hasSubmittedReview = Boolean(proposal.my_review_submitted) || reviewSubmitted;
 
-  async function handleRespond(action) {
+  const REASON_ACTION_META = {
+    REJECT: {
+      title: "Odrzuć propozycję wymiany",
+      placeholder: "Opcjonalny powód odrzucenia (np. brak zgodności OEM, inna wycena)...",
+      confirmLabel: "Potwierdź odrzucenie",
+    },
+    CANCEL: {
+      title: "Anuluj zaakceptowaną wymianę",
+      placeholder: "Opcjonalny powód anulowania (zostanie zapisany w wątku)...",
+      confirmLabel: "Potwierdź anulowanie",
+    },
+    DISPUTE: {
+      title: "Zgłoś spór do transakcji",
+      placeholder: "Opisz powód sporu (np. niezgodny stan rdzenia, brak wysyłki)...",
+      confirmLabel: "Potwierdź spór",
+    },
+  };
+
+  function openReasonPrompt(action) {
+    setError("");
+    setNotice("");
+    setActionReason("");
+    setPendingReasonAction((prev) => (prev === action ? "" : action));
+  }
+
+  async function handleRespond(action, reason = "") {
     setError("");
     setNotice("");
     setBusyAction(action);
     try {
-      const updated = await proposalsApi.respondProposal(proposal.id, action);
+      const updated = await proposalsApi.respondProposal(proposal.id, action, reason.trim());
+      setPendingReasonAction("");
+      setActionReason("");
       onProposalUpdated(updated);
       if (action === "WITHDRAW" || action === "CANCEL" || action === "DISPUTE") {
         onTrustChanged?.();
@@ -127,6 +158,7 @@ function ProposalCard({
       });
       setReviewOpen(false);
       setReviewSubmitted(true);
+      onProposalUpdated({ ...proposal, my_review_submitted: true });
       setNotice("Dodano ocenę kontrahenta. Wynik zaufania został przeliczony.");
       onTrustChanged?.();
     } catch (err) {
@@ -159,7 +191,7 @@ function ProposalCard({
             >
               <strong>{getAuthorDisplayName(counterparty)}</strong>
             </button>{" "}
-            • Zaufanie: <strong>{counterparty?.trust_score ?? 36}/100</strong>
+            • Zaufanie: <strong>{counterparty?.trust_score ?? DEFAULT_TRUST_SCORE}/100</strong>
           </div>
         </div>
 
@@ -242,13 +274,14 @@ function ProposalCard({
               >
                 {busyAction === "ACCEPT" ? "Akceptowanie..." : "Akceptuj propozycję"}
               </button>
-              <ConfirmActionButton
-                label="Odrzuć"
-                confirmLabel="Potwierdź odrzucenie"
-                busy={busyAction === "REJECT"}
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
                 disabled={Boolean(busyAction)}
-                onConfirm={() => handleRespond("REJECT")}
-              />
+                onClick={() => openReasonPrompt("REJECT")}
+              >
+                Odrzuć
+              </button>
             </>
           )}
 
@@ -274,24 +307,26 @@ function ProposalCard({
                   {busyAction === "CONFIRM" ? "Potwierdzanie..." : "Potwierdź realizację"}
                 </button>
               )}
-              <ConfirmActionButton
-                label="Anuluj wymianę"
-                confirmLabel="Potwierdź anulowanie"
-                busy={busyAction === "CANCEL"}
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
                 disabled={Boolean(busyAction)}
-                onConfirm={() => handleRespond("CANCEL")}
-              />
-              <ConfirmActionButton
-                label="Zgłoś spór"
-                confirmLabel="Potwierdź spór"
-                busy={busyAction === "DISPUTE"}
+                onClick={() => openReasonPrompt("CANCEL")}
+              >
+                Anuluj wymianę
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
                 disabled={Boolean(busyAction)}
-                onConfirm={() => handleRespond("DISPUTE")}
-              />
+                onClick={() => openReasonPrompt("DISPUTE")}
+              >
+                Zgłoś spór
+              </button>
             </>
           )}
 
-          {proposal.status === "COMPLETED" && !reviewSubmitted && (
+          {proposal.status === "COMPLETED" && !hasSubmittedReview && (
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -300,8 +335,59 @@ function ProposalCard({
               {reviewOpen ? "Zamknij ocenę" : "★ Wystaw ocenę"}
             </button>
           )}
+          {proposal.status === "COMPLETED" && hasSubmittedReview && (
+            <span className="pill-badge pill-green">✓ Ocena wystawiona</span>
+          )}
         </div>
       </div>
+
+      {pendingReasonAction && REASON_ACTION_META[pendingReasonAction] && (
+        <form
+          className="form-section-box stack-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleRespond(pendingReasonAction, actionReason);
+          }}
+        >
+          <div className="field-label">{REASON_ACTION_META[pendingReasonAction].title}</div>
+          <div className="field-group">
+            <label className="field-label" htmlFor={`prop-reason-${proposal.id}`}>
+              Powód (opcjonalnie — zapisze się w wątku ustaleń)
+            </label>
+            <input
+              id={`prop-reason-${proposal.id}`}
+              type="text"
+              className="auth-input"
+              maxLength={500}
+              placeholder={REASON_ACTION_META[pendingReasonAction].placeholder}
+              value={actionReason}
+              onChange={(e) => setActionReason(e.target.value)}
+            />
+          </div>
+          <div className="flex-row">
+            <button
+              type="submit"
+              className="btn btn-danger btn-sm"
+              disabled={Boolean(busyAction)}
+            >
+              {busyAction === pendingReasonAction
+                ? "Przetwarzanie..."
+                : REASON_ACTION_META[pendingReasonAction].confirmLabel}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={Boolean(busyAction)}
+              onClick={() => {
+                setPendingReasonAction("");
+                setActionReason("");
+              }}
+            >
+              Anuluj
+            </button>
+          </div>
+        </form>
+      )}
 
       {reviewOpen && proposal.status === "COMPLETED" && (
         <form className="form-section-box stack-sm" onSubmit={handleSubmitReview}>

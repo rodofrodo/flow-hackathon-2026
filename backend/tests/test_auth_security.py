@@ -27,7 +27,7 @@ def test_register_private_and_business_success(client):
     assert priv_body["user"]["account_type"] == "PRIVATE"
     assert priv_body["user"]["verification_status"] == "UNVERIFIED"
     assert priv_body["user"]["trust_tier"] == "NEW"
-    assert priv_body["user"]["trust_score"] == 36
+    assert priv_body["user"]["trust_score"] == 39
     assert "refresh_token" in priv_resp.cookies
 
     bad_nip_resp = client.post(
@@ -63,7 +63,7 @@ def test_register_private_and_business_success(client):
     assert biz_body["user"]["nip"] == "1234563218"
     assert biz_body["user"]["verification_status"] == "UNVERIFIED"
     assert biz_body["user"]["trust_tier"] == "NEW"
-    assert biz_body["user"]["trust_score"] == 36
+    assert biz_body["user"]["trust_score"] == 39
 
 
 def test_password_stored_as_argon2id_hash(client, db_session):

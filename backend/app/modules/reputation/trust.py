@@ -20,7 +20,7 @@ from app.modules.transactions.models import Proposal
 
 
 def half_up(value: float) -> int:
-    return int(value + 0.5)
+    return int(round(value, 9) + 0.5)
 
 
 def same_non_empty_nip(user_a: User | None, user_b: User | None) -> bool:
@@ -39,8 +39,8 @@ def _verification_points(verification_status: str) -> int:
 
 def _compute_rating_and_reliability(
     db: Session, user: User
-) -> tuple[int, int, float | None, int, int, int]:
-    """Return (r_pts, n_u, avg_rating, signal_total, signal_positive)."""
+) -> tuple[int, int, float | None, int]:
+    """Return (r_pts, n_u, avg_rating, reliability_pts)."""
     raw_reviews = (
         db.query(Review, User)
         .join(User, User.id == Review.reviewer_id)

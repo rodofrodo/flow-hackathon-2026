@@ -20,7 +20,8 @@ export default function ProposeExchangeModal({
   const targetTitle = listing?.title || existingProposal?.listing?.title || "Ogłoszenie";
   const targetSettlement =
     listing?.settlement_mode ||
-    (existingProposal?.settlement_mode === "BARTER_ONLY" ? "BARTER_ONLY" : "BARTER_WITH_CASH");
+    existingProposal?.listing?.settlement_mode ||
+    "BARTER_WITH_CASH";
   const isBarterOnlyListing = targetSettlement === "BARTER_ONLY";
 
   const activeMyListings = useMemo(

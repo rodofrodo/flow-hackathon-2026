@@ -66,6 +66,8 @@ def test_full_proposal_lifecycle_and_reputation_calculation(client, create_user)
     assert prop_resp.status_code == 201, prop_resp.text
     proposal = prop_resp.json()
     assert proposal["status"] == "PENDING"
+    assert proposal["listing"]["settlement_mode"] == "BARTER_WITH_CASH"
+    assert proposal["my_review_submitted"] is False
     assert proposal["messages"][0]["message_type"] == "TERMS_SUMMARY"
     assert proposal["messages"][1]["message_type"] == "TEXT"
 
@@ -114,6 +116,13 @@ def test_full_proposal_lifecycle_and_reputation_calculation(client, create_user)
     assert c2.json()["status"] == "COMPLETED"
     assert c2.json()["completed_at"] is not None
 
+    # Physical listings transition to COMPLETED upon bilateral confirmation
+    assert client.get(f"/api/v1/listings/{target['id']}").json()["status"] == "COMPLETED"
+    assert client.get(f"/api/v1/listings/{offered['id']}").json()["status"] == "COMPLETED"
+
+    sent_before_review = client.get("/api/v1/proposals/sent", headers=h_prop).json()
+    assert sent_before_review[0]["my_review_submitted"] is False
+
     # Submit review and verify trust score recalculation
     rev_resp = client.post(
         f"/api/v1/proposals/{proposal['id']}/reviews",
@@ -126,6 +135,11 @@ def test_full_proposal_lifecycle_and_reputation_calculation(client, create_user)
         },
     )
     assert rev_resp.status_code == 201, rev_resp.text
+
+    sent_after_review = client.get("/api/v1/proposals/sent", headers=h_prop).json()
+    assert sent_after_review[0]["my_review_submitted"] is True
+    incoming_after_review = client.get("/api/v1/proposals/incoming", headers=h_author).json()
+    assert incoming_after_review[0]["my_review_submitted"] is False
 
     trust_resp = client.get("/api/v1/users/me/trust", headers=h_author)
     assert trust_resp.status_code == 200

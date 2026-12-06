@@ -8,7 +8,7 @@ export const MAX_BIO_LENGTH = 500;
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_LISTING_PHOTOS = 5;
 export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
-export const DEFAULT_TRUST_SCORE = 36;
+export const DEFAULT_TRUST_SCORE = 39;
 export const AUTH_QUICK_CITIES = ["Gliwice", "Katowice", "Zabrze", "Wrocław", "Kraków"];
 
 export const ACCOUNT_TYPE_LABELS = {

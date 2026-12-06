@@ -140,3 +140,17 @@ def list_user_reviews(db: Session, user_id: int) -> list[ReviewResponse]:
         .all()
     )
     return [_review_to_response(rev, reviewer) for rev, reviewer in rows]
+
+
+def get_reviewed_proposal_ids(
+    db: Session, reviewer_id: int, proposal_ids: list[int]
+) -> set[int]:
+    """Return subset of proposal_ids already reviewed by reviewer_id."""
+    if not proposal_ids:
+        return set()
+    rows = (
+        db.query(Review.proposal_id)
+        .filter(Review.reviewer_id == reviewer_id, Review.proposal_id.in_(proposal_ids))
+        .all()
+    )
+    return {row[0] for row in rows}

@@ -70,7 +70,7 @@ backend/
 
 ### Granice między modułami
 - Każdy moduł domenowy zawiera własne pliki: `models.py`, `schemas.py`, `service.py`, `router.py` (oraz opcjonalnie `admin_router.py`).
-- **Zasada braku krzyżowych zapisów:** moduł A może czytać dane lub wywoływać logikę modułu B wyłącznie przez jego warstwę `service.py` (nigdy przez bezpośrednie `INSERT`/`UPDATE`/`DELETE` na tabelach innego modułu).
+- **Zasada braku krzyżowych zapisów:** moduł A może modyfikować dane lub wywoływać logikę biznesową modułu B wyłącznie przez jego warstwę `service.py` (nigdy przez bezpośrednie `INSERT`/`UPDATE`/`DELETE` na tabelach innego modułu). W ramach Modular Monolith dopuszczalne są natomiast krzyżowe zapytania wyłącznie do odczytu (ORM joins / batch queries), aby unikać zapytań N+1.
 - **Warstwa HTTP (thin routers):** routery parsują żądanie, wstrzykują zależności (`get_db`, `get_current_user`, `require_roles`) i delegują całość logiki biznesowej do `service.py`.
 
 ### Architektura frontendu (`frontend/`)
@@ -214,7 +214,7 @@ Stosujemy kolumny `VARCHAR` z ograniczeniami `CHECK` zamiast natywnych typów `C
    - `supports_shipping` (`BOOLEAN NOT NULL DEFAULT TRUE`)
    - `verification_status` (`VARCHAR(24) NOT NULL DEFAULT 'UNVERIFIED'`)
    - `verified_at` (`TIMESTAMPTZ NULL`)
-   - `trust_score` (`SMALLINT NOT NULL DEFAULT 36 CHECK (trust_score BETWEEN 0 AND 100)`)
+   - `trust_score` (`SMALLINT NOT NULL DEFAULT 39 CHECK (trust_score BETWEEN 0 AND 100)`)
    - `trust_tier` (`VARCHAR(24) NOT NULL DEFAULT 'NEW'`)
    - `is_active` (`BOOLEAN NOT NULL DEFAULT TRUE`)
    - `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`)
@@ -299,14 +299,14 @@ Stosujemy kolumny `VARCHAR` z ograniczeniami `CHECK` zamiast natywnych typów `C
 - `PART_WORKING`: `tested_on_bench` (`bool`), `warranty_days` (`int | None`, 0–730), `original_packaging` (`bool`), `minor_cosmetic_wear` (`bool`).
 - `SERVICE`: `provides_invoice` (`bool`), `mobile_service` (`bool`), `estimated_lead_time_days` (`int | None`, 0–90), `warranty_months` (`int | None`, 0–36).
 
-#### Moduł `media` (Etap 1)
+#### Moduł `media` (Etap 1 + migracja `0004`)
 10. **`media_assets`**
-    - `id` (`UUID PK`), `owner_id` (`BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE`), `listing_id` (`BIGINT NULL REFERENCES listings(id) ON DELETE CASCADE`), `storage_key` (`VARCHAR(255) NOT NULL UNIQUE`), `mime_type` (`VARCHAR(32) NOT NULL DEFAULT 'image/webp'`), `size_bytes` (`INTEGER NOT NULL CHECK (size_bytes > 0)`), `width` (`SMALLINT NOT NULL`), `height` (`SMALLINT NOT NULL`), `sort_order` (`SMALLINT NOT NULL DEFAULT 0`), `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`).
+    - `id` (`UUID PK`), `owner_id` (`BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE`), `listing_id` (`BIGINT NULL REFERENCES listings(id) ON DELETE CASCADE`), `storage_key` (`VARCHAR(255) NOT NULL UNIQUE`), `mime_type` (`VARCHAR(32) NOT NULL DEFAULT 'image/webp'`), `size_bytes` (`INTEGER NOT NULL CHECK (size_bytes > 0)`), `width` (`SMALLINT NOT NULL`), `height` (`SMALLINT NOT NULL`), `sort_order` (`SMALLINT NOT NULL DEFAULT 0`), `content` (`BYTEA NULL`, `deferred=True` — dodana w `0004_media_content_in_db` do przechowywania gotowych bajtów WebP w bazie), `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`).
     - **Indeksy:** `idx_media_listing_order` (`listing_id, sort_order`), `idx_media_owner` (`owner_id`).
 
 #### Moduł `transactions` (Etap 3)
 11. **`proposals`** *(propozycja wymiany — oddzielona od samego wyliczenia dopasowania)*
-    - `id` (`BIGSERIAL PK`), `listing_id` (`BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE`), `proposer_id` (`BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE`), `offered_listing_id` (`BIGINT NULL REFERENCES listings(id) ON DELETE SET NULL`), `offered_capability_id` (`INT NULL REFERENCES capabilities(id) ON DELETE SET NULL`), `offered_summary` (`VARCHAR(300) NOT NULL DEFAULT ''`), `settlement_mode` (`VARCHAR(24) NOT NULL`), `cash_adjustment_grosze` (`INTEGER NOT NULL DEFAULT 0 CHECK (cash_adjustment_grosze >= 0)`), `cash_payer` (`VARCHAR(16) NOT NULL DEFAULT 'NONE'`), `computed_match_score` (`SMALLINT NOT NULL DEFAULT 0 CHECK (computed_match_score BETWEEN 0 AND 100)`), `score_breakdown_snapshot` (`JSONB NOT NULL DEFAULT '{}'::jsonb`), `status` (`VARCHAR(16) NOT NULL DEFAULT 'PENDING'`), `proposer_confirmed_at` (`TIMESTAMPTZ NULL`), `author_confirmed_at` (`TIMESTAMPTZ NULL`), `completed_at` (`TIMESTAMPTZ NULL`), `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`), `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`).
+    - `id` (`BIGSERIAL PK`), `listing_id` (`BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE`), `proposer_id` (`BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE`), `offered_listing_id` (`BIGINT NULL REFERENCES listings(id) ON DELETE SET NULL`), `offered_capability_id` (`INT NULL REFERENCES capabilities(id) ON DELETE SET NULL`), `offered_summary` (`VARCHAR(300) NOT NULL DEFAULT ''`), `settlement_mode` (`VARCHAR(24) NOT NULL`), `cash_adjustment_grosze` (`INTEGER NOT NULL DEFAULT 0 CHECK (cash_adjustment_grosze >= 0)`), `cash_payer` (`VARCHAR(16) NOT NULL DEFAULT 'NONE'`), `computed_match_score` (`SMALLINT NOT NULL DEFAULT 0 CHECK (computed_match_score BETWEEN 0 AND 100)`), `score_breakdown_snapshot` (`JSONB NOT NULL DEFAULT '{}'::jsonb`), `status` (`VARCHAR(16) NOT NULL DEFAULT 'PENDING'`), `accepted_at` (`TIMESTAMPTZ NULL`), `disputed_at` (`TIMESTAMPTZ NULL`), `fault_user_id` (`BIGINT NULL REFERENCES users(id) ON DELETE SET NULL`), `proposer_confirmed_at` (`TIMESTAMPTZ NULL`), `author_confirmed_at` (`TIMESTAMPTZ NULL`), `completed_at` (`TIMESTAMPTZ NULL`), `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`), `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`).
     - **Ograniczenia i indeksy:** `CHECK (cash_adjustment_grosze = 0 OR cash_payer != 'NONE')`, częściowy indeks unikalny `uq_active_proposal_pair` (`UNIQUE (listing_id, proposer_id) WHERE status IN ('PENDING', 'ACCEPTED')`), `idx_proposals_listing` (`listing_id, status`), `idx_proposals_proposer` (`proposer_id, status`).
 12. **`proposal_messages`**
     - `id` (`BIGSERIAL PK`), `proposal_id` (`BIGINT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE`), `sender_id` (`BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE`), `message_type` (`VARCHAR(16) NOT NULL DEFAULT 'TEXT'`), `body` (`TEXT NOT NULL`), `metadata` (`JSONB NOT NULL DEFAULT '{}'::jsonb`), `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`).
@@ -352,7 +352,7 @@ $$\text{trust\_score} = \text{clamp}\big(0,\ 100,\ V + R + E + A - P\big)$$
 4. **Rzetelność operacyjna i aktywność $A$ (0–10 pkt):**
    - Zgodność stanu z opisem i terminowość (`condition_as_described` i `timeliness_ok` z ocen): do `+5` pkt proporcjonalnie do odsetka pozytywnych wskazań (przy 0 ocenach bazowo `+2` pkt).
    - Świeżość aktywności (`last_active_at`): `+5` pkt ($\le 60$ dni), `+2` pkt ($61$–$120$ dni), `0` pkt ($> 120$ dni).
-   - *(Nowe niezweryfikowane konto startuje z wynikiem $0 + 32 + 0 + 4 = 36$ pkt i tierem `NEW`.)*
+   - *(Nowe niezweryfikowane konto startuje z wynikiem $0 + 32 + 0 + (2 + 5) = 39$ pkt i tierem `NEW`.)*
 5. **Kary za naruszenia $P$ (odejmowane):**
    - Spór (`DISPUTED`) rozstrzygnięty z winy użytkownika w ostatnich 180 dniach: `-18` pkt za zdarzenie.
    - Anulowanie lub wycofanie **po** zaakceptowaniu propozycji (`ACCEPTED` → `WITHDRAWN`/`CANCELLED`) z winy użytkownika przy wskaźniku $> 10\%$: `-8` pkt za zdarzenie (okno 180 dni).
@@ -387,7 +387,7 @@ Dla zalogowanego użytkownika `U` (jego aktywnych ogłoszeń, `user_capabilities
 ### Moduł zdjęć `media` (Etap 1)
 - Każde ogłoszenie obsługuje **1–5 zdjęć** (rekomendowane minimum 1 zdjęcie do publikacji `ACTIVE` części/rdzenia).
 - Walidacja plików po **magic bytes** (JPEG / PNG / WebP — nie po samym rozszerzeniu), limit rozmiaru (np. 8 MB przed konwersją), usuwanie metadanych EXIF, konwersja i skalowanie do formatu **WebP** przez `Pillow`.
-- Zapis realizowany przez interfejs `StorageBackend` (`LocalDiskStorage` na dev/MVP, gotowy pod `S3Storage` bez zmian w API modułu).
+- W MVP (od migracji `0004_media_content_in_db`) skonwertowane bajty WebP zapisywane są bezpośrednio w kolumnie `media_assets.content` (klucz z prefiksem `db:`), co pozwala uruchamiać aplikację bez współdzielonego wolumenu plikowego. Warstwa `StorageBackend` (`LocalDiskStorage`) pozostaje jako fallback odczytu starszych plików dyskowych oraz punkt rozszerzenia pod docelowy zapis obiektowy `S3Storage` po MVP.
 
 ---
 
@@ -402,5 +402,6 @@ Dla zalogowanego użytkownika `U` (jego aktywnych ogłoszeń, `user_capabilities
 | **Etap 1** | `listings` | `GET /api/v1/vehicle-makes`, `POST /api/v1/listings`, `GET /api/v1/listings/mine`, `GET /api/v1/listings/{id}`, `PUT /api/v1/listings/{id}`, `DELETE /api/v1/listings/{id}` |
 | **Etap 1** | `media` | `POST /api/v1/media/upload`, `GET /api/v1/media/{media_id}`, `DELETE /api/v1/media/{media_id}` |
 | **Etap 2** | `matching` | `GET /api/v1/listings` (wyszukiwarka + filtry + scoring + paginacja) |
-| **Etap 3** | `transactions` | `POST /api/v1/listings/{id}/proposals`, `GET /api/v1/proposals/sent`, `GET /api/v1/proposals/incoming`, `PATCH /api/v1/proposals/{id}`, `POST /api/v1/proposals/{id}/messages`, `POST /api/v1/proposals/{id}/respond`, `POST /api/v1/proposals/{id}/confirm-completion` |
+| **Etap 3** | `transactions` | `POST /api/v1/listings/{id}/proposals`, `GET /api/v1/proposals/sent`, `GET /api/v1/proposals/incoming`, `GET /api/v1/proposals/{id}`, `PATCH /api/v1/proposals/{id}`, `POST /api/v1/proposals/{id}/messages`, `POST /api/v1/proposals/{id}/respond`, `POST /api/v1/proposals/{id}/confirm-completion` |
+| **Etap 3** | `transactions (admin)` | `POST /api/v1/admin/proposals/{id}/resolve-dispute` |
 | **Etap 3** | `reputation` | `POST /api/v1/proposals/{id}/reviews`, `GET /api/v1/users/{user_id}/reviews`, `GET /api/v1/users/me/trust` |

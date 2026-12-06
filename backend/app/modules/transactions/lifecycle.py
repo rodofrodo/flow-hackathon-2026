@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import (
     CashPayer,
     ListingStatus,
+    ListingType,
     MessageType,
     ProposalAction,
     ProposalStatus,
@@ -157,7 +158,7 @@ def create_proposal(
         ) from exc
 
     db.refresh(proposal)
-    return hydrate_proposals(db, [proposal])[0]
+    return hydrate_proposals(db, [proposal], viewer_id=proposer.id)[0]
 
 
 def list_sent_proposals(db: Session, current_user: User) -> list[ProposalResponse]:
@@ -167,7 +168,7 @@ def list_sent_proposals(db: Session, current_user: User) -> list[ProposalRespons
         .order_by(Proposal.updated_at.desc(), Proposal.id.desc())
         .all()
     )
-    return hydrate_proposals(db, rows)
+    return hydrate_proposals(db, rows, viewer_id=current_user.id)
 
 
 def list_incoming_proposals(db: Session, current_user: User) -> list[ProposalResponse]:
@@ -178,14 +179,14 @@ def list_incoming_proposals(db: Session, current_user: User) -> list[ProposalRes
         .order_by(Proposal.updated_at.desc(), Proposal.id.desc())
         .all()
     )
-    return hydrate_proposals(db, rows)
+    return hydrate_proposals(db, rows, viewer_id=current_user.id)
 
 
 def get_proposal_detail(db: Session, proposal_id: int, current_user: User) -> ProposalResponse:
     proposal, listing = get_proposal_with_listing(db, proposal_id)
     if current_user.id not in (proposal.proposer_id, listing.author_id):
         raise forbidden(ERR_FORBIDDEN, "Brak dostępu do tej propozycji wymiany.")
-    return hydrate_proposals(db, [proposal])[0]
+    return hydrate_proposals(db, [proposal], viewer_id=current_user.id)[0]
 
 
 def update_proposal(
@@ -296,7 +297,7 @@ def update_proposal(
     current_user.last_active_at = now
     db.commit()
     db.refresh(proposal)
-    return hydrate_proposals(db, [proposal])[0]
+    return hydrate_proposals(db, [proposal], viewer_id=current_user.id)[0]
 
 
 def _apply_proposal_transition(
@@ -437,7 +438,32 @@ def respond_to_proposal(
 
     db.commit()
     db.refresh(proposal)
-    return hydrate_proposals(db, [proposal])[0]
+    return hydrate_proposals(db, [proposal], viewer_id=actor.id)[0]
+
+
+def _mark_physical_listings_completed(
+    db: Session,
+    listing: Listing,
+    offered_listing_id: int | None,
+    now: datetime,
+) -> None:
+    """Transition physical part/core listings to COMPLETED; SERVICE listings stay ACTIVE."""
+    if (
+        listing.listing_type != ListingType.SERVICE.value
+        and listing.status == ListingStatus.ACTIVE.value
+    ):
+        listing.status = ListingStatus.COMPLETED.value
+        listing.updated_at = now
+
+    if offered_listing_id is not None:
+        offered = db.query(Listing).filter(Listing.id == offered_listing_id).first()
+        if (
+            offered is not None
+            and offered.listing_type != ListingType.SERVICE.value
+            and offered.status == ListingStatus.ACTIVE.value
+        ):
+            offered.status = ListingStatus.COMPLETED.value
+            offered.updated_at = now
 
 
 def confirm_proposal_completion(
@@ -460,7 +486,7 @@ def confirm_proposal_completion(
         is_author and proposal.author_confirmed_at is not None
     )
     if already_confirmed:
-        return hydrate_proposals(db, [proposal])[0]
+        return hydrate_proposals(db, [proposal], viewer_id=actor.id)[0]
 
     now = utcnow()
     if is_proposer:
@@ -474,6 +500,7 @@ def confirm_proposal_completion(
     if both_confirmed:
         proposal.status = ProposalStatus.COMPLETED.value
         proposal.completed_at = now
+        _mark_physical_listings_completed(db, listing, proposal.offered_listing_id, now)
         event_body = (
             "Obie strony potwierdziły realizację wymiany. Transakcja zakończona (COMPLETED)."
         )
@@ -513,7 +540,7 @@ def confirm_proposal_completion(
 
     db.commit()
     db.refresh(proposal)
-    return hydrate_proposals(db, [proposal])[0]
+    return hydrate_proposals(db, [proposal], viewer_id=actor.id)[0]
 
 
 def resolve_dispute_admin(
@@ -545,6 +572,7 @@ def resolve_dispute_admin(
         proposal.proposer_confirmed_at = proposal.proposer_confirmed_at or now
         proposal.author_confirmed_at = proposal.author_confirmed_at or now
         proposal.completed_at = now
+        _mark_physical_listings_completed(db, listing, proposal.offered_listing_id, now)
     proposal.updated_at = now
 
     note = data.resolution_note.strip() or "Spór rozstrzygnięty przez administratora."
@@ -579,4 +607,4 @@ def resolve_dispute_admin(
     )
     db.commit()
     db.refresh(proposal)
-    return hydrate_proposals(db, [proposal])[0]
+    return hydrate_proposals(db, [proposal], viewer_id=admin_user.id)[0]
