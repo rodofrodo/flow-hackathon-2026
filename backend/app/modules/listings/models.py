@@ -46,7 +46,8 @@ class Listing(Base):
         CheckConstraint(
             "part_category IN ('TURBOCHARGER', 'INJECTOR', 'ALTERNATOR', 'STARTER', "
             "'STEERING_RACK', 'DPF_FAP', 'ECU_ELECTRONICS', 'BRAKE_CALIPER', 'GEARBOX', "
-            "'AC_COMPRESSOR', 'ENGINE_COMPONENT', 'BODY_LIGHTING', 'WORKSHOP_SERVICE', 'OTHER')",
+            "'AC_COMPRESSOR', 'ENGINE_COMPONENT', 'BODY_LIGHTING', 'SUSPENSION', "
+            "'WHEELS_TIRES', 'INTERIOR', 'WORKSHOP_SERVICE', 'OTHER')",
             name="ck_listings_part_category",
         ),
         CheckConstraint(
@@ -194,7 +195,8 @@ class ListingWant(Base):
             "part_category IS NULL OR part_category IN ('TURBOCHARGER', 'INJECTOR', "
             "'ALTERNATOR', 'STARTER', 'STEERING_RACK', 'DPF_FAP', 'ECU_ELECTRONICS', "
             "'BRAKE_CALIPER', 'GEARBOX', 'AC_COMPRESSOR', 'ENGINE_COMPONENT', "
-            "'BODY_LIGHTING', 'WORKSHOP_SERVICE', 'OTHER')",
+            "'BODY_LIGHTING', 'SUSPENSION', 'WHEELS_TIRES', 'INTERIOR', "
+            "'WORKSHOP_SERVICE', 'OTHER')",
             name="ck_listing_wants_part_category",
         ),
         CheckConstraint(

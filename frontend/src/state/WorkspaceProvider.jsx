@@ -3,7 +3,12 @@ import { authApi, listingsApi } from "../services/api/index.js";
 import { getAuthToken } from "../services/httpClient.js";
 import { WorkspaceContext } from "./workspaceContext.js";
 
-const EMPTY_CAPABILITIES = { capabilities: [], brand_specializations: [] };
+const EMPTY_CAPABILITIES = {
+  business_segments: [],
+  part_specializations: [],
+  capabilities: [],
+  brand_specializations: [],
+};
 let activeSnapshotRestorePromise = null;
 
 async function restoreSessionUser() {
@@ -19,13 +24,15 @@ async function restoreSessionUser() {
 }
 
 async function fetchUserData() {
-  const [caps, mine] = await Promise.all([
+  const [caps, mine, vehicles] = await Promise.all([
     authApi.getMyCapabilities().catch(() => EMPTY_CAPABILITIES),
     listingsApi.getMyListings().catch(() => []),
+    authApi.listMyVehicles().catch(() => []),
   ]);
   return {
-    myCapabilities: caps || EMPTY_CAPABILITIES,
+    myCapabilities: { ...EMPTY_CAPABILITIES, ...(caps || {}) },
     myListings: Array.isArray(mine) ? mine : [],
+    myVehicles: Array.isArray(vehicles) ? vehicles : [],
   };
 }
 
@@ -41,6 +48,7 @@ async function loadWorkspaceSnapshot(knownUser = undefined) {
         currentUser: null,
         myCapabilities: EMPTY_CAPABILITIES,
         myListings: [],
+        myVehicles: [],
       };
     }
     const extra = await fetchUserData();
@@ -48,6 +56,7 @@ async function loadWorkspaceSnapshot(knownUser = undefined) {
       currentUser,
       myCapabilities: extra.myCapabilities,
       myListings: extra.myListings,
+      myVehicles: extra.myVehicles,
     };
   })();
 
@@ -64,12 +73,14 @@ export default function WorkspaceProvider({ children }) {
   const [user, setUser] = useState(null);
   const [myCapabilities, setMyCapabilities] = useState(EMPTY_CAPABILITIES);
   const [myListings, setMyListings] = useState([]);
+  const [myVehicles, setMyVehicles] = useState([]);
   const [loadingSession, setLoadingSession] = useState(true);
 
   const applySnapshot = useCallback((snapshot) => {
     setUser(snapshot.currentUser);
     setMyCapabilities(snapshot.myCapabilities);
     setMyListings(snapshot.myListings);
+    setMyVehicles(snapshot.myVehicles || []);
   }, []);
 
   const refreshMyListings = useCallback(async () => {
@@ -77,6 +88,13 @@ export default function WorkspaceProvider({ children }) {
     const list = Array.isArray(mine) ? mine : [];
     setMyListings(list);
     return list;
+  }, []);
+
+  const refreshMyVehicles = useCallback(async () => {
+    const list = await authApi.listMyVehicles().catch(() => []);
+    const safeList = Array.isArray(list) ? list : [];
+    setMyVehicles(safeList);
+    return safeList;
   }, []);
 
   const refreshWorkspace = useCallback(
@@ -110,6 +128,7 @@ export default function WorkspaceProvider({ children }) {
     setUser(null);
     setMyCapabilities(EMPTY_CAPABILITIES);
     setMyListings([]);
+    setMyVehicles([]);
   }, []);
 
   const value = useMemo(
@@ -119,8 +138,11 @@ export default function WorkspaceProvider({ children }) {
       myCapabilities,
       setMyCapabilities,
       myListings,
+      myVehicles,
+      setMyVehicles,
       loadingSession,
       refreshMyListings,
+      refreshMyVehicles,
       refreshWorkspace,
       logout,
     }),
@@ -128,8 +150,10 @@ export default function WorkspaceProvider({ children }) {
       user,
       myCapabilities,
       myListings,
+      myVehicles,
       loadingSession,
       refreshMyListings,
+      refreshMyVehicles,
       refreshWorkspace,
       logout,
     ],

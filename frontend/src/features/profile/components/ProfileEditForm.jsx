@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { MAX_MEDIA_BYTES } from "../../../config/constants.js";
-import { authApi, getMediaUrl, mediaApi } from "../../../services/api/index.js";
-import { Avatar, BioField } from "../../../shared/ui/index.js";
+import { authApi, mediaApi } from "../../../services/api/index.js";
+import { BioField } from "../../../shared/ui/index.js";
 
 export default function ProfileEditForm({
   user,
@@ -17,28 +17,46 @@ export default function ProfileEditForm({
   const [city, setCity] = useState(user.city || "");
   const [postalCode, setPostalCode] = useState(user.postal_code || "");
   const [phone, setPhone] = useState(user.phone || "");
-  const [serviceRadiusKm, setServiceRadiusKm] = useState(user.service_radius_km ?? 50);
-  const [supportsShipping, setSupportsShipping] = useState(user.supports_shipping !== false);
   const [bio, setBio] = useState(user.bio || "");
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const titleName = user.company_name || user.display_name;
+  const isBusiness = user.account_type === "BUSINESS";
   const trimmedBioLen = bio.trim().length;
   const bioStatus =
     trimmedBioLen === 0
-      ? { type: "neutral", text: "Opisz profil warsztatu, specjalizacje lub jakich części szukasz" }
+      ? {
+          type: "neutral",
+          text: isBusiness
+            ? "Opisz profil warsztatu, specjalizacje lub jakich części szukasz"
+            : "Opisz swoje auta, jakich części szukasz lub co masz na wymianę",
+        }
       : trimmedBioLen < 30
-        ? { type: "warn", text: "Dobry początek — dopisz obsługiwane marki i tryb wysyłki" }
+        ? {
+            type: "warn",
+            text: isBusiness
+              ? "Dobry początek — dopisz obsługiwane marki i zakres usług"
+              : "Dobry początek — dopisz model auta lub preferowane części",
+          }
         : { type: "ok", text: "✓ Czytelny opis konta" };
+
+  const isDirty =
+    displayName.trim() !== (user.display_name || "") ||
+    (isBusiness && companyName.trim() !== (user.company_name || "")) ||
+    (isBusiness && nip.trim() !== (user.nip || "")) ||
+    city.trim() !== (user.city || "") ||
+    postalCode.trim() !== (user.postal_code || "") ||
+    phone.trim() !== (user.phone || "") ||
+    bio.trim() !== (user.bio || "") ||
+    (avatarMediaId || "") !== (user.avatar_media_id || "");
 
   async function handleAvatarUpload(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     if (file.size > MAX_MEDIA_BYTES) {
-      setError(`Zdjęcie avatara nie może przekraczać ${MAX_MEDIA_BYTES / (1024 * 1024)} MB.`);
+      setError(`Zdjęcie profilowe nie może przekraczać ${MAX_MEDIA_BYTES / (1024 * 1024)} MB.`);
       return;
     }
     setError("");
@@ -47,7 +65,7 @@ export default function ProfileEditForm({
       const asset = await mediaApi.uploadMedia(file);
       onAvatarMediaIdChange(asset.id);
     } catch (err) {
-      setError(err.message || "Nie udało się wgrać avatara.");
+      setError(err.message || "Nie udało się wgrać zdjęcia.");
     } finally {
       setUploadingAvatar(false);
     }
@@ -60,13 +78,11 @@ export default function ProfileEditForm({
     try {
       const updated = await authApi.updateProfile({
         display_name: displayName.trim(),
-        company_name: user.account_type === "BUSINESS" ? companyName.trim() || null : null,
-        nip: user.account_type === "BUSINESS" ? nip.trim() || "" : null,
+        company_name: isBusiness ? companyName.trim() || null : null,
+        nip: isBusiness ? nip.trim() || "" : null,
         city: city.trim(),
         postal_code: postalCode.trim() || null,
         phone: phone.trim() || null,
-        service_radius_km: Number(serviceRadiusKm) || 50,
-        supports_shipping: Boolean(supportsShipping),
         bio: bio.trim(),
         avatar_media_id: avatarMediaId || "",
       });
@@ -87,47 +103,52 @@ export default function ProfileEditForm({
       )}
 
       {user.verification_status === "BUSINESS_VERIFIED" && (
-        <div className="alert-box alert-info mb-md">
-          Uwaga: zmiana nazwy firmy lub numeru NIP cofnie status weryfikacji do „Niezweryfikowane”
-          do czasu ponownego zatwierdzenia.
+        <div className="alert-box alert-info">
+          Uwaga: zmiana nazwy firmy lub numeru NIP cofnie status weryfikacji firmy do czasu
+          ponownego zatwierdzenia.
         </div>
       )}
 
-      <div className="avatar-upload-bar mb-md">
-        <Avatar src={getMediaUrl(avatarMediaId)} name={titleName} size="sm" />
+      <div className="profile-photo-toolbar">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={uploadingAvatar}
+          onChange={handleAvatarUpload}
+        />
         <div className="flex-row">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            disabled={uploadingAvatar}
-            onChange={handleAvatarUpload}
-          />
           <button
             type="button"
             className="btn btn-sm"
             disabled={uploadingAvatar}
             onClick={() => fileInputRef.current?.click()}
           >
-            {uploadingAvatar ? "Wgrywanie..." : "Wgraj logo / zdjęcie"}
+            {uploadingAvatar
+              ? "Wgrywanie..."
+              : avatarMediaId
+                ? "Zmień zdjęcie profilowe"
+                : "Dodaj zdjęcie profilowe"}
           </button>
           {avatarMediaId && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-ghost"
+              disabled={uploadingAvatar}
               onClick={() => onAvatarMediaIdChange("")}
             >
               Usuń zdjęcie
             </button>
           )}
         </div>
+        <span className="text-xs text-subtle">JPG, PNG lub WebP • maks. 8 MB</span>
       </div>
 
       <div className="auth-grid-2">
         <div className="field-group">
           <label className="field-label" htmlFor="profile-display-name">
-            Osoba kontaktowa / Nazwa
+            {isBusiness ? "Osoba kontaktowa" : "Imię i nazwisko"}
           </label>
           <input
             id="profile-display-name"
@@ -140,21 +161,21 @@ export default function ProfileEditForm({
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="profile-city">
-            Miejscowość
+          <label className="field-label" htmlFor="profile-phone">
+            Telefon kontaktowy
           </label>
           <input
-            id="profile-city"
+            id="profile-phone"
             type="text"
             className="auth-input"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            required
+            placeholder="+48 600 000 000"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
           />
         </div>
       </div>
 
-      {user.account_type === "BUSINESS" && (
+      {isBusiness && (
         <div className="auth-grid-2">
           <div className="field-group">
             <label className="field-label" htmlFor="profile-company-name">
@@ -187,16 +208,16 @@ export default function ProfileEditForm({
 
       <div className="auth-grid-2">
         <div className="field-group">
-          <label className="field-label" htmlFor="profile-phone">
-            Telefon kontaktowy
+          <label className="field-label" htmlFor="profile-city">
+            Miejscowość (domyślna dla ogłoszeń)
           </label>
           <input
-            id="profile-phone"
+            id="profile-city"
             type="text"
             className="auth-input"
-            placeholder="+48 600 000 000"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            required
           />
         </div>
 
@@ -215,34 +236,6 @@ export default function ProfileEditForm({
         </div>
       </div>
 
-      <div className="auth-grid-2">
-        <div className="field-group">
-          <label className="field-label" htmlFor="profile-radius">
-            Zasięg lokalny (km)
-          </label>
-          <input
-            id="profile-radius"
-            type="number"
-            min={1}
-            max={500}
-            className="auth-input"
-            value={serviceRadiusKm}
-            onChange={(e) => setServiceRadiusKm(e.target.value)}
-          />
-        </div>
-
-        <div className="field-group profile-checkbox-col">
-          <label className="inline-checkbox">
-            <input
-              type="checkbox"
-              checked={supportsShipping}
-              onChange={(e) => setSupportsShipping(e.target.checked)}
-            />
-            <span>Wysyłam części kurierem na terenie Polski</span>
-          </label>
-        </div>
-      </div>
-
       <BioField
         id="profile-bio-edit"
         value={bio}
@@ -250,16 +243,16 @@ export default function ProfileEditForm({
         statusHint={bioStatus}
       />
 
-      <div className="flex-row">
+      <div className="profile-edit-footer">
+        <button type="button" className="btn btn-sm" disabled={saving} onClick={onCancel}>
+          Anuluj
+        </button>
         <button
           type="submit"
           className="btn btn-primary btn-sm"
-          disabled={saving || uploadingAvatar}
+          disabled={!isDirty || saving || uploadingAvatar}
         >
           {saving ? "Zapisywanie..." : "Zapisz zmiany"}
-        </button>
-        <button type="button" className="btn btn-sm" disabled={saving} onClick={onCancel}>
-          Anuluj
         </button>
       </div>
     </form>

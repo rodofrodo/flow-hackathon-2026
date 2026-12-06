@@ -51,7 +51,11 @@ export default function MyListingItemCard({
               )}
             </div>
 
-            <strong className="text-sm">{formatGroszeToPln(listing.estimated_value_grosze)}</strong>
+            {listing.estimated_value_grosze > 0 && (
+              <strong className="text-sm">
+                {formatGroszeToPln(listing.estimated_value_grosze)}
+              </strong>
+            )}
           </div>
 
           <div>

@@ -7,6 +7,7 @@ export const DEFAULT_LOCATION = {
 export const MAX_BIO_LENGTH = 500;
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_LISTING_PHOTOS = 5;
+export const MAX_USER_VEHICLES = 5;
 export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 export const DEFAULT_TRUST_SCORE = 39;
 export const AUTH_QUICK_CITIES = ["Gliwice", "Katowice", "Zabrze", "Wrocław", "Kraków"];
@@ -36,7 +37,7 @@ export const TRUST_TIER_LABELS = {
 };
 
 export const LISTING_TYPE_LABELS = {
-  PART_CORE: "Rdzeń do regeneracji",
+  PART_CORE: "Część do regeneracji",
   PART_WORKING: "Część sprawna / nowa",
   SERVICE: "Usługa warsztatowa",
 };
@@ -44,23 +45,26 @@ export const LISTING_TYPE_LABELS = {
 export const PART_CATEGORY_LABELS = {
   TURBOCHARGER: "Turbosprężarki",
   INJECTOR: "Wtryskiwacze i pompy",
+  DPF_FAP: "Filtry DPF / FAP i wydech",
+  ENGINE_COMPONENT: "Silnik i osprzęt",
   ALTERNATOR: "Alternatory",
   STARTER: "Rozruszniki",
-  STEERING_RACK: "Przekładnie kierownicze",
-  DPF_FAP: "Filtry DPF / FAP",
   ECU_ELECTRONICS: "Sterowniki ECU i elektronika",
-  BRAKE_CALIPER: "Zaciski hamulcowe",
-  GEARBOX: "Skrzynie biegów",
-  AC_COMPRESSOR: "Kompresory klimatyzacji",
-  ENGINE_COMPONENT: "Osprzęt i części silnika",
+  GEARBOX: "Skrzynie biegów i napęd",
+  STEERING_RACK: "Układ kierowniczy (maglownice)",
+  BRAKE_CALIPER: "Układ hamulcowy i zaciski",
+  SUSPENSION: "Zawieszenie i półosie",
+  AC_COMPRESSOR: "Klimatyzacja i chłodzenie",
   BODY_LIGHTING: "Karoseria i oświetlenie",
-  WORKSHOP_SERVICE: "Usługi i diagnostyka",
-  OTHER: "Inne",
+  WHEELS_TIRES: "Koła, felgi i opony",
+  INTERIOR: "Wnętrze i wyposażenie",
+  WORKSHOP_SERVICE: "Usługi warsztatowe i diagnostyka",
+  OTHER: "Inne części",
 };
 
 export const PART_CONDITION_LABELS = {
-  CORE_COMPLETE: "Rdzeń kompletny",
-  CORE_DAMAGED_HOUSING: "Rdzeń z uszkodzoną obudową",
+  CORE_COMPLETE: "Kompletna (do regeneracji)",
+  CORE_DAMAGED_HOUSING: "Uszkodzona obudowa (do regeneracji)",
   USED_WORKING: "Używana sprawna",
   REMANUFACTURED: "Po regeneracji",
   NEW_DEAD_STOCK: "Nowa (leżak magazynowy)",
@@ -144,6 +148,7 @@ export const CAPABILITY_CODE_LABELS = {
   REGEN_STEERING_RACK: "Regeneracja przekładni kierowniczych",
   DPF_CLEANING: "Czyszczenie i regeneracja DPF/FAP",
   ECU_CODING: "Kodowanie i naprawa sterowników ECU",
+  COMPUTER_DIAGNOSTICS: "Diagnostyka komputerowa OBD / OEM",
   VAG_DIAGNOSTICS: "Diagnostyka komputerowa VAG",
   BMW_DIAGNOSTICS: "Diagnostyka komputerowa BMW",
   GEARBOX_REPAIR: "Naprawa skrzyń biegów",
@@ -152,6 +157,116 @@ export const CAPABILITY_CODE_LABELS = {
   WHEEL_ALIGNMENT: "Geometria i zbieżność kół",
   TOW_TRUCK: "Transport / autolaweta",
   ALUMINIUM_WELDING: "Spawanie aluminium i obróbka",
+};
+
+export const LEGACY_HIDDEN_CAPABILITY_CODES = ["VAG_DIAGNOSTICS", "BMW_DIAGNOSTICS"];
+
+export const BUSINESS_SEGMENT_OPTIONS = [
+  {
+    code: "REMANUFACTURING",
+    label: "Zakład regeneracji",
+    description: "Regeneracja podzespołów (turbiny, wtryski, DPF, przekładnie, alternatory).",
+  },
+  {
+    code: "MECHANICAL_SERVICE",
+    label: "Warsztat mechaniczny",
+    description: "Naprawy bieżące, demontaż i wymiana podzespołów oraz nadwyżki magazynowe.",
+  },
+  {
+    code: "ELECTRONICS_DIAGNOSTICS",
+    label: "Elektromechanika i diagnostyka",
+    description: "Kodowanie ECU, wiązki, diagnostyka komputerowa i osprzęt elektryczny.",
+  },
+  {
+    code: "PARTS_DISMANTLING",
+    label: "Stacja demontażu / używane części",
+    description: "Pozyskiwanie sprawdzonych części używanych i podzespołów z demontażu.",
+  },
+  {
+    code: "PARTS_TRADE",
+    label: "Sklep / hurtownia / dead stock",
+    description: "Obrót nowymi częściami, zamiennikami OEM i nadwyżkami magazynowymi.",
+  },
+];
+
+export const BUSINESS_SEGMENT_LABELS = Object.fromEntries(
+  BUSINESS_SEGMENT_OPTIONS.map((item) => [item.code, item.label]),
+);
+
+export const PART_SPECIALIZATION_GROUPS = [
+  {
+    id: "powertrain_exhaust",
+    label: "Układ doładowania, paliwowy i wydechowy",
+    categories: ["TURBOCHARGER", "INJECTOR", "DPF_FAP", "ENGINE_COMPONENT"],
+  },
+  {
+    id: "electrics_ecu",
+    label: "Elektryka i elektronika pojazdu",
+    categories: ["ALTERNATOR", "STARTER", "ECU_ELECTRONICS"],
+  },
+  {
+    id: "drivetrain_chassis",
+    label: "Napęd, podwozie i hamulce",
+    categories: ["GEARBOX", "STEERING_RACK", "BRAKE_CALIPER", "SUSPENSION"],
+  },
+  {
+    id: "engine_body_ac",
+    label: "Klimatyzacja, nadwozie i wnętrze",
+    categories: ["AC_COMPRESSOR", "BODY_LIGHTING", "WHEELS_TIRES", "INTERIOR"],
+  },
+];
+
+export const LISTING_PART_CATEGORY_GROUPS = [
+  ...PART_SPECIALIZATION_GROUPS,
+  {
+    id: "other",
+    label: "Pozostałe",
+    categories: ["OTHER"],
+  },
+];
+
+export const ROTATING_PART_CATEGORIES = [
+  "TURBOCHARGER",
+  "ALTERNATOR",
+  "STARTER",
+  "AC_COMPRESSOR",
+];
+
+export const BRAND_GROUPS = [
+  {
+    id: "vag",
+    label: "Grupa VAG",
+    codes: ["VW", "AUDI", "SKODA", "SEAT"],
+  },
+  {
+    id: "german_other",
+    label: "Niemieckie (pozostałe)",
+    codes: ["BMW", "MERCEDES", "OPEL"],
+  },
+  {
+    id: "french",
+    label: "Francuskie (PSA / Renault)",
+    codes: ["RENAULT", "PEUGEOT", "CITROEN"],
+  },
+  {
+    id: "asian",
+    label: "Azjatyckie",
+    codes: ["TOYOTA", "HONDA", "MAZDA", "HYUNDAI", "KIA", "NISSAN"],
+  },
+  {
+    id: "other_eu_us",
+    label: "Inne europejskie i USA",
+    codes: ["FORD", "VOLVO", "FIAT"],
+  },
+];
+
+export const FUEL_TYPE_LABELS = {
+  PETROL: "Benzyna",
+  DIESEL: "Diesel",
+  HYBRID: "Hybryda",
+  ELECTRIC: "Elektryczny",
+  LPG: "Benzyna + LPG",
+  OTHER: "Inne",
 };
 
 export const PROFICIENCY_LEVEL_LABELS = {
@@ -172,7 +287,7 @@ export const DEFAULT_CHECKLIST_BY_TYPE = {
   },
   PART_WORKING: {
     tested_on_bench: false,
-    warranty_days: 14,
+    warranty_days: null,
     original_packaging: false,
     minor_cosmetic_wear: false,
   },
@@ -188,12 +303,12 @@ export const CHECKLIST_FIELD_LABELS = {
   housing_intact: "Korpus / obudowa bez pęknięć",
   is_complete: "Część kompletna (wszystkie elementy)",
   shaft_or_rotor_free: "Wałek / wirnik obraca się swobodnie",
-  removed_from_running_vehicle: "Zdemontowana ze sprawnego pojazdu",
-  oil_or_water_contamination: "Widoczne ślady oleju lub wody w układzie",
-  tested_on_bench: "Sprawdzona na stanowisku testowym",
+  removed_from_running_vehicle: "Zdemontowana ze sprawnego auta",
+  oil_or_water_contamination: "Ślady oleju lub wody",
+  tested_on_bench: "Sprawdzona na stanowisku",
   warranty_days: "Gwarancja rozruchowa (dni)",
   original_packaging: "Oryginalne opakowanie producenta",
-  minor_cosmetic_wear: "Drobne ślady magazynowania / użytkowania",
+  minor_cosmetic_wear: "Drobne ślady użytkowania",
   provides_invoice: "Wystawiamy fakturę VAT",
   mobile_service: "Możliwy dojazd do klienta / warsztatu",
   estimated_lead_time_days: "Szacowany czas realizacji (dni)",
@@ -250,6 +365,8 @@ export const ERROR_MESSAGES = {
   ERR_NIP_ALREADY_EXISTS: "Konto z takim numerem NIP jest już zarejestrowane.",
   ERR_CAPABILITY_NOT_FOUND: "Wybrana specjalizacja nie istnieje lub jest nieaktywna.",
   ERR_VEHICLE_MAKE_NOT_FOUND: "Wybrana marka pojazdu nie istnieje.",
+  ERR_VEHICLE_NOT_FOUND: "Nie znaleziono pojazdu w garażu.",
+  ERR_VEHICLE_LIMIT_EXCEEDED: "Osiągnięto limit maksymalnie 5 pojazdów w garażu.",
   ERR_LISTING_NOT_ACTIVE: "Ogłoszenie nie jest już aktywne.",
   ERR_LISTING_LOCKED: "Zakończonego ogłoszenia nie można już edytować.",
   ERR_MEDIA_INVALID_TYPE: "Dozwolone są wyłącznie zdjęcia JPEG, PNG lub WebP.",

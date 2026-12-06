@@ -1,4 +1,4 @@
-# Status Projektu i Plan Realizacji MVP — Wymiana Części, Rdzeni i Usług Motoryzacyjnych
+# Status Projektu i Plan Realizacji MVP — Wymiana Części i Usług Motoryzacyjnych
 
 > **Dokument architektury i wizji:** [ARCHITECTURE.md](ARCHITECTURE.md)  
 > **Aktualna gałąź robocza:** `mvp/stage-0-foundation` *(Zasada zespołu: nigdy nie pracujemy bezpośrednio na `main`)*  

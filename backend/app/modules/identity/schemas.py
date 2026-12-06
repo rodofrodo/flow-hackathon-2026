@@ -1,14 +1,33 @@
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from app.core.enums import (
+    SPECIALIZABLE_PART_CATEGORIES,
     AccountType,
+    BusinessSegment,
     CapabilityCategory,
+    FuelType,
+    PartCategory,
     TrustTier,
     UserRole,
     VerificationStatus,
 )
+
+_VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
+_SPECIALIZABLE_SET = frozenset(SPECIALIZABLE_PART_CATEGORIES)
+
+
+def _normalize_optional_vin(raw_vin: str | None) -> str | None:
+    if raw_vin is None:
+        return None
+    cleaned = re.sub(r"[\s-]+", "", raw_vin.upper())
+    if not cleaned:
+        return None
+    if not _VIN_RE.match(cleaned):
+        raise ValueError("Numer VIN musi składać się z 17 znaków (bez liter I, O, Q).")
+    return cleaned
 
 
 class RegisterRequest(BaseModel):
@@ -123,8 +142,20 @@ class UserCapabilityItemRequest(BaseModel):
 
 
 class UserCapabilitiesUpdateRequest(BaseModel):
+    business_segments: list[BusinessSegment] = Field(default_factory=list)
+    part_specializations: list[PartCategory] = Field(default_factory=list)
     capabilities: list[UserCapabilityItemRequest] = Field(default_factory=list)
     vehicle_make_ids: list[int] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_part_specializations(self):
+        invalid = [cat for cat in self.part_specializations if cat not in _SPECIALIZABLE_SET]
+        if invalid:
+            raise ValueError(
+                "Specjalizacja części może dotyczyć wyłącznie konkretnych kategorii podzespołów "
+                "(bez kategorii usługowych i ogólnych)."
+            )
+        return self
 
 
 class UserCapabilityItemResponse(BaseModel):
@@ -142,8 +173,88 @@ class BrandSpecializationResponse(BaseModel):
 
 
 class UserCapabilitiesResponse(BaseModel):
+    business_segments: list[BusinessSegment] = Field(default_factory=list)
+    part_specializations: list[PartCategory] = Field(default_factory=list)
     capabilities: list[UserCapabilityItemResponse]
     brand_specializations: list[BrandSpecializationResponse]
+
+
+class UserVehicleMakeSummary(BaseModel):
+    id: int
+    code: str
+    name: str
+
+
+class UserVehicleCreateRequest(BaseModel):
+    vehicle_make_id: int = Field(ge=1)
+    model_name: str = Field(min_length=1, max_length=80)
+    year: int = Field(ge=1950, le=2100)
+    engine_spec: str | None = Field(default=None, max_length=80)
+    fuel_type: FuelType | None = None
+    vin: str | None = Field(default=None, max_length=32)
+    nickname: str | None = Field(default=None, max_length=60)
+    is_primary: bool = False
+
+    @model_validator(mode="after")
+    def normalize_fields(self):
+        self.model_name = self.model_name.strip()
+        if not self.model_name:
+            raise ValueError("Podaj model pojazdu.")
+        if self.engine_spec is not None:
+            self.engine_spec = self.engine_spec.strip() or None
+        if self.nickname is not None:
+            self.nickname = self.nickname.strip() or None
+        self.vin = _normalize_optional_vin(self.vin)
+        return self
+
+
+class UserVehicleUpdateRequest(BaseModel):
+    vehicle_make_id: int | None = Field(default=None, ge=1)
+    model_name: str | None = Field(default=None, min_length=1, max_length=80)
+    year: int | None = Field(default=None, ge=1950, le=2100)
+    engine_spec: str | None = Field(default=None, max_length=80)
+    fuel_type: FuelType | None = None
+    vin: str | None = Field(default=None, max_length=32)
+    nickname: str | None = Field(default=None, max_length=60)
+    is_primary: bool | None = None
+
+    @model_validator(mode="after")
+    def normalize_fields(self):
+        if self.model_name is not None:
+            self.model_name = self.model_name.strip()
+            if not self.model_name:
+                raise ValueError("Model pojazdu nie może być pusty.")
+        if self.engine_spec is not None:
+            self.engine_spec = self.engine_spec.strip() or None
+        if self.nickname is not None:
+            self.nickname = self.nickname.strip() or None
+        if self.vin is not None:
+            self.vin = _normalize_optional_vin(self.vin)
+        return self
+
+
+class UserVehicleResponse(BaseModel):
+    id: int
+    vehicle_make: UserVehicleMakeSummary
+    model_name: str
+    year: int
+    engine_spec: str | None = None
+    fuel_type: FuelType | None = None
+    vin: str | None = None
+    nickname: str | None = None
+    is_primary: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class PublicUserVehicleResponse(BaseModel):
+    id: int
+    vehicle_make: UserVehicleMakeSummary
+    model_name: str
+    year: int
+    engine_spec: str | None = None
+    fuel_type: FuelType | None = None
+    is_primary: bool
 
 
 class PublicUserProfileResponse(BaseModel):
@@ -161,8 +272,11 @@ class PublicUserProfileResponse(BaseModel):
     verified_at: datetime | None = None
     trust_score: int
     trust_tier: TrustTier
+    business_segments: list[BusinessSegment] = Field(default_factory=list)
+    part_specializations: list[PartCategory] = Field(default_factory=list)
     capabilities: list[UserCapabilityItemResponse]
     brand_specializations: list[BrandSpecializationResponse]
+    vehicles: list[PublicUserVehicleResponse] = Field(default_factory=list)
     active_listings_count: int = 0
     completed_deals_count: int = 0
     reviews_count: int = 0

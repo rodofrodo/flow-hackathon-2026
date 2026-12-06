@@ -30,6 +30,7 @@ from app.modules.identity.schemas import (
     UserResponse,
     UserUpdateRequest,
 )
+from app.modules.identity.vehicles_service import list_public_user_vehicles
 
 
 def user_to_response(user: User) -> UserResponse:
@@ -200,6 +201,7 @@ def get_public_user_profile(db: Session, user_id: int) -> PublicUserProfileRespo
 
     user = get_active_user_or_404(db, user_id)
     caps_and_brands = get_user_capabilities_and_brands(db, user.id)
+    public_vehicles = list_public_user_vehicles(db, user.id)
     active_listings_count = (
         db.query(Listing)
         .filter(Listing.author_id == user.id, Listing.status == ListingStatus.ACTIVE.value)
@@ -237,8 +239,11 @@ def get_public_user_profile(db: Session, user_id: int) -> PublicUserProfileRespo
         verified_at=user.verified_at,
         trust_score=user.trust_score,
         trust_tier=TrustTier(user.trust_tier),
+        business_segments=caps_and_brands.business_segments,
+        part_specializations=caps_and_brands.part_specializations,
         capabilities=caps_and_brands.capabilities,
         brand_specializations=caps_and_brands.brand_specializations,
+        vehicles=public_vehicles,
         active_listings_count=active_listings_count,
         completed_deals_count=completed_deals_count,
         reviews_count=reviews_count,

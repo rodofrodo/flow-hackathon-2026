@@ -35,6 +35,10 @@ body {
   max-width: 1360px;
 }
 
+.app-container-detail {
+  max-width: 1120px;
+}
+
 .app-subtitle {
   margin: 0;
   color: var(--color-muted);

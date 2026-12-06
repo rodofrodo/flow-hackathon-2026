@@ -25,8 +25,8 @@ from app.modules.media.schemas import MediaAssetResponse
 class PartCoreChecklist(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    housing_intact: bool
-    is_complete: bool
+    housing_intact: bool = True
+    is_complete: bool = True
     shaft_or_rotor_free: bool | None = None
     removed_from_running_vehicle: bool | None = None
     oil_or_water_contamination: bool | None = None
@@ -35,17 +35,17 @@ class PartCoreChecklist(BaseModel):
 class PartWorkingChecklist(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tested_on_bench: bool
+    tested_on_bench: bool = False
     warranty_days: int | None = Field(default=None, ge=0, le=730)
-    original_packaging: bool
-    minor_cosmetic_wear: bool
+    original_packaging: bool = False
+    minor_cosmetic_wear: bool = False
 
 
 class ServiceChecklist(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    provides_invoice: bool
-    mobile_service: bool
+    provides_invoice: bool = True
+    mobile_service: bool = False
     estimated_lead_time_days: int | None = Field(default=None, ge=0, le=90)
     warranty_months: int | None = Field(default=None, ge=0, le=36)
 
@@ -157,6 +157,7 @@ def _validate_checklist_for_type(listing_type: ListingType, raw_checklist: dict)
 def _validate_listing_invariants(
     *,
     listing_type: ListingType,
+    part_category: PartCategory,
     condition: PartCondition,
     settlement_mode: SettlementMode,
     max_cash_adjustment_grosze: int | None,
@@ -168,6 +169,12 @@ def _validate_listing_invariants(
     condition_checklist: dict,
     status: ListingStatus,
 ) -> dict:
+    if listing_type == ListingType.SERVICE and part_category != PartCategory.WORKSHOP_SERVICE:
+        raise ValueError("Dla ogłoszenia typu SERVICE wymagana jest kategoria WORKSHOP_SERVICE.")
+    if listing_type != ListingType.SERVICE and part_category == PartCategory.WORKSHOP_SERVICE:
+        raise ValueError(
+            "Kategoria WORKSHOP_SERVICE dotyczy wyłącznie ogłoszeń usługowych (SERVICE)."
+        )
     if condition not in _ALLOWED_CONDITIONS_BY_TYPE[listing_type]:
         raise ValueError(
             f"Stan {condition.value} nie pasuje do typu ogłoszenia {listing_type.value}."
@@ -196,13 +203,13 @@ def _validate_listing_invariants(
 
 class ListingCreateRequest(BaseModel):
     listing_type: ListingType
-    part_category: PartCategory
+    part_category: PartCategory | None = None
     condition: PartCondition
     title: str = Field(min_length=4, max_length=160)
     description: str = Field(default="", max_length=4000)
     status: ListingStatus = ListingStatus.ACTIVE
     settlement_mode: SettlementMode = SettlementMode.BARTER_WITH_CASH
-    estimated_value_grosze: int = Field(ge=0, le=2_147_483_647)
+    estimated_value_grosze: int = Field(default=0, ge=0, le=2_147_483_647)
     max_cash_adjustment_grosze: int | None = Field(default=None, ge=0, le=2_147_483_647)
     oem_number: str | None = Field(default=None, max_length=64)
     vehicle_make_id: int | None = Field(default=None, ge=1)
@@ -232,6 +239,11 @@ class ListingCreateRequest(BaseModel):
             raise ValueError(
                 "Nowe ogłoszenie można utworzyć wyłącznie ze statusem DRAFT lub ACTIVE."
             )
+        if self.part_category is None:
+            if self.listing_type == ListingType.SERVICE:
+                self.part_category = PartCategory.WORKSHOP_SERVICE
+            else:
+                raise ValueError("Wybierz kategorię części.")
         self.description = self.description.strip()
         if self.oem_number is not None:
             self.oem_number = self.oem_number.strip() or None
@@ -244,6 +256,7 @@ class ListingCreateRequest(BaseModel):
 
         self.condition_checklist = _validate_listing_invariants(
             listing_type=self.listing_type,
+            part_category=self.part_category,
             condition=self.condition,
             settlement_mode=self.settlement_mode,
             max_cash_adjustment_grosze=self.max_cash_adjustment_grosze,

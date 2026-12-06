@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PART_CATEGORY_LABELS } from "../../config/constants.js";
 import { listingsApi } from "../../services/api/index.js";
 import { EmptyStateCard } from "../../shared/ui/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
@@ -15,15 +16,25 @@ import {
 const PAGE_SIZE = 10;
 
 export default function ListingsFeedView({
+  initialFilterPreset = null,
+  onClearPreset = null,
   onOpenDetail,
   onOpenAuthor,
   onGoToCreate,
   onRequireAuth,
 }) {
-  const { user } = useWorkspace();
+  const { user, myVehicles, myCapabilities } = useWorkspace();
   const { vehicleMakes } = useReferenceData();
 
-  const [filters, setFilters] = useState(DEFAULT_FEED_FILTERS);
+  const [filters, setFilters] = useState(() => ({
+    ...DEFAULT_FEED_FILTERS,
+    ...(initialFilterPreset
+      ? {
+          vehicleMakeId: initialFilterPreset.vehicleMakeId || "",
+          year: initialFilterPreset.year || "",
+        }
+      : {}),
+  }));
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
   const [reloadTick, setReloadTick] = useState(0);
@@ -107,6 +118,7 @@ export default function ListingsFeedView({
     setError("");
     setFilters(DEFAULT_FEED_FILTERS);
     setPage(1);
+    onClearPreset?.();
   }
 
   function handlePageChange(nextPage) {
@@ -123,6 +135,11 @@ export default function ListingsFeedView({
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const anyFilter = hasAnyActiveFilter(filters);
+  const myPartSpecs = myCapabilities?.part_specializations || [];
+  const isRemanShop = (myCapabilities?.business_segments || []).includes("REMANUFACTURING");
+  const showGarageStrip = user?.account_type === "PRIVATE" && myVehicles.length > 0;
+  const showBusinessSpecStrip =
+    user?.account_type === "BUSINESS" && myPartSpecs.length > 0;
 
   return (
     <div className="feed-layout">
@@ -145,6 +162,85 @@ export default function ListingsFeedView({
           onSearchInputChange={handleSearchInputChange}
           onSearchSubmit={handleSearchSubmit}
         />
+
+        {showGarageStrip && (
+          <div className="quick-filter-strip">
+            <span className="quick-filter-label">Mój garaż — filtruj pod pojazd:</span>
+            <div className="chip-grid">
+              {myVehicles.map((veh) => {
+                const makeIdStr = String(veh.vehicle_make?.id || "");
+                const yearStr = String(veh.year || "");
+                const isSelected =
+                  filters.vehicleMakeId === makeIdStr && filters.year === yearStr;
+                return (
+                  <button
+                    key={veh.id}
+                    type="button"
+                    className={`chip-toggle-btn ${isSelected ? "active" : ""}`}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      if (isSelected) {
+                        applyFilterPatch({ vehicleMakeId: "", year: "" }, 1);
+                      } else {
+                        applyFilterPatch({ vehicleMakeId: makeIdStr, year: yearStr }, 1);
+                      }
+                    }}
+                  >
+                    {veh.vehicle_make?.name} {veh.model_name} ({veh.year})
+                  </button>
+                );
+              })}
+              {(filters.vehicleMakeId || filters.year) && (
+                <button
+                  type="button"
+                  className="chip-toggle-btn"
+                  onClick={() => applyFilterPatch({ vehicleMakeId: "", year: "" }, 1)}
+                >
+                  Wszystkie pojazdy
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {showBusinessSpecStrip && (
+          <div className="quick-filter-strip">
+            <span className="quick-filter-label">Moje specjalizacje:</span>
+            <div className="chip-grid">
+              {isRemanShop && (
+                <button
+                  type="button"
+                  className={`chip-toggle-btn ${filters.listingType === "PART_CORE" ? "active" : ""}`}
+                  aria-pressed={filters.listingType === "PART_CORE"}
+                  onClick={() =>
+                    applyFilterPatch(
+                      { listingType: filters.listingType === "PART_CORE" ? "" : "PART_CORE" },
+                      1,
+                    )
+                  }
+                >
+                  Części do regeneracji
+                </button>
+              )}
+              {myPartSpecs.map((cat) => {
+                const isSelected = filters.partCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`chip-toggle-btn ${isSelected ? "active" : ""}`}
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      applyFilterPatch({ partCategory: isSelected ? "" : cat }, 1)
+                    }
+                  >
+                    {PART_CATEGORY_LABELS[cat] || cat}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {!user && (
           <div className="match-guest-banner">

@@ -1,13 +1,22 @@
 import { useState } from "react";
-import { TRUST_TIER_LABELS, VERIFICATION_STATUS_LABELS } from "../../config/constants.js";
-import { CollapseReveal, StatsGrid } from "../../shared/ui/index.js";
+import { ACCOUNT_TYPE_SHORT_LABELS, TRUST_TIER_LABELS } from "../../config/constants.js";
+import { getMediaUrl } from "../../services/api/index.js";
+import { Avatar, CollapseReveal } from "../../shared/ui/index.js";
 import AuthPanel from "../auth/AuthPanel.jsx";
 import CapabilitiesManager from "./CapabilitiesManager.jsx";
+import MyGarageManager from "./MyGarageManager.jsx";
 import ProfileEditForm from "./components/ProfileEditForm.jsx";
-import ProfileIdentityHeader from "./components/ProfileIdentityHeader.jsx";
 import TrustAndReviewsSection from "./components/TrustAndReviewsSection.jsx";
+import VerifiedBadge from "./components/VerifiedBadge.jsx";
 
-export default function ProfileView({ user, onAuthSuccess, onLogout, onProfileUpdated }) {
+export default function ProfileView({
+  user,
+  onAuthSuccess,
+  onLogout,
+  onProfileUpdated,
+  onSearchForVehicle = null,
+  onCreateListingForVehicle = null,
+}) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [avatarPreviewId, setAvatarPreviewId] = useState(null);
   const [notice, setNotice] = useState("");
@@ -30,75 +39,86 @@ export default function ProfileView({ user, onAuthSuccess, onLogout, onProfileUp
   function handleSaved(updatedUser) {
     setAvatarPreviewId(null);
     setEditingProfile(false);
-    setNotice("Zapisano zmiany w profilu konta.");
+    setNotice("Zapisano zmiany w profilu.");
     if (onProfileUpdated) {
       onProfileUpdated(updatedUser);
     }
   }
 
-  const verificationLabel =
-    VERIFICATION_STATUS_LABELS[user.verification_status] || user.verification_status;
+  const titleName = user.company_name || user.display_name;
+  const displayedAvatarId = editingProfile ? avatarPreviewId : user.avatar_media_id;
+  const accountLabel = ACCOUNT_TYPE_SHORT_LABELS[user.account_type] || user.account_type;
   const tierLabel = TRUST_TIER_LABELS[user.trust_tier] || user.trust_tier;
 
   return (
     <div>
-      <section className="profile-card">
-        <div className="profile-hero">
-          <ProfileIdentityHeader
-            account={user}
-            avatarMediaId={editingProfile ? avatarPreviewId : user.avatar_media_id}
-            showHeading
-            showEmail
-          />
+      <section className="profile-card profile-hero-card">
+        <div className="profile-hero-layout">
+          <div className="profile-avatar-col">
+            <Avatar src={getMediaUrl(displayedAvatarId)} name={titleName} size="lg" />
+          </div>
 
-          <div className="profile-actions">
+          <div className="profile-hero-main">
+            <div className="profile-hero-top">
+              <div className="profile-name-row">
+                <h2 className="profile-name-lg">{titleName}</h2>
+                <VerifiedBadge verificationStatus={user.verification_status} />
+              </div>
+
+              <div className="profile-actions">
+                {editingProfile ? (
+                  <button type="button" className="btn btn-sm" onClick={cancelEdit}>
+                    Zamknij edycję
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-sm" onClick={openEdit}>
+                    Edytuj profil
+                  </button>
+                )}
+                <button type="button" className="btn btn-sm btn-ghost" onClick={onLogout}>
+                  Wyloguj
+                </button>
+              </div>
+            </div>
+
+            <div className="profile-badges-row">
+              <span className="pill-badge pill-blue">{accountLabel}</span>
+              <span className="pill-badge profile-trust-pill">
+                {tierLabel} • {user.trust_score}/100
+              </span>
+              {user.account_type === "BUSINESS" && user.nip && (
+                <span className="pill-badge pill-gray">NIP {user.nip}</span>
+              )}
+            </div>
+
             {!editingProfile && (
-              <button type="button" className="btn btn-sm" onClick={openEdit}>
-                Edytuj dane profilu
-              </button>
+              <div className="profile-bio-wrap">
+                {user.bio ? (
+                  <p className="profile-bio-inline">{user.bio}</p>
+                ) : (
+                  <p className="profile-bio-inline profile-bio-empty">
+                    {user.account_type === "BUSINESS"
+                      ? "Brak opisu warsztatu."
+                      : "Brak opisu konta."}{" "}
+                    <button type="button" className="auth-link-btn" onClick={openEdit}>
+                      Dodaj opis
+                    </button>
+                  </p>
+                )}
+              </div>
             )}
-            <button type="button" className="btn btn-sm" onClick={onLogout}>
-              Wyloguj
-            </button>
           </div>
         </div>
 
-        <StatsGrid
-          items={[
-            { label: "Status weryfikacji", value: verificationLabel },
-            { label: "Poziom zaufania", value: tierLabel, accent: "blue" },
-            { label: "Wynik zaufania", value: `${user.trust_score} / 100`, accent: "green" },
-            {
-              label: "Wysyłka / Zasięg",
-              value: user.supports_shipping
-                ? `Wysyłka PL • ${user.service_radius_km} km`
-                : `${user.service_radius_km} km`,
-            },
-          ]}
-        />
-
         {notice && (
-          <div className="alert-box alert-success mt-md" role="status">
+          <div className="alert-box alert-success mt-md mb-0" role="status">
             {notice}
           </div>
         )}
 
-        <div className="mt-md">
-          {!editingProfile && (
-            <div className="profile-bio-box">
-              {user.bio ? (
-                user.bio
-              ) : (
-                <span className="text-subtle">
-                  Nie dodałeś jeszcze opisu konta. Kliknij „Edytuj dane profilu”, aby uzupełnić
-                  informacje o warsztacie lub częściach.
-                </span>
-              )}
-            </div>
-          )}
-
-          <CollapseReveal open={editingProfile}>
-            {editingProfile && (
+        <CollapseReveal open={editingProfile}>
+          {editingProfile && (
+            <div className="profile-edit-divider">
               <ProfileEditForm
                 key={user.id}
                 user={user}
@@ -107,12 +127,19 @@ export default function ProfileView({ user, onAuthSuccess, onLogout, onProfileUp
                 onCancel={cancelEdit}
                 onSaved={handleSaved}
               />
-            )}
-          </CollapseReveal>
-        </div>
+            </div>
+          )}
+        </CollapseReveal>
       </section>
 
-      <CapabilitiesManager />
+      {user.account_type === "BUSINESS" ? (
+        <CapabilitiesManager />
+      ) : (
+        <MyGarageManager
+          onSearchForVehicle={onSearchForVehicle}
+          onCreateListingForVehicle={onCreateListingForVehicle}
+        />
+      )}
 
       <TrustAndReviewsSection userId={user.id} />
     </div>

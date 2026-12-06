@@ -1,4 +1,4 @@
-# AutoCore — Platforma Wymiany Części, Rdzeni i Usług Motoryzacyjnych
+# AutoCore — Platforma Wymiany Części i Usług Motoryzacyjnych
 
 Platforma B2B-first dla warsztatów mechanicznych, elektromechaników i zakładów regeneracji podzespołów w Polsce, z pełnoprawną furtką C2B / C2C dla osób prywatnych.
 

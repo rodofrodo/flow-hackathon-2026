@@ -18,7 +18,10 @@ from app.core.config import settings
 from app.core.database import Base, PKType, UTCDateTime, UUIDType
 from app.core.enums import (
     INITIAL_TRUST_SCORE,
+    SPECIALIZABLE_PART_CATEGORIES,
     AccountType,
+    BusinessSegment,
+    FuelType,
     TrustTier,
     UserRole,
     VerificationStatus,
@@ -156,3 +159,67 @@ class UserBrandSpecialization(Base):
     vehicle_make_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("vehicle_makes.id", ondelete="CASCADE"), primary_key=True
     )
+
+
+_BUSINESS_SEGMENT_SQL = ", ".join(f"'{seg.value}'" for seg in BusinessSegment)
+_PART_SPECIALIZATION_SQL = ", ".join(f"'{cat.value}'" for cat in SPECIALIZABLE_PART_CATEGORIES)
+_FUEL_TYPE_SQL = ", ".join(f"'{ft.value}'" for ft in FuelType)
+
+
+class UserBusinessSegment(Base):
+    __tablename__ = "user_business_segments"
+    __table_args__ = (
+        CheckConstraint(
+            f"segment IN ({_BUSINESS_SEGMENT_SQL})",
+            name="ck_user_business_segments_segment",
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        PKType, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    segment: Mapped[str] = mapped_column(String(32), primary_key=True)
+
+
+class UserPartSpecialization(Base):
+    __tablename__ = "user_part_specializations"
+    __table_args__ = (
+        CheckConstraint(
+            f"part_category IN ({_PART_SPECIALIZATION_SQL})",
+            name="ck_user_part_specializations_category",
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        PKType, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    part_category: Mapped[str] = mapped_column(String(32), primary_key=True)
+
+
+class UserVehicle(Base):
+    __tablename__ = "user_vehicles"
+    __table_args__ = (
+        CheckConstraint("year BETWEEN 1950 AND 2100", name="ck_user_vehicles_year"),
+        CheckConstraint(
+            f"fuel_type IS NULL OR fuel_type IN ({_FUEL_TYPE_SQL})",
+            name="ck_user_vehicles_fuel_type",
+        ),
+        Index("idx_user_vehicles_user", "user_id", "is_primary"),
+    )
+
+    id: Mapped[int] = mapped_column(PKType, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        PKType, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    vehicle_make_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("vehicle_makes.id", ondelete="RESTRICT"), nullable=False
+    )
+    model_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    engine_spec: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
+    fuel_type: Mapped[str | None] = mapped_column(String(24), nullable=True, default=None)
+    vin: Mapped[str | None] = mapped_column(String(17), nullable=True, default=None)
+    nickname: Mapped[str | None] = mapped_column(String(60), nullable=True, default=None)
+    is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())

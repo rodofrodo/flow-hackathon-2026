@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { CAPABILITY_CODE_LABELS, TRUST_TIER_LABELS } from "../../config/constants.js";
+import {
+  BUSINESS_SEGMENT_LABELS,
+  CAPABILITY_CODE_LABELS,
+  FUEL_TYPE_LABELS,
+  PART_CATEGORY_LABELS,
+  TRUST_TIER_LABELS,
+} from "../../config/constants.js";
 import { authApi, reputationApi } from "../../services/api/index.js";
 import { Modal, StatsGrid } from "../../shared/ui/index.js";
 import { formatDateTime } from "../../shared/utils/index.js";
@@ -47,7 +53,7 @@ export default function PublicProfileModal({ userId, onClose }) {
         </div>
       ) : profile ? (
         <div className="stack-md">
-          <ProfileIdentityHeader account={profile} showHeading={false} showFulfillment />
+          <ProfileIdentityHeader account={profile} showHeading={false} />
 
           <StatsGrid
             items={[
@@ -74,32 +80,82 @@ export default function PublicProfileModal({ userId, onClose }) {
 
           {profile.bio && <div className="profile-bio-box">{profile.bio}</div>}
 
-          {profile.capabilities?.length > 0 && (
-            <div>
-              <div className="field-label mb-xs">Specjalizacje warsztatu</div>
-              <div className="flex-row">
-                {profile.capabilities
-                  .filter((cap) => cap.is_active)
-                  .map((cap) => (
-                    <span key={cap.capability_id} className="pill-badge pill-green">
-                      {CAPABILITY_CODE_LABELS[cap.code] || cap.code} · {cap.proficiency_level}/5
-                    </span>
-                  ))}
-              </div>
-            </div>
-          )}
+          {profile.account_type === "BUSINESS" ? (
+            <>
+              {profile.business_segments?.length > 0 && (
+                <div>
+                  <div className="field-label mb-xs">Profil działalności</div>
+                  <div className="flex-row">
+                    {profile.business_segments.map((seg) => (
+                      <span key={seg} className="pill-badge pill-blue">
+                        {BUSINESS_SEGMENT_LABELS[seg] || seg}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-          {profile.brand_specializations?.length > 0 && (
-            <div>
-              <div className="field-label mb-xs">Obsługiwane marki</div>
-              <div className="flex-row">
-                {profile.brand_specializations.map((make) => (
-                  <span key={make.vehicle_make_id} className="pill-badge pill-gray">
-                    {make.name}
-                  </span>
-                ))}
+              {profile.part_specializations?.length > 0 && (
+                <div>
+                  <div className="field-label mb-xs">Specjalizacje podzespołów</div>
+                  <div className="flex-row">
+                    {profile.part_specializations.map((cat) => (
+                      <span key={cat} className="pill-badge pill-green">
+                        {PART_CATEGORY_LABELS[cat] || cat}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {profile.brand_specializations?.length > 0 && (
+                <div>
+                  <div className="field-label mb-xs">Obsługiwane marki</div>
+                  <div className="flex-row">
+                    {profile.brand_specializations.map((make) => (
+                      <span key={make.vehicle_make_id} className="pill-badge pill-gray">
+                        {make.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {profile.capabilities?.some((cap) => cap.is_active) && (
+                <div>
+                  <div className="field-label mb-xs">Usługi warsztatowe</div>
+                  <div className="flex-row">
+                    {profile.capabilities
+                      .filter((cap) => cap.is_active)
+                      .map((cap) => (
+                        <span key={cap.capability_id} className="pill-badge pill-gray">
+                          {CAPABILITY_CODE_LABELS[cap.code] || cap.code}
+                        </span>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            profile.vehicles?.length > 0 && (
+              <div>
+                <div className="field-label mb-xs">Pojazdy w garażu</div>
+                <div className="flex-row">
+                  {profile.vehicles.map((veh) => {
+                    const fuel = veh.fuel_type
+                      ? FUEL_TYPE_LABELS[veh.fuel_type] || veh.fuel_type
+                      : "";
+                    const details = [veh.engine_spec, fuel].filter(Boolean).join(", ");
+                    return (
+                      <span key={veh.id} className="pill-badge pill-gray">
+                        {veh.vehicle_make?.name} {veh.model_name} ({veh.year})
+                        {details ? ` • ${details}` : ""}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )
           )}
 
           <div className="stack-sm">

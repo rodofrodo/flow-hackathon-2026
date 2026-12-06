@@ -43,7 +43,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     cfg = settings_override or get_settings()
 
     application = FastAPI(
-        title="AutoCore — Wymiana Części, Rdzeni i Usług Motoryzacyjnych",
+        title="AutoCore — Wymiana Części i Usług Motoryzacyjnych",
         version="0.1.0",
     )
     application.state.settings = cfg

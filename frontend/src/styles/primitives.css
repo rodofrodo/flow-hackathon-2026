@@ -88,6 +88,10 @@
   font-size: 12px;
 }
 
+.btn-full {
+  width: 100%;
+}
+
 /* --- Badges & Alerts --- */
 .pill-badge {
   display: inline-flex;
@@ -392,11 +396,24 @@
 /* --- Avatars --- */
 .avatar-circle-sm,
 .avatar-circle-md,
+.avatar-circle-lg,
 .avatar-circle-xs {
   border-radius: var(--radius-pill);
   object-fit: cover;
   border: 2px solid var(--color-border);
   flex-shrink: 0;
+}
+
+.avatar-circle-lg {
+  width: 96px;
+  height: 96px;
+  border: 3px solid var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 6px 18px rgba(15, 23, 42, 0.08);
+  transition: transform 0.2s ease;
+}
+
+.avatar-circle-lg:hover {
+  transform: scale(1.03);
 }
 
 .avatar-circle-md {
@@ -428,6 +445,11 @@
   background-color: var(--color-ink);
   color: var(--color-surface);
   font-weight: 700;
+}
+
+.avatar-circle-lg.avatar-initials {
+  font-size: 30px;
+  letter-spacing: -0.02em;
 }
 
 .avatar-circle-md.avatar-initials {

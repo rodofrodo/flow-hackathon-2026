@@ -144,7 +144,7 @@ export default function AuthPanel({ onAuthSuccess }) {
         <p className="auth-lead">
           {mode === "login"
             ? "Zaloguj się kontem warsztatu B2B lub kontem prywatnym."
-            : "Wymiana części, rdzeni do regeneracji i usług motoryzacyjnych w Polsce."}
+            : "Wymiana części samochodowych i usług motoryzacyjnych w Polsce."}
         </p>
 
         {error && (

@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.core.enums import CapabilityCategory
+from app.core.enums import BusinessSegment, CapabilityCategory, PartCategory
 from app.core.errors import (
     ERR_CAPABILITY_NOT_FOUND,
     ERR_VEHICLE_MAKE_NOT_FOUND,
@@ -11,7 +11,9 @@ from app.modules.identity.models import (
     Capability,
     User,
     UserBrandSpecialization,
+    UserBusinessSegment,
     UserCapability,
+    UserPartSpecialization,
 )
 from app.modules.identity.schemas import (
     BrandSpecializationResponse,
@@ -99,7 +101,29 @@ def get_user_capabilities_and_brands(db: Session, user_id: int) -> UserCapabilit
         )
         for _ubs, make in brand_rows
     ]
-    return UserCapabilitiesResponse(capabilities=capabilities, brand_specializations=brands)
+
+    seg_rows = (
+        db.query(UserBusinessSegment)
+        .filter(UserBusinessSegment.user_id == user_id)
+        .order_by(UserBusinessSegment.segment.asc())
+        .all()
+    )
+    business_segments = [BusinessSegment(row.segment) for row in seg_rows]
+
+    part_rows = (
+        db.query(UserPartSpecialization)
+        .filter(UserPartSpecialization.user_id == user_id)
+        .order_by(UserPartSpecialization.part_category.asc())
+        .all()
+    )
+    part_specializations = [PartCategory(row.part_category) for row in part_rows]
+
+    return UserCapabilitiesResponse(
+        business_segments=business_segments,
+        part_specializations=part_specializations,
+        capabilities=capabilities,
+        brand_specializations=brands,
+    )
 
 
 def replace_user_capabilities_and_brands(
@@ -122,6 +146,16 @@ def replace_user_capabilities_and_brands(
                 f"Nie znaleziono marek pojazdów o ID: {missing_makes}.",
                 {"vehicle_make_ids": "Podano nieistniejącą markę pojazdu."},
             )
+
+    db.query(UserBusinessSegment).filter(UserBusinessSegment.user_id == current_user.id).delete()
+    for seg in dict.fromkeys(data.business_segments):
+        db.add(UserBusinessSegment(user_id=current_user.id, segment=seg.value))
+
+    db.query(UserPartSpecialization).filter(
+        UserPartSpecialization.user_id == current_user.id
+    ).delete()
+    for cat in dict.fromkeys(data.part_specializations):
+        db.add(UserPartSpecialization(user_id=current_user.id, part_category=cat.value))
 
     db.query(UserCapability).filter(UserCapability.user_id == current_user.id).delete()
     seen_caps: set[int] = set()

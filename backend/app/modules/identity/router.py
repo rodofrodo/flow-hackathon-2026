@@ -13,6 +13,9 @@ from app.modules.identity.schemas import (
     UserCapabilitiesUpdateRequest,
     UserResponse,
     UserUpdateRequest,
+    UserVehicleCreateRequest,
+    UserVehicleResponse,
+    UserVehicleUpdateRequest,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["identity"])
@@ -104,6 +107,46 @@ def update_my_capabilities(
     db: DbSession,
 ):
     return service.replace_user_capabilities_and_brands(db, current_user, data)
+
+
+@router.get("/users/me/vehicles", response_model=list[UserVehicleResponse])
+def get_my_vehicles(
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    return service.list_user_vehicles(db, current_user.id)
+
+
+@router.post(
+    "/users/me/vehicles",
+    response_model=UserVehicleResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_my_vehicle(
+    data: UserVehicleCreateRequest,
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    return service.create_user_vehicle(db, current_user, data)
+
+
+@router.put("/users/me/vehicles/{vehicle_id}", response_model=UserVehicleResponse)
+def update_my_vehicle(
+    vehicle_id: int,
+    data: UserVehicleUpdateRequest,
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    return service.update_user_vehicle(db, current_user, vehicle_id, data)
+
+
+@router.delete("/users/me/vehicles/{vehicle_id}")
+def delete_my_vehicle(
+    vehicle_id: int,
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    return service.delete_user_vehicle(db, current_user, vehicle_id)
 
 
 @router.get("/users/{user_id}", response_model=PublicUserProfileResponse)

@@ -184,12 +184,12 @@ def test_anti_farming_same_nip_and_dispute_penalties(client, create_user):
     h2 = login_and_get_headers(client, u2.email, "StrongPassword123")
     h_admin = login_and_get_headers(client, admin.email, "AdminPassword123")
 
-    listing = _create_turbo_listing(client, h1, "Rdzeń do sporu", 40000)
+    listing = _create_turbo_listing(client, h1, "Część do sporu", 40000)
 
     # Create two disputes resolved against u2 -> should drop u2 to RESTRICTED!
     for idx in range(2):
         l_iter = (
-            listing if idx == 0 else _create_turbo_listing(client, h1, f"Rdzeń spór {idx}", 40000)
+            listing if idx == 0 else _create_turbo_listing(client, h1, f"Część spór {idx}", 40000)
         )
         p = client.post(
             f"/api/v1/listings/{l_iter['id']}/proposals",
