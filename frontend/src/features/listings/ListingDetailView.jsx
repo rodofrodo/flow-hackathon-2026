@@ -112,7 +112,7 @@ export default function ListingDetailView({
             </div>
           </header>
 
-          {media.length > 0 && activeAsset && (
+          {media.length > 0 && activeAsset ? (
             <div className="detail-gallery">
               <img
                 src={getMediaAssetUrl(activeAsset)}
@@ -138,6 +138,10 @@ export default function ListingDetailView({
                   ))}
                 </div>
               )}
+            </div>
+          ) : (
+            <div className="detail-gallery-empty">
+              {PART_CATEGORY_LABELS[listing.part_category] || listing.part_category} • Brak dodanych zdjęć
             </div>
           )}
 

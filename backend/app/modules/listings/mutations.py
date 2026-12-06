@@ -20,7 +20,7 @@ from app.core.errors import (
     not_found,
     unprocessable,
 )
-from app.core.geo import normalize_oem
+from app.core.geo import lookup_city_coords, normalize_city_key, normalize_oem, resolve_city_coords
 from app.core.time import to_utc, utcnow
 from app.modules.identity.capabilities_service import ensure_active_capabilities_exist
 from app.modules.identity.models import User
@@ -141,6 +141,27 @@ def create_listing(
     _validate_vehicle_make(db, data.vehicle_make_id)
     _validate_wants_capabilities(db, data.wants)
 
+    listing_city = data.city.strip() if data.city else (current_user.city or cfg.default_city)
+    city_matches_user = bool(
+        current_user.city
+        and normalize_city_key(listing_city) == normalize_city_key(current_user.city)
+    )
+    resolved_lat, resolved_lng = resolve_city_coords(
+        listing_city,
+        data.location_lat if data.location_lat is not None else (
+            current_user.location_lat if city_matches_user else None
+        ),
+        data.location_lng if data.location_lng is not None else (
+            current_user.location_lng if city_matches_user else None
+        ),
+        fallback_lat=(
+            current_user.location_lat if current_user.location_lat is not None else cfg.default_lat
+        ),
+        fallback_lng=(
+            current_user.location_lng if current_user.location_lng is not None else cfg.default_lng
+        ),
+    )
+
     now = utcnow()
     listing = Listing(
         author_id=current_user.id,
@@ -166,25 +187,9 @@ def create_listing(
         available_from=to_utc(data.available_from),
         available_until=to_utc(data.available_until),
         fulfillment_mode=data.fulfillment_mode.value,
-        city=data.city or current_user.city or cfg.default_city,
-        location_lat=(
-            data.location_lat
-            if data.location_lat is not None
-            else (
-                current_user.location_lat
-                if current_user.location_lat is not None
-                else cfg.default_lat
-            )
-        ),
-        location_lng=(
-            data.location_lng
-            if data.location_lng is not None
-            else (
-                current_user.location_lng
-                if current_user.location_lng is not None
-                else cfg.default_lng
-            )
-        ),
+        city=listing_city,
+        location_lat=resolved_lat,
+        location_lng=resolved_lng,
         created_at=now,
         updated_at=now,
     )
@@ -275,12 +280,24 @@ def _apply_listing_field_updates(
         listing.available_from = to_utc(data.available_from)
     if "available_until" in fields_set:
         listing.available_until = to_utc(data.available_until)
+    city_changed = False
     if "city" in fields_set and data.city is not None:
-        listing.city = data.city.strip() or listing.city
+        clean_city = data.city.strip()
+        if clean_city:
+            city_changed = normalize_city_key(clean_city) != normalize_city_key(listing.city)
+            listing.city = clean_city
     if "location_lat" in fields_set and data.location_lat is not None:
         listing.location_lat = data.location_lat
     if "location_lng" in fields_set and data.location_lng is not None:
         listing.location_lng = data.location_lng
+    if (
+        city_changed
+        and ("location_lat" not in fields_set or data.location_lat is None)
+        and ("location_lng" not in fields_set or data.location_lng is None)
+    ):
+        city_coords = lookup_city_coords(listing.city)
+        if city_coords is not None:
+            listing.location_lat, listing.location_lng = city_coords
 
 
 def update_listing(

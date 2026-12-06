@@ -18,6 +18,11 @@ from app.modules.identity.models import Capability
 from app.modules.listings.models import Listing
 from app.modules.transactions.models import ProposalMessage
 
+_SETTLEMENT_LABELS: dict[SettlementMode, str] = {
+    SettlementMode.BARTER_ONLY: "czysty barter (bez dopłaty)",
+    SettlementMode.BARTER_WITH_CASH: "wymiana z opcją dopłaty w PLN",
+}
+
 
 def format_terms_summary(
     *,
@@ -38,9 +43,10 @@ def format_terms_summary(
         cash_text = (
             f"dopłata {format_grosze_pln(cash_adjustment_grosze)} po stronie autora ogłoszenia"
         )
+    settlement_label = _SETTLEMENT_LABELS.get(settlement_mode, settlement_mode.value)
     return (
         f"Warunki wymiany dla „{target_title}”: oferowane „{offered_label}”, "
-        f"rozliczenie {settlement_mode.value}, {cash_text}."
+        f"rozliczenie: {settlement_label}, {cash_text}."
     )
 
 
