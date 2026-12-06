@@ -84,6 +84,7 @@ class ProposalPartySummary(BaseModel):
     account_type: AccountType
     display_name: str
     company_name: str | None = None
+    avatar_media_id: str | None = None
     verification_status: VerificationStatus
     trust_score: int
     trust_tier: TrustTier

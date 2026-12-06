@@ -17,9 +17,12 @@ export default function App() {
     setUser,
     myCapabilities,
     myListings,
+    unreadProposalsCount,
     loadingSession,
     refreshWorkspace,
     refreshMyListings,
+    refreshProposals,
+    markProposalSeen,
     logout,
   } = useWorkspace();
 
@@ -81,18 +84,20 @@ export default function App() {
 
   const isFeedView = !loadingSession && !detailListing && activeTab === "listings";
   const isDetailView = !loadingSession && Boolean(detailListing);
+  const isProposalsView = !loadingSession && !detailListing && activeTab === "proposals";
 
   return (
     <div className="app-shell">
       <TopNav
         activeTab={activeTab}
         isViewingDetail={Boolean(detailListing)}
+        unreadProposalsCount={unreadProposalsCount}
         onSelectTab={handleSelectTab}
         user={user}
       />
 
       <div
-        className={`app-container ${isFeedView ? "app-container-feed" : ""} ${isDetailView ? "app-container-detail" : ""}`}
+        className={`app-container ${isFeedView ? "app-container-feed" : ""} ${isDetailView ? "app-container-detail" : ""} ${isProposalsView ? "app-container-proposals" : ""}`}
       >
         <div key={detailListing ? `detail-${detailListing.id}` : activeTab} className="view-transition">
           {loadingSession ? (
@@ -168,7 +173,9 @@ export default function App() {
             myListings={myListings}
             myCapabilities={myCapabilities}
             onClose={() => setProposeListing(null)}
-            onSuccess={() => {
+            onSuccess={(created) => {
+              markProposalSeen(created);
+              refreshProposals({ silent: true });
               setProposeListing(null);
               handleSelectTab("proposals");
             }}

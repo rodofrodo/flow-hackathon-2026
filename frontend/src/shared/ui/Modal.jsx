@@ -9,6 +9,8 @@ export default function Modal({
   subtitle,
   ariaLabel,
   wide = false,
+  hideHeader = false,
+  className = "",
   onClose,
   children,
 }) {
@@ -52,8 +54,8 @@ export default function Modal({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? headingId : undefined}
-      aria-label={title ? undefined : ariaLabel}
+      aria-labelledby={!hideHeader && title ? headingId : undefined}
+      aria-label={hideHeader || !title ? ariaLabel || title : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -62,24 +64,26 @@ export default function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`modal-content ${wide ? "modal-wide" : ""}`}
+        className={`modal-content ${wide ? "modal-wide" : ""} ${className}`.trim()}
       >
-        <div className="panel-card-header">
-          <div className="min-w-0">
-            <h3 id={headingId} className="card-title-lg">
-              {title}
-            </h3>
-            {subtitle && <p className="app-subtitle">{subtitle}</p>}
+        {!hideHeader && (
+          <div className="panel-card-header">
+            <div className="min-w-0">
+              <h3 id={headingId} className="card-title-lg">
+                {title}
+              </h3>
+              {subtitle && <p className="app-subtitle">{subtitle}</p>}
+            </div>
+            <button
+              type="button"
+              className="modal-close-btn"
+              aria-label="Zamknij okno"
+              onClick={onClose}
+            >
+              ✕
+            </button>
           </div>
-          <button
-            type="button"
-            className="modal-close-btn"
-            aria-label="Zamknij okno"
-            onClick={onClose}
-          >
-            ✕
-          </button>
-        </div>
+        )}
 
         {children}
       </div>

@@ -36,16 +36,12 @@ export default function CreateListingView({
     }
   }
 
-  const isBusiness = user.account_type === "BUSINESS";
-
   return (
     <div className="create-listing-shell">
       <div className="create-listing-header">
         <h1 className="create-listing-title">Dodaj ogłoszenie</h1>
         <p className="create-listing-subtitle">
-          {isBusiness
-            ? "Wystaw część sprawną, część do regeneracji lub usługę warsztatową."
-            : "Wystaw część na wymianę z numerem OEM i zdjęciami."}
+          Wystaw część lub usługę motoryzacyjną na wymianę.
         </p>
       </div>
 

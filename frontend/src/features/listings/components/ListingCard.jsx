@@ -1,4 +1,6 @@
 import { DEFAULT_TRUST_SCORE, PART_CATEGORY_LABELS } from "../../../config/constants.js";
+import { getMediaUrl } from "../../../services/api/index.js";
+import { Avatar } from "../../../shared/ui/index.js";
 import { getAuthorDisplayName, getMediaAssetUrl } from "../listingHelpers.js";
 
 export default function ListingCard({ listing, onOpenDetail, onOpenAuthor }) {
@@ -56,7 +58,13 @@ export default function ListingCard({ listing, onOpenDetail, onOpenAuthor }) {
                   onOpenAuthor?.(author.id);
                 }}
               >
-                👤 <strong>{authorName}</strong>
+                <Avatar
+                  src={getMediaUrl(author.avatar_media_id)}
+                  name={authorName}
+                  size="xs"
+                  verificationStatus={author.verification_status}
+                />
+                <strong>{authorName}</strong>
               </button>
               <span className="text-xs text-muted">
                 • Zaufanie: <strong>{author.trust_score ?? DEFAULT_TRUST_SCORE}/100</strong> • 📍{" "}

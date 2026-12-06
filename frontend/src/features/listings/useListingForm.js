@@ -74,7 +74,7 @@ export function createInitialListingFormState(
 
 export function validateAndBuildListingPayload(
   form,
-  { isEdit, fallbackCity, statusOverride = null },
+  { fallbackCity, statusOverride = null },
 ) {
   const cleanTitle = form.title.trim();
   if (cleanTitle.length < 4) {
@@ -122,12 +122,39 @@ export function validateAndBuildListingPayload(
     untilIso = null;
   }
 
-  let effectiveChecklist = form.checklist;
-  if (form.listingType === "PART_CORE" && !ROTATING_PART_CATEGORIES.includes(form.partCategory)) {
-    effectiveChecklist = { ...form.checklist, shaft_or_rotor_free: null };
+  const notes = (form.checklist?.condition_notes || "").trim() || null;
+  let effectiveChecklist;
+  if (isService) {
+    effectiveChecklist = {
+      service_type: (form.checklist?.service_type || "").trim() || null,
+      provides_invoice: Boolean(form.checklist?.provides_invoice),
+      mobile_service: Boolean(form.checklist?.mobile_service),
+      estimated_lead_time_days: form.checklist?.estimated_lead_time_days ?? null,
+      warranty_months: form.checklist?.warranty_months ?? null,
+    };
+  } else if (form.listingType === "PART_CORE") {
+    effectiveChecklist = {
+      housing_intact: form.checklist?.housing_intact ?? true,
+      is_complete: form.checklist?.is_complete ?? true,
+      shaft_or_rotor_free: ROTATING_PART_CATEGORIES.includes(form.partCategory)
+        ? (form.checklist?.shaft_or_rotor_free ?? null)
+        : null,
+      removed_from_running_vehicle: form.checklist?.removed_from_running_vehicle ?? null,
+      oil_or_water_contamination: form.checklist?.oil_or_water_contamination ?? null,
+      condition_notes: notes,
+    };
+  } else {
+    effectiveChecklist = {
+      tested_on_bench: Boolean(form.checklist?.tested_on_bench),
+      warranty_days: form.checklist?.warranty_days ?? null,
+      original_packaging: Boolean(form.checklist?.original_packaging),
+      minor_cosmetic_wear: Boolean(form.checklist?.minor_cosmetic_wear),
+      condition_notes: notes,
+    };
   }
 
-  const basePayload = {
+  const payload = {
+    listing_type: form.listingType,
     part_category: isService ? "WORKSHOP_SERVICE" : form.partCategory,
     condition: isService ? "NOT_APPLICABLE" : form.condition,
     title: cleanTitle,
@@ -155,7 +182,7 @@ export function validateAndBuildListingPayload(
 
   return {
     error: "",
-    payload: isEdit ? basePayload : { listing_type: form.listingType, ...basePayload },
+    payload,
   };
 }
 
@@ -185,39 +212,67 @@ export function useListingForm(
     }));
   }
 
-  function handleListingTypeChange(nextType) {
+  function handleListingTypeChange(nextKind) {
     if (isEdit) return;
     setForm((prev) => {
-      const resetServiceCategory = prev.partCategory === "WORKSHOP_SERVICE";
-      const nextPartCategory =
-        nextType === "SERVICE"
-          ? "WORKSHOP_SERVICE"
-          : resetServiceCategory
-            ? "TURBOCHARGER"
-            : prev.partCategory;
-      const nextFulfillment =
-        nextType === "SERVICE"
-          ? "ON_SITE_SERVICE"
-          : resetServiceCategory && prev.fulfillmentMode === "ON_SITE_SERVICE"
-            ? "BOTH"
-            : prev.fulfillmentMode;
+      if (nextKind === "SERVICE") {
+        if (prev.listingType === "SERVICE") return prev;
+        return {
+          ...prev,
+          listingType: "SERVICE",
+          condition: "NOT_APPLICABLE",
+          checklist: {
+            ...DEFAULT_CHECKLIST_BY_TYPE.SERVICE,
+            provides_invoice: user?.account_type === "BUSINESS",
+          },
+          partCategory: "WORKSHOP_SERVICE",
+          fulfillmentMode: "ON_SITE_SERVICE",
+          oemNumber: "",
+          oemRefs: [],
+        };
+      }
+
+      if (prev.listingType !== "SERVICE") return prev;
+      return {
+        ...prev,
+        listingType: "PART_WORKING",
+        condition: "USED_WORKING",
+        checklist: { ...DEFAULT_CHECKLIST_BY_TYPE.PART_WORKING },
+        partCategory: prev.partCategory === "WORKSHOP_SERVICE" ? "TURBOCHARGER" : prev.partCategory,
+        fulfillmentMode: prev.fulfillmentMode === "ON_SITE_SERVICE" ? "BOTH" : prev.fulfillmentMode,
+      };
+    });
+  }
+
+  function handlePartStateChange(nextListingType, nextCondition) {
+    setForm((prev) => {
+      const preservedNotes = prev.checklist?.condition_notes ?? "";
+      const nextChecklist =
+        nextListingType === "PART_WORKING"
+          ? {
+              ...DEFAULT_CHECKLIST_BY_TYPE.PART_WORKING,
+              warranty_days:
+                prev.listingType === "PART_WORKING"
+                  ? (prev.checklist?.warranty_days ?? null)
+                  : null,
+              condition_notes: preservedNotes,
+            }
+          : {
+              ...DEFAULT_CHECKLIST_BY_TYPE.PART_CORE,
+              condition_notes: preservedNotes,
+            };
 
       return {
         ...prev,
-        listingType: nextType,
-        condition: ALLOWED_CONDITIONS_BY_TYPE[nextType][0],
-        checklist: { ...DEFAULT_CHECKLIST_BY_TYPE[nextType] },
-        partCategory: nextPartCategory,
-        fulfillmentMode: nextFulfillment,
-        oemNumber: nextType === "SERVICE" ? "" : prev.oemNumber,
-        oemRefs: nextType === "SERVICE" ? [] : prev.oemRefs,
+        listingType: nextListingType,
+        condition: nextCondition,
+        checklist: nextChecklist,
       };
     });
   }
 
   function buildSubmission(statusOverride = null) {
     return validateAndBuildListingPayload(form, {
-      isEdit,
       fallbackCity: user?.city || DEFAULT_LOCATION.city,
       statusOverride,
     });
@@ -229,6 +284,7 @@ export function useListingForm(
     setField,
     applyVehiclePreset,
     handleListingTypeChange,
+    handlePartStateChange,
     buildSubmission,
   };
 }

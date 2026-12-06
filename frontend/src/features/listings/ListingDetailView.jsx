@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ACCOUNT_TYPE_SHORT_LABELS,
+  CAPABILITY_CODE_LABELS,
   CHECKLIST_FIELD_LABELS,
   DEFAULT_TRUST_SCORE,
   FULFILLMENT_MODE_LABELS,
@@ -10,11 +11,11 @@ import {
   PART_CONDITION_LABELS,
   SETTLEMENT_MODE_LABELS,
 } from "../../config/constants.js";
+import { getMediaUrl } from "../../services/api/index.js";
 import { useEscapeKey } from "../../shared/hooks/index.js";
 import { Avatar } from "../../shared/ui/index.js";
 import { formatDateTime } from "../../shared/utils/index.js";
 import { useReferenceData } from "../../state/referenceDataContext.js";
-import VerifiedBadge from "../profile/components/VerifiedBadge.jsx";
 import MatchScorePanel from "./components/MatchScorePanel.jsx";
 import {
   formatWantLabel,
@@ -72,7 +73,20 @@ export default function ListingDetailView({
     yearRange ? { label: "Rocznik", value: yearRange } : null,
   ].filter(Boolean);
 
-  const checklistEntries = Object.entries(listing.condition_checklist || {});
+  const checklist = listing.condition_checklist || {};
+  const conditionNotes = checklist.condition_notes || "";
+  const serviceTypeCode = checklist.service_type || "";
+  const categoryDisplay =
+    listing.listing_type === "SERVICE" && serviceTypeCode
+      ? CAPABILITY_CODE_LABELS[serviceTypeCode] || serviceTypeCode
+      : PART_CATEGORY_LABELS[listing.part_category] || listing.part_category;
+  const checklistEntries = Object.entries(checklist).filter(
+    ([key, val]) =>
+      key !== "condition_notes" &&
+      key !== "service_type" &&
+      val !== null &&
+      val !== undefined,
+  );
   const isUrgent = listing.urgency_mode === "URGENT";
 
   return (
@@ -97,7 +111,7 @@ export default function ListingDetailView({
           <header className="detail-header">
             <div className="detail-kicker">
               {LISTING_TYPE_LABELS[listing.listing_type] || listing.listing_type} ·{" "}
-              {PART_CATEGORY_LABELS[listing.part_category] || listing.part_category}
+              {categoryDisplay}
             </div>
             <h1 className="detail-page-title">{listing.title}</h1>
             <div className="detail-tags-row">
@@ -181,24 +195,29 @@ export default function ListingDetailView({
             )}
           </section>
 
-          {checklistEntries.length > 0 && (
+          {(conditionNotes || checklistEntries.length > 0) && (
             <section className="detail-section">
-              <h2 className="detail-section-title">Stan techniczny</h2>
-              <div className="detail-checklist-grid">
-                {checklistEntries.map(([key, val]) => {
-                  const badge = formatChecklistBadge(key, val);
-                  return (
-                    <div key={key} className="detail-checklist-item">
-                      <span className="detail-checklist-label">
-                        {CHECKLIST_FIELD_LABELS[key] || key}
-                      </span>
-                      <span className={`detail-checklist-val tone-${badge.tone}`}>
-                        <span aria-hidden="true">{badge.symbol}</span> {badge.text}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              <h2 className="detail-section-title">
+                {listing.listing_type === "SERVICE" ? "Warunki realizacji usługi" : "Stan techniczny"}
+              </h2>
+              {conditionNotes && <p className="detail-description mb-sm">{conditionNotes}</p>}
+              {checklistEntries.length > 0 && (
+                <div className="detail-checklist-grid">
+                  {checklistEntries.map(([key, val]) => {
+                    const badge = formatChecklistBadge(key, val);
+                    return (
+                      <div key={key} className="detail-checklist-item">
+                        <span className="detail-checklist-label">
+                          {CHECKLIST_FIELD_LABELS[key] || key}
+                        </span>
+                        <span className={`detail-checklist-val tone-${badge.tone}`}>
+                          <span aria-hidden="true">{badge.symbol}</span> {badge.text}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           )}
 
@@ -220,11 +239,15 @@ export default function ListingDetailView({
         <aside className="detail-sidebar">
           <div className="profile-card detail-sidebar-card">
             <div className="detail-author-row">
-              <Avatar name={authorName} size="sm" />
+              <Avatar
+                src={getMediaUrl(author.avatar_media_id)}
+                name={authorName}
+                size="sm"
+                verificationStatus={author.verification_status}
+              />
               <div className="min-w-0">
                 <div className="detail-author-heading">
                   <strong className="detail-author-name">{authorName}</strong>
-                  <VerifiedBadge verificationStatus={author.verification_status} />
                 </div>
                 <div className="text-xs text-muted">
                   {ACCOUNT_TYPE_SHORT_LABELS[author.account_type] || author.account_type} • Zaufanie{" "}

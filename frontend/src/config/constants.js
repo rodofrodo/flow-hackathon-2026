@@ -63,12 +63,12 @@ export const PART_CATEGORY_LABELS = {
 };
 
 export const PART_CONDITION_LABELS = {
-  CORE_COMPLETE: "Kompletna (do regeneracji)",
-  CORE_DAMAGED_HOUSING: "Uszkodzona obudowa (do regeneracji)",
-  USED_WORKING: "Używana sprawna",
+  NEW_DEAD_STOCK: "Nowy",
+  USED_WORKING: "Używany",
   REMANUFACTURED: "Po regeneracji",
-  NEW_DEAD_STOCK: "Nowa (leżak magazynowy)",
-  NOT_APPLICABLE: "Nie dotyczy (usługa)",
+  CORE_COMPLETE: "Uszkodzony",
+  CORE_DAMAGED_HOUSING: "Uszkodzony (obudowa)",
+  NOT_APPLICABLE: "Usługa",
 };
 
 export const ALLOWED_CONDITIONS_BY_TYPE = {
@@ -284,14 +284,17 @@ export const DEFAULT_CHECKLIST_BY_TYPE = {
     shaft_or_rotor_free: null,
     removed_from_running_vehicle: null,
     oil_or_water_contamination: null,
+    condition_notes: null,
   },
   PART_WORKING: {
     tested_on_bench: false,
     warranty_days: null,
     original_packaging: false,
     minor_cosmetic_wear: false,
+    condition_notes: null,
   },
   SERVICE: {
+    service_type: "",
     provides_invoice: true,
     mobile_service: false,
     estimated_lead_time_days: 2,
@@ -309,6 +312,8 @@ export const CHECKLIST_FIELD_LABELS = {
   warranty_days: "Gwarancja rozruchowa (dni)",
   original_packaging: "Oryginalne opakowanie producenta",
   minor_cosmetic_wear: "Drobne ślady użytkowania",
+  condition_notes: "Opis stanu",
+  service_type: "Rodzaj usługi",
   provides_invoice: "Wystawiamy fakturę VAT",
   mobile_service: "Możliwy dojazd do klienta / warsztatu",
   estimated_lead_time_days: "Szacowany czas realizacji (dni)",
