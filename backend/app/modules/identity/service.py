@@ -5,7 +5,7 @@ from fastapi import Response
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.enums import TrustTier, UserRole, VerificationStatus
+from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
 from app.core.errors import (
     ERR_EMAIL_ALREADY_EXISTS,
     ERR_INVALID_CREDENTIALS,
@@ -16,9 +16,11 @@ from app.core.errors import (
     ERR_REFRESH_MISSING,
     ERR_REFRESH_REUSE_DETECTED,
     ERR_USER_INACTIVE,
+    ERR_VALIDATION_FAILED,
     conflict,
     not_found,
     unauthorized,
+    unprocessable,
 )
 from app.core.security import (
     clear_refresh_cookie,
@@ -252,10 +254,21 @@ def logout_session(
 
 
 def update_profile(db: Session, current_user: User, data: UserUpdateRequest) -> UserResponse:
+    business_identity_changed = False
+
     if data.display_name is not None:
         current_user.display_name = data.display_name.strip()
     if data.company_name is not None:
-        current_user.company_name = data.company_name.strip() or None
+        clean_company = data.company_name.strip() or None
+        if current_user.account_type == AccountType.BUSINESS.value and not clean_company:
+            raise unprocessable(
+                ERR_VALIDATION_FAILED,
+                "Dla konta firmowego (BUSINESS) wymagana jest nazwa firmy lub warsztatu.",
+                {"company_name": "Nazwa firmy nie może być pusta."},
+            )
+        if clean_company != current_user.company_name:
+            business_identity_changed = True
+        current_user.company_name = clean_company
     if data.nip is not None:
         cleaned = data.nip.strip()
         if cleaned:
@@ -271,9 +284,20 @@ def update_profile(db: Session, current_user: User, data: UserUpdateRequest) -> 
                     "Konto z takim numerem NIP już istnieje.",
                     {"nip": "Numer NIP jest już zarejestrowany."},
                 )
+            if normalized_nip != current_user.nip:
+                business_identity_changed = True
             current_user.nip = normalized_nip
         else:
+            if current_user.nip is not None:
+                business_identity_changed = True
             current_user.nip = None
+
+    if (
+        business_identity_changed
+        and current_user.verification_status == VerificationStatus.BUSINESS_VERIFIED.value
+    ):
+        current_user.verification_status = VerificationStatus.UNVERIFIED.value
+        current_user.verified_at = None
     if data.phone is not None:
         current_user.phone = data.phone.strip() or None
     if data.bio is not None:

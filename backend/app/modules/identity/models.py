@@ -14,7 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import settings
-from app.core.database import Base, UTCDateTime
+from app.core.database import Base, BigIntPK, UTCDateTime
 from app.core.enums import AccountType, TrustTier, UserRole, VerificationStatus
 
 
@@ -44,7 +44,7 @@ class User(Base):
         Index("idx_users_trust", "trust_tier", "trust_score"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default=UserRole.USER.value)
@@ -88,9 +88,9 @@ class RefreshToken(Base):
         Index("idx_refresh_tokens_expires", "expires_at"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        BigIntPK, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     family_id: Mapped[str] = mapped_column(String(36), nullable=False)

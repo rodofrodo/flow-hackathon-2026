@@ -1,8 +1,10 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEV_JWT_SECRET = "dev-only-secret-key-change-before-production-32chars"
 
 
 class Settings(BaseSettings):
@@ -14,9 +16,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "postgresql://autocore:autocore_dev_password@localhost:5432/autocore_db"
     jwt_secret_key: str = Field(
-        default="dev-only-secret-key-change-before-production-32chars",
+        default=DEV_JWT_SECRET,
         min_length=32,
     )
     jwt_algorithm: str = "HS256"
@@ -47,6 +50,19 @@ class Settings(BaseSettings):
         if "*" in origins:
             raise ValueError("Wildcard '*' jest niedozwolony przy allow_credentials=True.")
         return origins
+
+    @model_validator(mode="after")
+    def validate_production_security(self):
+        if self.app_env == "production":
+            if self.jwt_secret_key == DEV_JWT_SECRET:
+                raise ValueError(
+                    "W trybie produkcyjnym musisz ustawić bezpieczny JWT_SECRET_KEY."
+                )
+            if not self.cookie_secure:
+                raise ValueError(
+                    "W trybie produkcyjnym wymagane jest ustawienie COOKIE_SECURE=true."
+                )
+        return self
 
 
 @lru_cache

@@ -54,6 +54,14 @@ class UserUpdateRequest(BaseModel):
     service_radius_km: int | None = Field(default=None, ge=1, le=500)
     supports_shipping: bool | None = None
 
+    @model_validator(mode="after")
+    def validate_non_empty_display_name(self):
+        if self.display_name is not None:
+            self.display_name = self.display_name.strip()
+            if len(self.display_name) < 2:
+                raise ValueError("Nazwa wyświetlana musi mieć co najmniej 2 znaki.")
+        return self
+
 
 class UserResponse(BaseModel):
     id: int

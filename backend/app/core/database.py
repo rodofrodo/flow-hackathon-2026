@@ -1,7 +1,7 @@
 import importlib.util
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, TypeDecorator, create_engine, event
+from sqlalchemy import JSON, BigInteger, DateTime, Integer, TypeDecorator, create_engine, event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -47,6 +47,7 @@ class UTCDateTime(TypeDecorator):
 
 
 JSONType = JSONB().with_variant(JSON(), "sqlite")
+BigIntPK = BigInteger().with_variant(Integer(), "sqlite")
 
 
 def create_db_engine(database_url: str) -> Engine:

@@ -1,8 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
 import jwt
+import pytest
+from pydantic import ValidationError
 
-from app.core.enums import AccountType
+from app.core.config import DEV_JWT_SECRET, Settings
+from app.core.enums import AccountType, UserRole
 from app.modules.identity.models import RefreshToken, User
 from tests.conftest import TEST_JWT_SECRET, login_and_get_headers
 
@@ -221,3 +224,101 @@ def test_logout_revokes_refresh_token_and_clears_cookie(client, create_user):
     client.cookies.set("refresh_token", saved_refresh)
     refresh_after_logout = client.post("/api/v1/auth/refresh")
     assert refresh_after_logout.status_code == 401
+
+
+def test_update_profile_validation_and_verification_reset(client, create_user):
+    business_user = create_user(
+        email="firma@autocore.pl",
+        password="BusinessPassword123",
+        role=UserRole.USER,
+        account_type=AccountType.BUSINESS,
+        display_name="Jan Kowalski",
+        company_name="TurboSerwis Gliwice",
+        nip="1234563218",
+    )
+    create_user(
+        email="admin2@autocore.pl",
+        password="AdminPassword123",
+        role=UserRole.ADMIN,
+        display_name="Administrator",
+        company_name=None,
+    )
+    admin_headers = login_and_get_headers(client, "admin2@autocore.pl", "AdminPassword123")
+    verify_resp = client.patch(
+        f"/api/v1/admin/users/{business_user.id}/verification",
+        headers=admin_headers,
+        json={"verification_status": "BUSINESS_VERIFIED"},
+    )
+    assert verify_resp.status_code == 200
+    assert verify_resp.json()["verification_status"] == "BUSINESS_VERIFIED"
+
+    user_headers = login_and_get_headers(client, "firma@autocore.pl", "BusinessPassword123")
+
+    blank_name = client.put(
+        "/api/v1/users/me",
+        headers=user_headers,
+        json={"display_name": "   "},
+    )
+    assert blank_name.status_code == 422
+
+    blank_company = client.put(
+        "/api/v1/users/me",
+        headers=user_headers,
+        json={"company_name": "   "},
+    )
+    assert blank_company.status_code == 422
+
+    safe_update = client.put(
+        "/api/v1/users/me",
+        headers=user_headers,
+        json={"bio": "Specjalizacja w regeneracji turbin.", "city": "Zabrze"},
+    )
+    assert safe_update.status_code == 200
+    assert safe_update.json()["verification_status"] == "BUSINESS_VERIFIED"
+    assert safe_update.json()["verified_at"] is not None
+
+    nip_change = client.put(
+        "/api/v1/users/me",
+        headers=user_headers,
+        json={"nip": "526-025-09-95"},
+    )
+    assert nip_change.status_code == 200
+    assert nip_change.json()["nip"] == "5260250995"
+    assert nip_change.json()["verification_status"] == "UNVERIFIED"
+    assert nip_change.json()["verified_at"] is None
+
+    reverify = client.patch(
+        f"/api/v1/admin/users/{business_user.id}/verification",
+        headers=admin_headers,
+        json={"verification_status": "BUSINESS_VERIFIED"},
+    )
+    assert reverify.status_code == 200
+
+    company_change = client.put(
+        "/api/v1/users/me",
+        headers=user_headers,
+        json={"company_name": "Inny Warsztat Sp. z o.o."},
+    )
+    assert company_change.status_code == 200
+    assert company_change.json()["company_name"] == "Inny Warsztat Sp. z o.o."
+    assert company_change.json()["verification_status"] == "UNVERIFIED"
+    assert company_change.json()["verified_at"] is None
+
+
+def test_production_settings_reject_insecure_defaults():
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", cookie_secure=True, jwt_secret_key=DEV_JWT_SECRET)
+
+    with pytest.raises(ValidationError):
+        Settings(
+            app_env="production",
+            cookie_secure=False,
+            jwt_secret_key="a-very-strong-production-secret-key-at-least-32-chars",
+        )
+
+    prod_ok = Settings(
+        app_env="production",
+        cookie_secure=True,
+        jwt_secret_key="a-very-strong-production-secret-key-at-least-32-chars",
+    )
+    assert prod_ok.app_env == "production"
