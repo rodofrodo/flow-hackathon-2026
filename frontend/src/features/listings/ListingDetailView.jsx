@@ -43,16 +43,18 @@ export default function ListingDetailView({
   myListings = [],
   currentUserId = null,
   currentUser = null,
+  hasOpenModal = false,
   onBack,
   onOpenAuthor,
   onPropose,
+  onEditListing,
   onManageListing,
 }) {
   const { capabilities } = useReferenceData();
   const { user: workspaceUser } = useWorkspace();
   const activeUser = currentUser || workspaceUser;
   const [activeImageIdx, setActiveImageIdx] = useState(0);
-  useEscapeKey(onBack);
+  useEscapeKey(onBack, !hasOpenModal);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -311,36 +313,49 @@ export default function ListingDetailView({
             </dl>
 
             <div className="detail-cta-stack">
-              {isOwnListing && onManageListing ? (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-full"
-                  onClick={() => {
-                    onBack();
-                    onManageListing();
-                  }}
-                >
-                  Zarządzaj ogłoszeniem
-                </button>
-              ) : (
-                onPropose && (
+              {isOwnListing ? (
+                listing.status !== "COMPLETED" && onEditListing ? (
                   <button
                     type="button"
                     className="btn btn-primary btn-full"
-                    onClick={() => onPropose(listing)}
+                    onClick={() => onEditListing(listing)}
                   >
-                    Złóż propozycję wymiany
+                    Edytuj ogłoszenie
                   </button>
+                ) : (
+                  onManageListing && (
+                    <button
+                      type="button"
+                      className="btn btn-full"
+                      onClick={() => {
+                        onBack();
+                        onManageListing();
+                      }}
+                    >
+                      Moje ogłoszenia
+                    </button>
+                  )
                 )
+              ) : (
+                <>
+                  {onPropose && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-full"
+                      onClick={() => onPropose(listing)}
+                    >
+                      Złóż propozycję wymiany
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-full"
+                    onClick={() => onOpenAuthor?.(author.id)}
+                  >
+                    Zobacz profil kontrahenta
+                  </button>
+                </>
               )}
-
-              <button
-                type="button"
-                className="btn btn-full"
-                onClick={() => onOpenAuthor?.(author.id)}
-              >
-                Zobacz profil kontrahenta
-              </button>
             </div>
           </div>
 
