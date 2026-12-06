@@ -16,12 +16,10 @@ const PAGE_SIZE = 10;
 export default function ListingsFeedView({
   onOpenDetail,
   onOpenAuthor,
-  onManageListings,
   onGoToCreate,
   onRequireAuth,
-  onPropose,
 }) {
-  const { user, myListings } = useWorkspace();
+  const { user } = useWorkspace();
   const { vehicleMakes } = useReferenceData();
 
   const [filters, setFilters] = useState(DEFAULT_FEED_FILTERS);
@@ -186,12 +184,8 @@ export default function ListingsFeedView({
             <ListingCard
               key={listing.id}
               listing={listing}
-              myListings={myListings}
-              isOwnListing={Boolean(user && listing.author_id === user.id)}
               onOpenDetail={onOpenDetail}
               onOpenAuthor={onOpenAuthor}
-              onManageListing={onManageListings}
-              onPropose={onPropose}
             />
           ))
         )}

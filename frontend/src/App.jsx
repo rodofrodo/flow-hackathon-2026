@@ -2,7 +2,7 @@ import { useState } from "react";
 import "./styles/index.css";
 import TopNav from "./features/layout/TopNav.jsx";
 import CreateListingView from "./features/listings/CreateListingView.jsx";
-import ListingDetailModal from "./features/listings/ListingDetailModal.jsx";
+import ListingDetailView from "./features/listings/ListingDetailView.jsx";
 import ListingsFeedView from "./features/listings/ListingsFeedView.jsx";
 import MyListingsView from "./features/listings/MyListingsView.jsx";
 import ProfileView from "./features/profile/ProfileView.jsx";
@@ -28,18 +28,25 @@ export default function App() {
   const [proposeListing, setProposeListing] = useState(null);
   const [publicProfileUserId, setPublicProfileUserId] = useState(null);
 
+  function handleSelectTab(tabId) {
+    setDetailListing(null);
+    setActiveTab(tabId);
+  }
+
   async function handleLogout() {
+    setDetailListing(null);
     await logout();
   }
 
   async function handleAuthSuccess(loggedUser) {
+    setDetailListing(null);
     await refreshWorkspace(loggedUser);
     setActiveTab("profile");
   }
 
   function handleProposeIntent(listing) {
-    setDetailListing(null);
     if (!user) {
+      setDetailListing(null);
       setActiveTab("profile");
       return;
     }
@@ -60,40 +67,49 @@ export default function App() {
 
         <TopNav
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectTab}
           user={user}
           myListingsCount={myListings.length}
           onLogout={handleLogout}
         />
 
-        <div key={activeTab} className="view-transition">
+        <div key={detailListing ? `detail-${detailListing.id}` : activeTab} className="view-transition">
           {loadingSession ? (
             <div className="profile-card">Przywracanie sesji użytkownika...</div>
+          ) : detailListing ? (
+            <ListingDetailView
+              key={detailListing.id}
+              listing={detailListing}
+              myListings={myListings}
+              currentUserId={user?.id ?? null}
+              onBack={() => setDetailListing(null)}
+              onOpenAuthor={(authorId) => setPublicProfileUserId(authorId)}
+              onPropose={handleProposeIntent}
+              onManageListing={() => handleSelectTab("my-listings")}
+            />
           ) : activeTab === "listings" ? (
             <ListingsFeedView
               onOpenDetail={setDetailListing}
               onOpenAuthor={setPublicProfileUserId}
-              onManageListings={() => setActiveTab("my-listings")}
-              onGoToCreate={() => setActiveTab("create")}
-              onRequireAuth={() => setActiveTab("profile")}
-              onPropose={handleProposeIntent}
+              onGoToCreate={() => handleSelectTab("create")}
+              onRequireAuth={() => handleSelectTab("profile")}
             />
           ) : activeTab === "my-listings" ? (
             <MyListingsView
               user={user}
               myListings={myListings}
-              onRequireAuth={() => setActiveTab("profile")}
-              onGoToCreate={() => setActiveTab("create")}
+              onRequireAuth={() => handleSelectTab("profile")}
+              onGoToCreate={() => handleSelectTab("create")}
               onDataChanged={refreshMyListings}
               onOpenDetail={setDetailListing}
             />
           ) : activeTab === "create" ? (
             <CreateListingView
               user={user}
-              onRequireAuth={() => setActiveTab("profile")}
+              onRequireAuth={() => handleSelectTab("profile")}
               onListingCreated={async () => {
                 await refreshMyListings();
-                setActiveTab("my-listings");
+                handleSelectTab("my-listings");
               }}
             />
           ) : activeTab === "proposals" ? (
@@ -101,7 +117,7 @@ export default function App() {
               user={user}
               myListings={myListings}
               myCapabilities={myCapabilities}
-              onRequireAuth={() => setActiveTab("profile")}
+              onRequireAuth={() => handleSelectTab("profile")}
               onOpenAuthor={setPublicProfileUserId}
               onTrustChanged={() => refreshWorkspace()}
             />
@@ -116,21 +132,6 @@ export default function App() {
           )}
         </div>
 
-        {detailListing && (
-          <ListingDetailModal
-            key={detailListing.id}
-            listing={detailListing}
-            myListings={myListings}
-            currentUserId={user?.id ?? null}
-            onClose={() => setDetailListing(null)}
-            onOpenAuthor={(authorId) => {
-              setDetailListing(null);
-              setPublicProfileUserId(authorId);
-            }}
-            onPropose={handleProposeIntent}
-          />
-        )}
-
         {proposeListing && (
           <ProposeExchangeModal
             key={proposeListing.id}
@@ -140,7 +141,7 @@ export default function App() {
             onClose={() => setProposeListing(null)}
             onSuccess={() => {
               setProposeListing(null);
-              setActiveTab("proposals");
+              handleSelectTab("proposals");
             }}
           />
         )}
