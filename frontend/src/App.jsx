@@ -2,6 +2,7 @@ import { useState } from "react";
 import "./styles/index.css";
 import TopNav from "./features/layout/TopNav.jsx";
 import CreateListingView from "./features/listings/CreateListingView.jsx";
+import EditListingModal from "./features/listings/EditListingModal.jsx";
 import ListingDetailView from "./features/listings/ListingDetailView.jsx";
 import ListingsFeedView from "./features/listings/ListingsFeedView.jsx";
 import MyListingsView from "./features/listings/MyListingsView.jsx";
@@ -29,6 +30,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("listings");
   const [proposalsBox, setProposalsBox] = useState("all");
   const [detailListing, setDetailListing] = useState(null);
+  const [editingListing, setEditingListing] = useState(null);
   const [proposeListing, setProposeListing] = useState(null);
   const [publicProfileUserId, setPublicProfileUserId] = useState(null);
   const [feedPreset, setFeedPreset] = useState(null);
@@ -36,6 +38,7 @@ export default function App() {
 
   function handleSelectTab(tabId) {
     setDetailListing(null);
+    setEditingListing(null);
     if (tabId !== "create") {
       setCreateVehiclePreset(null);
     }
@@ -63,6 +66,7 @@ export default function App() {
 
   async function handleLogout() {
     setDetailListing(null);
+    setEditingListing(null);
     setFeedPreset(null);
     setCreateVehiclePreset(null);
     await logout();
@@ -110,9 +114,11 @@ export default function App() {
               myListings={myListings}
               currentUserId={user?.id ?? null}
               currentUser={user}
+              hasOpenModal={Boolean(editingListing || proposeListing || publicProfileUserId !== null)}
               onBack={() => setDetailListing(null)}
               onOpenAuthor={(authorId) => setPublicProfileUserId(authorId)}
               onPropose={handleProposeIntent}
+              onEditListing={(target) => setEditingListing(target)}
               onManageListing={() => handleSelectTab("my-listings")}
             />
           ) : activeTab === "listings" ? (
@@ -169,6 +175,22 @@ export default function App() {
             />
           )}
         </div>
+
+        {editingListing && user && (
+          <EditListingModal
+            key={editingListing.id}
+            listing={editingListing}
+            user={user}
+            onClose={() => setEditingListing(null)}
+            onSaved={async (updated) => {
+              setEditingListing(null);
+              setDetailListing((prev) =>
+                prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
+              );
+              await refreshMyListings();
+            }}
+          />
+        )}
 
         {proposeListing && (
           <ProposeExchangeModal
